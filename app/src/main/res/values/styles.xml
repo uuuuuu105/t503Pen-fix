@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTitle">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#E6EDF3</item>
+        <item name="android:letterSpacing">0.12</item>
+    </style>
+
+    <style name="AppSub">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">#6E7A88</item>
+        <item name="android:layout_marginTop">6dp</item>
+    </style>
+
+    <style name="Section">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#58A6FF</item>
+        <item name="android:layout_marginTop">26dp</item>
+        <item name="android:letterSpacing">0.06</item>
+    </style>
+
+    <style name="Body">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">#8B949E</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+
+    <style name="Status">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">#8B949E</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:layout_marginTop">8dp</item>
+    </style>
+
+    <style name="Action">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">#E6EDF3</item>
+        <item name="android:background">@drawable/bg_button</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="LogBox">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">180dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:background">@drawable/bg_log</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">#8FB6A8</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+        <item name="android:gravity">top</item>
+        <item name="android:textIsSelectable">true</item>
+    </style>
+</resources>

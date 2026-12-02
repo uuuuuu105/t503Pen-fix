@@ -1,0 +1,19 @@
+# 构建产物
+build/
+*.idsig
+
+# 签名密钥：绝对不能进公开仓库
+keystore/
+*.jks
+*.keystore
+
+# 安装包走 Releases，不入库
+*.apk
+*.ap_
+
+# 本地环境
+local.properties
+.gradle/
+.idea/
+*.iml
+.DS_Store
