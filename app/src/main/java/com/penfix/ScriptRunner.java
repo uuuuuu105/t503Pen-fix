@@ -10,7 +10,7 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 
 /**
- * 把你的 sh 脚本写进应用私有目录，用 su 拉起一个常驻进程；
+ * 把 sh 脚本写进应用私有目录，用 su 拉起一个常驻进程；
  * 停止时先 pkill 再补发一次抬笔，双重兜底。
  */
 public final class ScriptRunner {
@@ -42,7 +42,7 @@ public final class ScriptRunner {
     }
 
     /**
-     * 生成脚本正文：保持你原来的轮询逻辑，TARGET_DEVICE 与空闲阈值都可注入。
+     * 生成脚本正文：TARGET_DEVICE 与空闲阈值均可注入。
      *
      * @param timeoutSec 形如 "0.1"、"0.05"、"0.3"，必须是纯数字串（不含单位）
      */
