@@ -23,14 +23,14 @@
             style="@style/Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="独占输入设备，把指定键码改写成目标键码，经虚拟键盘（uinput）发回系统。未配置的按键原样透传。" />
+            android:text="独占一个或多个输入设备，把指定键码改写后经虚拟键盘（uinput）发回系统。未配置的按键原样透传。一个源可发射多个目标键（同时按下）。" />
 
         <!-- 设备 -->
         <TextView
             style="@style/Section"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="源设备（独占）" />
+            android:text="源设备（独占，可多个）" />
 
         <EditText
             android:id="@+id/et_kdev"
@@ -39,7 +39,7 @@
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_input"
             android:fontFamily="monospace"
-            android:hint="/dev/input/eventXX"
+            android:hint="/dev/input/event16,/dev/input/event17"
             android:inputType="text"
             android:paddingLeft="12dp"
             android:paddingRight="12dp"
@@ -47,12 +47,33 @@
             android:text="/dev/input/event16"
             android:textColor="#E6EDF3"
             android:textColorHint="#4A5A6A"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
-        <Button
-            android:id="@+id/btn_kcheck"
-            style="@style/Action"
-            android:text="检测节点 / 读设备信息" />
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="多个节点用逗号分隔。数位板通常同时有笔和触摸两个节点，只映射笔侧键时独占笔那个即可。" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_kcheck"
+                style="@style/Action"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="检测节点" />
+
+            <Button
+                android:id="@+id/btn_kscan"
+                style="@style/Action"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="扫描设备" />
+        </LinearLayout>
 
         <!-- 槽位 -->
         <TextView
@@ -65,14 +86,14 @@
             style="@style/Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="左填源键码，右填目标键码，均为 linux input 数值。例：158→115（返回键改成音量+）。" />
+            android:text="左填源键码，右填目标键码，均为 linux input 数值。目标可填多个，逗号分隔即同时按下，例：158 → 115,114。点「抓」直接监听设备取码。" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:fontFamily="monospace"
-            android:text=" 源键码      目标键码"
+            android:text=" 源        目标（可多个）"
             android:textColor="#4A5A6A"
             android:textSize="10sp" />
 
@@ -110,7 +131,7 @@
             style="@style/Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="启动后该设备被独占，原始按键不再送达系统；停止后立即释放。若启动失败请检查节点编号与 root。" />
+            android:text="启动后这些设备被独占，原始按键不再送达系统；停止后立即释放。多个设备共用同一张映射表。若启动失败请检查节点编号、设备是否被别的程序占用以及 root。" />
 
         <TextView
             style="@style/Section"

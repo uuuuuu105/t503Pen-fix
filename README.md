@@ -62,6 +62,16 @@ export ANDROID_NDK_HOME=/path/to/android-ndk-r26d
 
 APK 里必须带这三个文件，否则 keyboardfix 无法启动。改过 `native/fixkey.c` 后要重新跑。
 
+native 程序也能单独用（推送到手机后 `chmod 755`）：
+
+```bash
+fixkey -l                                   # 列出全部输入设备
+fixkey -c all 15000                         # 抓下一个按下的键（15s 超时）
+fixkey -c /dev/input/event16 15000          # 只抓指定设备
+fixkey -m keymap.conf -d /dev/input/event16 -d /dev/input/event17
+fixkey -t keymap.conf < events.bin          # 离线跑测试流，不碰设备
+```
+
 ### 一键构建（不依赖 Gradle）
 
 ```bash
@@ -96,37 +106,59 @@ keytool -genkeypair -keystore keystore/penfix.jks -storepass "$KS_PASS" \
 
 ## keyboardfix —— 按键重映射
 
-把指定输入设备的按键改写成别的键码。
+把指定输入设备的按键改写成别的键码。支持**多设备同时独占**、**一个源发多个目标键**、**直接从设备抓取键码**。
 
 ### 原理
 
-1. 只读打开 `/dev/input/eventXX`，用 `EVIOCGRAB` **独占**该设备，原始事件不再投递给系统
-2. 用 `/dev/uinput` 创建一台虚拟键盘
-3. 逐条读 `input_event`：命中映射表就发目标键码，未命中则原样透传，`EV_SYN` 一并转发
+1. 只读打开 `/dev/input/eventXX`（可多个），逐个 `EVIOCGRAB` **独占**，原始事件不再投递给系统
+2. 用 `/dev/uinput` 创建一台虚拟键盘，把所有目标键码预先 `UI_SET_KEYBIT` 声明
+3. 单进程 epoll 监听全部被独占的 fd：命中映射表就按顺序发全部目标，未命中原样透传，`EV_SYN` 一并转发
 
 `EVIOCGRAB` 与 `uinput` 都是 ioctl / 设备节点操作，shell 做不到，所以核心是一个 C 程序（`native/fixkey.c`），随 APK 打进 `assets/bin/`，运行时释放到应用私有目录再 `su -c "exec"` 执行。
 
-### 槽位
+### 槽位与多目标
 
-默认 4 个槽位，可增删。左填源键码、右填目标键码，都是 linux input 数值：
+默认 4 个槽位，可增删。左填源键码，右填目标键码，都是 linux input 十进制数值。目标可填多个（逗号分隔），表示**同时按下**：
 
 ```
-158 115      # KEY_BACK → KEY_VOLUMEUP
-30  57       # KEY_A    → KEY_SPACE
+158 115          # KEY_BACK → KEY_VOLUMEUP
+30  57           # KEY_A    → KEY_SPACE
+158 115 114      # 一个源 → 同时按 音量+ 与 音量-
 ```
+
+单个源最多 8 个目标。同一源写多行会自动合并去重。
+
+> 同时按多个键的实际效果取决于目标应用：文本输入一般都能收到两个字符，但若这两个键组成系统快捷键，触发的可能是快捷键而不是字符。
+
+### 多设备
+
+设备框里填多个节点，逗号分隔：`/dev/input/event16,/dev/input/event17`。点「扫描设备」可从真实设备列表多选（笔/数位板类会排在前面）。
+
+- 所有设备共用同一张映射表
+- 某个设备独占失败只跳过它，其余继续运行
+- 数位板常见「笔」和「触摸」两个节点，只想改笔侧键时独占笔那个即可
+
+### 按键捕获
+
+每个槽位左右两侧的「抓」按钮：点一下后 15 秒内按下目标按键，程序会监听**所有**输入设备并把码值填进去，同时告诉你该键来自哪个节点。
+
+- 目标侧捕获为追加（方便凑多目标）
+- `BTN_TOOL_*`(320–329) 与 `BTN_TOUCH`(330) 被有意忽略，避免笔尖一碰屏幕就抓到
+- 映射运行中不允许抓（设备已被独占，事件收不到）
 
 键码查法：
 
 ```bash
-su -c "getevent -pl /dev/input/eventX" | grep -A2 KEY   # 看该设备支持哪些
-# 通用码表：include/uapi/linux/input-event-codes.h
+su -c "getevent -pl /dev/input/eventX"      # 看该设备支持哪些键
+su -c "getevent -l /dev/input/eventX"       # 实时打印按下的是哪个键
+# 完整码表见 docs/keycodes.md（十六进制 0x1e = 十进制 30）
 ```
 
 ### 注意
 
-- **启动后这台设备被独占**，原始按键不再送达系统，只有映射表里配过的键会改写、其余透传。若映射表为空，程序拒绝启动（否则独占会让整机按键失效）。
-- 停止时进程收到 SIGTERM，先 `EVIOCGRAB 0` 释放再销毁虚拟设备；万一被强杀，`kill` 后重新插拔设备可恢复。
-- 只处理 `EV_KEY`。如果拿触摸屏/数位板当源设备，坐标事件不会被转发，等于把它废掉 —— 这个模块是给键盘类设备用的。
+- **启动后这些设备被独占**，原始按键不再送达系统，只有映射表里配过的键会改写、其余透传。若映射表为空，程序拒绝启动（否则独占会让整机按键失效）。
+- 停止时进程收到 SIGTERM，先逐个 `EVIOCGRAB 0` 释放再销毁虚拟设备；万一被强杀，`kill` 后重新插拔设备可恢复。
+- 只转发 `EV_KEY` 与 `EV_SYN`。如果拿触摸屏/数位板当源设备，坐标与压感不会转发，等于把它废掉 —— 这个模块是给按键类设备用的。
 - 需要内核启用 `CONFIG_INPUT_UINPUT`。绝大多数零售机型都有；如果启动报「打开 /dev/uinput 失败」，说明这台机器的内核没编进去。
 
 
@@ -149,8 +181,3 @@ su -c "getevent -pl /dev/input/eventX" | grep -A2 KEY   # 看该设备支持哪�
 ## License
 
 MIT
-
-## 键码对照表
-
-槽位里填的是内核 EV_KEY 十进制键码，完整对照见 [docs/keycodes.md](docs/keycodes.md)。
-查本机真实键码：`su -c "getevent -lp /dev/input/event16"`（输出为十六进制，0x1e = 30）。
