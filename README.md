@@ -149,3 +149,8 @@ su -c "getevent -pl /dev/input/eventX" | grep -A2 KEY   # 看该设备支持哪�
 ## License
 
 MIT
+
+## 键码对照表
+
+槽位里填的是内核 EV_KEY 十进制键码，完整对照见 [docs/keycodes.md](docs/keycodes.md)。
+查本机真实键码：`su -c "getevent -lp /dev/input/event16"`（输出为十六进制，0x1e = 30）。
