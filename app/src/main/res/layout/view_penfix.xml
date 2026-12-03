@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1116"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="penfix"
+            android:textColor="#E6EDF3"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="数位板空闲自动抬笔：超时没有事件就补发 BTN_TOOL_PEN 0。" />
+
+        <!-- 权限 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="悬浮窗权限" />
+
+        <TextView
+            android:id="@+id/tv_overlay"
+            style="@style/Status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="○ 未授予" />
+
+        <Button
+            android:id="@+id/btn_overlay"
+            style="@style/Action"
+            android:text="授予悬浮窗权限" />
+
+        <!-- 设备 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="目标输入设备" />
+
+        <EditText
+            android:id="@+id/et_device"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input"
+            android:fontFamily="monospace"
+            android:hint="/dev/input/eventXX"
+            android:inputType="text"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:singleLine="true"
+            android:textColor="#E6EDF3"
+            android:textColorHint="#4A5A6A"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_check"
+            style="@style/Action"
+            android:text="检测节点 / 读设备信息" />
+
+        <!-- 阈值 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="空闲阈值" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/et_timeout"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_input"
+                android:fontFamily="monospace"
+                android:hint="0.1"
+                android:inputType="numberDecimal"
+                android:paddingLeft="12dp"
+                android:paddingRight="12dp"
+                android:singleLine="true"
+                android:textColor="#E6EDF3"
+                android:textColorHint="#4A5A6A"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:fontFamily="monospace"
+                android:text="秒"
+                android:textColor="#8B949E"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_rate"
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="≈ 10 次/秒 getevent 进程" />
+
+        <Button
+            android:id="@+id/btn_script"
+            style="@style/Action"
+            android:text="查看将执行的 sh 脚本" />
+
+        <!-- 悬浮窗 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="悬浮按钮" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="单击圆钮 = 开始 / 停止；长按 = 关闭；可拖动。" />
+
+        <Button
+            android:id="@+id/btn_start_float"
+            style="@style/Action"
+            android:text="启动悬浮按钮" />
+
+        <Button
+            android:id="@+id/btn_stop_float"
+            style="@style/Action"
+            android:text="关闭悬浮窗" />
+
+        <!-- 日志 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="日志" />
+
+        <TextView
+            android:id="@+id/tv_log"
+            style="@style/LogBox"
+            android:layout_height="140dp"
+            android:text="" />
+
+    </LinearLayout>
+</ScrollView>

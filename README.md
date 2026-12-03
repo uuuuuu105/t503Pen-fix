@@ -1,6 +1,8 @@
-# PenFix
+# PenFix / 数位板修复
 
-**Android 数位板空闲自动抬笔工具。** 一个可拖动的悬浮圆钮，点一下开始监听输入设备，超过设定时间没有事件就补发一次 `BTN_TOOL_PEN 0`，用来治「笔已经抬起，系统仍以为笔在空中」引起的幽灵光标。
+**Android 数位板工具集（需 root）。** 左侧菜单两个模块：`penfix`（空闲抬笔）与 `keyboardfix`（按键重映射）。
+
+## penfix —— 数位板空闲自动抬笔 一个可拖动的悬浮圆钮，点一下开始监听输入设备，超过设定时间没有事件就补发一次 `BTN_TOOL_PEN 0`，用来治「笔已经抬起，系统仍以为笔在空中」引起的幽灵光标。
 
 需要 root。
 
@@ -51,6 +53,15 @@
 
 ⚠️ 本项目**未附带 gradle wrapper**，`./gradlew` 不可用。请用 Android Studio 自带的 Gradle 打开，或直接用下面的脚本。
 
+### 先编 native（必需）
+
+```bash
+export ANDROID_NDK_HOME=/path/to/android-ndk-r26d
+./native/build.sh          # 产出 app/src/main/assets/bin/fixkey-{arm64,arm,x64}
+```
+
+APK 里必须带这三个文件，否则 keyboardfix 无法启动。改过 `native/fixkey.c` 后要重新跑。
+
 ### 一键构建（不依赖 Gradle）
 
 ```bash
@@ -83,12 +94,49 @@ keytool -genkeypair -keystore keystore/penfix.jks -storepass "$KS_PASS" \
 
 **同一个包名换密钥会导致签名冲突**，升级安装前必须先卸载，root 授权和悬浮窗权限都会重置。私钥丢了就只能换包名重新开始。
 
+## keyboardfix —— 按键重映射
+
+把指定输入设备的按键改写成别的键码。
+
+### 原理
+
+1. 只读打开 `/dev/input/eventXX`，用 `EVIOCGRAB` **独占**该设备，原始事件不再投递给系统
+2. 用 `/dev/uinput` 创建一台虚拟键盘
+3. 逐条读 `input_event`：命中映射表就发目标键码，未命中则原样透传，`EV_SYN` 一并转发
+
+`EVIOCGRAB` 与 `uinput` 都是 ioctl / 设备节点操作，shell 做不到，所以核心是一个 C 程序（`native/fixkey.c`），随 APK 打进 `assets/bin/`，运行时释放到应用私有目录再 `su -c "exec"` 执行。
+
+### 槽位
+
+默认 4 个槽位，可增删。左填源键码、右填目标键码，都是 linux input 数值：
+
+```
+158 115      # KEY_BACK → KEY_VOLUMEUP
+30  57       # KEY_A    → KEY_SPACE
+```
+
+键码查法：
+
+```bash
+su -c "getevent -pl /dev/input/eventX" | grep -A2 KEY   # 看该设备支持哪些
+# 通用码表：include/uapi/linux/input-event-codes.h
+```
+
+### 注意
+
+- **启动后这台设备被独占**，原始按键不再送达系统，只有映射表里配过的键会改写、其余透传。若映射表为空，程序拒绝启动（否则独占会让整机按键失效）。
+- 停止时进程收到 SIGTERM，先 `EVIOCGRAB 0` 释放再销毁虚拟设备；万一被强杀，`kill` 后重新插拔设备可恢复。
+- 只处理 `EV_KEY`。如果拿触摸屏/数位板当源设备，坐标事件不会被转发，等于把它废掉 —— 这个模块是给键盘类设备用的。
+- 需要内核启用 `CONFIG_INPUT_UINPUT`。绝大多数零售机型都有；如果启动报「打开 /dev/uinput 失败」，说明这台机器的内核没编进去。
+
+
 ## 已知限制
 
 - **必须 root。** 脚本靠 `sendevent` 写 `/dev/input/*`，没有 su 完全无法工作，界面会直接报错而不是静默失败。
 - **进程开销 = 每秒 1/阈值 次 fork。** 默认 0.1s 即 10 次/秒，属于原型级实现。要压到 1 个常驻进程，需要改成 `getevent -lt` 常驻 + 读管道超时判断。
 - **未在真机上完整验证。** APK 通过 `apksigner verify`（v2/v3），清单与资源用 `aapt dump badging` 核对；悬浮窗行为、su 执行、抬笔效果需要在目标设备上实测。
 - **只处理笔状态残留。** 见上文「它解决什么」末尾。
+- **keyboardfix 只处理按键事件**，不处理触摸/笔的坐标与压感。
 
 ## 风险声明
 

@@ -70,6 +70,7 @@ PY
   --manifest build/AndroidManifest.xml --java build/gen \
   --min-sdk-version 24 --target-sdk-version 33 \
   --version-code "$VC" --version-name "$VN" \
+  -A app/src/main/assets \
   -R build/res.zip --auto-add-overlay
 
 java -jar "$CACHE/ecj.jar" -1.8 -source 1.8 -target 1.8 -encoding UTF-8 \

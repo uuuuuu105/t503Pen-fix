@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1116"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="keyboardfix"
+            android:textColor="#E6EDF3"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="独占输入设备，把指定键码改写成目标键码，经虚拟键盘（uinput）发回系统。未配置的按键原样透传。" />
+
+        <!-- 设备 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="源设备（独占）" />
+
+        <EditText
+            android:id="@+id/et_kdev"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_input"
+            android:fontFamily="monospace"
+            android:hint="/dev/input/eventXX"
+            android:inputType="text"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:singleLine="true"
+            android:text="/dev/input/event16"
+            android:textColor="#E6EDF3"
+            android:textColorHint="#4A5A6A"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_kcheck"
+            style="@style/Action"
+            android:text="检测节点 / 读设备信息" />
+
+        <!-- 槽位 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="映射槽位" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="左填源键码，右填目标键码，均为 linux input 数值。例：158→115（返回键改成音量+）。" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="monospace"
+            android:text=" 源键码      目标键码"
+            android:textColor="#4A5A6A"
+            android:textSize="10sp" />
+
+        <LinearLayout
+            android:id="@+id/slot_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <Button
+            android:id="@+id/btn_add_slot"
+            style="@style/Action"
+            android:text="＋ 添加槽位" />
+
+        <!-- 启停 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="运行" />
+
+        <TextView
+            android:id="@+id/tv_kstatus"
+            style="@style/Status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="● 空闲" />
+
+        <Button
+            android:id="@+id/btn_ktoggle"
+            style="@style/Action"
+            android:text="启动映射" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="启动后该设备被独占，原始按键不再送达系统；停止后立即释放。若启动失败请检查节点编号与 root。" />
+
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="日志" />
+
+        <TextView
+            android:id="@+id/tv_klog"
+            style="@style/LogBox"
+            android:layout_height="150dp"
+            android:text="" />
+
+    </LinearLayout>
+</ScrollView>

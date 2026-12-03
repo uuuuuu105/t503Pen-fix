@@ -347,7 +347,7 @@ public class FloatingService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, ch)
                 : new Notification.Builder(this);
-        Notification n = b.setContentTitle("PenFix")
+        Notification n = b.setContentTitle("数位板修复")
                 .setContentText("悬浮按钮运行中")
                 .setSmallIcon(android.R.drawable.ic_menu_manage)
                 .setContentIntent(pi)
