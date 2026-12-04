@@ -330,10 +330,25 @@ public final class UpdateChecker {
                         state(act, status, "下载失败：文件为空");
                         return;
                     }
-                    String sha = apkCertSha256(act, out);
-                    if (!CERT_SHA256.equalsIgnoreCase(sha)) {
+                    if (!looksLikeApk(out)) {
                         out.delete();
-                        state(act, status, "签名不一致，已丢弃（" + (sha == null ? "读不出签名" : sha.substring(0, 12)) + "…）");
+                        state(act, status, "下载内容不是 APK（" + out.length() + " 字节），已删除");
+                        return;
+                    }
+                    // 两条链各取一次证书：PackageManager（v2/v3）与 META-INF（v1），任一命中即通过
+                    String byPm = pmCertSha256(act, out);
+                    String byJar = jarCertSha256(out);
+                    String installed = installedCertSha256(act);
+                    boolean ok = matchCert(byPm, installed) || matchCert(byJar, installed);
+                    if (!ok) {
+                        String shown = byPm != null ? byPm : byJar;
+                        out.delete();
+                        if (shown == null) {
+                            state(act, status, "两条路都读不出签名（" + out.length() + " 字节），已删除");
+                        } else {
+                            state(act, status, "签名不一致：包内 " + shown.substring(0, 12)
+                                    + "… ≠ 官方 " + CERT_SHA256.substring(0, 12) + "…，已删除");
+                        }
                         return;
                     }
                     state(act, status, "校验通过，开始安装");
@@ -396,20 +411,125 @@ public final class UpdateChecker {
 
     // ---------------- 工具 ----------------
 
-    /** 读 APK 的签名证书 SHA-256；包损坏或读不到返回 null。 */
-    static String apkCertSha256(Activity act, File apk) {
+    /** 只走 PackageManager：v2/v3 签名块里的证书。 */
+    static String pmCertSha256(Activity act, File apk) {
+        byte[] der = null;
+        PackageManager pm = act.getPackageManager();
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                PackageInfo pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                        PackageManager.GET_SIGNING_CERTIFICATES);
+                if (pi != null && pi.signingInfo != null) {
+                    Signature[] ss = pi.signingInfo.hasMultipleSigners()
+                            ? pi.signingInfo.getApkContentsSigners()
+                            : pi.signingInfo.getSigningCertificateHistory();
+                    if (ss != null && ss.length > 0) der = ss[0].toByteArray();
+                }
+            } else {
+                PackageInfo pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                        PackageManager.GET_SIGNATURES);
+                if (pi != null && pi.signatures != null && pi.signatures.length > 0) {
+                    der = pi.signatures[0].toByteArray();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return der == null ? null : sha256Hex(der);
+    }
+
+    /** 只走 META-INF：v1 (JAR) 签名里的证书，绕开 PackageManager。 */
+    static String jarCertSha256(File apk) {
+        byte[] der = jarCert(apk);
+        return der == null ? null : sha256Hex(der);
+    }
+
+    private static boolean matchCert(String got, String installed) {
+        if (got == null) return false;
+        return CERT_SHA256.equalsIgnoreCase(got)
+                || (installed != null && installed.equalsIgnoreCase(got));
+    }
+
+    /** 当前已安装包的证书指纹，用于「换签名」时也能认。 */
+    static String installedCertSha256(Activity act) {
         try {
             PackageManager pm = act.getPackageManager();
-            PackageInfo pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
-            if (pi == null || pi.signatures == null || pi.signatures.length == 0) return null;
-            Signature s = pi.signatures[0];
+            PackageInfo pi;
+            if (Build.VERSION.SDK_INT >= 28) {
+                pi = pm.getPackageInfo(act.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+                if (pi.signingInfo == null) return null;
+                Signature[] ss = pi.signingInfo.hasMultipleSigners()
+                        ? pi.signingInfo.getApkContentsSigners()
+                        : pi.signingInfo.getSigningCertificateHistory();
+                return ss != null && ss.length > 0 ? sha256Hex(ss[0].toByteArray()) : null;
+            }
+            pi = pm.getPackageInfo(act.getPackageName(), PackageManager.GET_SIGNATURES);
+            return pi.signatures != null && pi.signatures.length > 0
+                    ? sha256Hex(pi.signatures[0].toByteArray()) : null;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static byte[] jarCert(File apk) {
+        java.util.jar.JarFile jf = null;
+        try {
+            jf = new java.util.jar.JarFile(apk);
+            java.util.Enumeration<java.util.jar.JarEntry> en = jf.entries();
+            while (en.hasMoreElements()) {
+                java.util.jar.JarEntry e = en.nextElement();
+                String n = e.getName();
+                if (!n.startsWith("META-INF/")) continue;
+                if (!(n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC"))) continue;
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                InputStream in = jf.getInputStream(e);
+                byte[] buf = new byte[4096];
+                int k;
+                while ((k = in.read(buf)) > 0) bos.write(buf, 0, k);
+                in.close();
+                java.security.cert.CertificateFactory cf =
+                        java.security.cert.CertificateFactory.getInstance("X.509");
+                java.util.Collection<? extends java.security.cert.Certificate> cs =
+                        cf.generateCertificates(new java.io.ByteArrayInputStream(bos.toByteArray()));
+                if (!cs.isEmpty()) return cs.iterator().next().getEncoded();
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            try {
+                if (jf != null) jf.close();
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static String sha256Hex(byte[] der) {
+        try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] d = md.digest(s.toByteArray());
+            byte[] d = md.digest(der);
             StringBuilder sb = new StringBuilder();
             for (byte b : d) sb.append(String.format("%02x", b & 0xFF));
             return sb.toString();
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /** 头两个字节是 PK，且够大，才当成 APK 继续验签。 */
+    private static boolean looksLikeApk(File f) {
+        if (f.length() < 10 * 1024) return false;
+        InputStream in = null;
+        try {
+            in = new java.io.FileInputStream(f);
+            int a = in.read();
+            int b = in.read();
+            return a == 'P' && b == 'K';
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try {
+                if (in != null) in.close();
+            } catch (Exception ignored) {
+            }
         }
     }
 

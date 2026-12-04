@@ -96,6 +96,7 @@ if [ ! -f keystore/penfix.jks ]; then
 fi
 
 "$BT/apksigner" sign --ks keystore/penfix.jks --ks-pass "pass:$KS_PASS" \
+  --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
   --key-pass "pass:$KS_PASS" --ks-key-alias penfix \
   --out "PenFix-v$VN.apk" build/aligned.apk
 
