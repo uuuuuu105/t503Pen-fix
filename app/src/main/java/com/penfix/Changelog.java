@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.9.3", "检查更新破缓存（每次带时间戳），「已是最新」同时显示远端版本");
         NOTES.put("3.9.2", "修 3.9 误报签名不一致：取证书改用 SIGNING_CERTIFICATES + META-INF 兜底，并开 v1 签名");
         NOTES.put("3.9.1", "更新器支持自定义更新源前缀（镜像），填了就不碰 api.github.com");
         NOTES.put("3.9", "设置页加检查更新：GitHub 读最新 Release，验签后 root 静默安装、非 root 走系统安装器");

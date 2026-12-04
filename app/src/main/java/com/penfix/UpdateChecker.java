@@ -63,7 +63,7 @@ public final class UpdateChecker {
                     }
                     final String cur = versionName(act);
                     if (!newer(r.tag, cur)) {
-                        state(act, status, "已是最新（v" + cur + "）");
+                        state(act, status, "已是最新（本地 " + cur + " / 远端 " + strip(r.tag) + "）");
                         return;
                     }
                     state(act, status, "发现 v" + strip(r.tag));
@@ -109,9 +109,12 @@ public final class UpdateChecker {
     }
 
     private static Release fetch(String base) throws Exception {
+        // 每次检查都带一个时间戳：GitHub 的 /releases/latest 有 60 秒缓存，
+        // 镜像站的页面缓存更久（按 URL 存），不破缓存会把刚发的版本看漏。
+        String bust = "t=" + System.currentTimeMillis();
         // 填了前缀就完全走镜像，不碰 api.github.com（很多人连不上）
-        if (base.length() > 0) return fetchByHtml(base);
-        HttpURLConnection c = open(API);
+        if (base.length() > 0) return fetchByHtml(base, bust);
+        HttpURLConnection c = open(API + "?" + bust);
         c.setRequestProperty("Accept", "application/vnd.github+json");
         int code;
         try {
@@ -124,7 +127,7 @@ public final class UpdateChecker {
             c.disconnect();
             // 接口按 IP 限流（60 次/小时），分享出口 IP 的情况下经常直接 403。
             // 退回抓 releases/latest 的跳转地址，不经过 API、不计额度。
-            return fetchByHtml("");
+            return fetchByHtml("", bust);
         }
         if (code != 200) {
             c.disconnect();
@@ -156,8 +159,8 @@ public final class UpdateChecker {
     }
 
     /** 限流兜底：/releases/latest 会 302 到 /releases/tag/vX.Y，从最终地址取 tag。 */
-    private static Release fetchByHtml(String base) throws Exception {
-        HttpURLConnection c = open(base + REPO + "/releases/latest");
+    private static Release fetchByHtml(String base, String bust) throws Exception {
+        HttpURLConnection c = open(base + REPO + "/releases/latest?" + bust);
         int code;
         try {
             code = c.getResponseCode();
@@ -232,6 +235,8 @@ public final class UpdateChecker {
         c.setReadTimeout(20000);
         c.setInstanceFollowRedirects(true);
         c.setRequestProperty("User-Agent", "PenFix-Updater");
+        c.setRequestProperty("Cache-Control", "no-cache");
+        c.setRequestProperty("Pragma", "no-cache");
         return c;
     }
 
