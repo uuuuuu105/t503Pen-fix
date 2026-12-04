@@ -4,9 +4,10 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content">
 
+    <!-- 展开态：左轨 + 右内容。宽高由 FloatingService 按屏幕量出来再定 -->
     <ScrollView
         android:id="@+id/panel"
-        android:layout_width="196dp"
+        android:layout_width="300dp"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_panel"
         android:scrollbars="none"
@@ -16,146 +17,261 @@
             android:id="@+id/panel_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="12dp">
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
 
-            <View
-                android:layout_width="30dp"
-                android:layout_height="4dp"
-                android:layout_gravity="center_horizontal"
-                android:background="@drawable/bg_handle" />
-
+            <!-- 左轨：5 条 -->
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="86dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="10dp">
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/rail_penfix"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:background="@drawable/bg_rail">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_nib"
+                        android:tint="@color/nav_tint"
+                        android:duplicateParentState="true" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="抬笔"
+                        android:textSize="11sp"
+                        android:textColor="@color/nav_label"
+                        android:duplicateParentState="true" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rail_kb"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:background="@drawable/bg_rail">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_keys"
+                        android:tint="@color/nav_tint"
+                        android:duplicateParentState="true" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="映射"
+                        android:textSize="11sp"
+                        android:textColor="@color/nav_label"
+                        android:duplicateParentState="true" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rail_area"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:background="@drawable/bg_rail">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_frame"
+                        android:tint="@color/nav_tint"
+                        android:duplicateParentState="true" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="投射"
+                        android:textSize="11sp"
+                        android:textColor="@color/nav_label"
+                        android:duplicateParentState="true" />
+                </LinearLayout>
 
                 <View
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
-                    android:background="@drawable/bg_handle_dot" />
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:minHeight="6dp" />
 
-                <TextView
-                    android:id="@+id/panel_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="数位板修复"
-                    android:textColor="@color/text"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                <LinearLayout
+                    android:id="@+id/rail_close"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:src="@drawable/ic_close"
+                        android:tint="@color/text_3" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:text="收起"
+                        android:textSize="11sp"
+                        android:textColor="@color/text_3" />
+                </LinearLayout>
             </LinearLayout>
 
             <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="10dp"
-                android:background="@color/border" />
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="6dp"
+                android:background="@color/border_soft" />
 
-            <TextView
-                android:id="@+id/st_penfix"
-                android:layout_width="match_parent"
+            <!-- 右内容 -->
+            <LinearLayout
+                android:id="@+id/panel_body"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="抬笔 · 停止"
-                android:textColor="@color/text_3"
-                android:textSize="11sp" />
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="6dp">
 
-            <Button
-                android:id="@+id/btn_penfix"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="5dp"
-                android:background="@drawable/bg_ghost"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="启动抬笔"
-                android:textAllCaps="false"
-                android:textColor="@color/text"
-                android:textSize="11sp" />
+                <LinearLayout
+                    android:id="@+id/grp_penfix"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/st_kb"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="映射 · 停止"
-                android:textColor="@color/text_3"
-                android:textSize="11sp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="抬笔修补"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text" />
 
-            <Button
-                android:id="@+id/btn_kb"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="5dp"
-                android:background="@drawable/bg_ghost"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="启动键映射"
-                android:textAllCaps="false"
-                android:textColor="@color/text"
-                android:textSize="11sp" />
+                    <TextView
+                        android:id="@+id/st_penfix"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="停止"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_2" />
 
-            <TextView
-                android:id="@+id/st_area"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="校准：—"
-                android:textColor="@color/text_3"
-                android:textSize="11sp" />
+                    <Button
+                        android:id="@+id/btn_penfix"
+                        style="@style/GlassAction"
+                        android:text="启动抬笔" />
+                </LinearLayout>
 
-            <Button
-                android:id="@+id/btn_area"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="5dp"
-                android:background="@drawable/bg_ghost"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="重新校准"
-                android:textAllCaps="false"
-                android:textColor="@color/text"
-                android:textSize="11sp" />
+                <LinearLayout
+                    android:id="@+id/grp_kb"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-            <Button
-                android:id="@+id/btn_collapse"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="10dp"
-                android:background="#00000000"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="收起"
-                android:textAllCaps="false"
-                android:textColor="@color/text_3"
-                android:textSize="11sp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="按键重映射"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:id="@+id/st_kb"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="停止"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_2" />
+
+                    <Button
+                        android:id="@+id/btn_kb"
+                        style="@style/GlassAction"
+                        android:text="启动映射" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/grp_area"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="投射 · 感应区"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:id="@+id/st_area"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="尚未校准"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_2" />
+
+                    <Button
+                        android:id="@+id/btn_area"
+                        style="@style/GlassAction"
+                        android:text="重新校准" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
+    <!-- 通知胶囊：左端被圆钮盖住，读起来是一个连体形状 -->
     <TextView
         android:id="@+id/bubble"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_bubble"
-        android:paddingStart="11dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="11dp"
-        android:paddingBottom="6dp"
+        android:layout_height="54dp"
+        android:background="@drawable/bg_pill_r"
+        android:gravity="center_vertical"
+        android:paddingStart="34dp"
+        android:paddingEnd="18dp"
+        android:maxWidth="260dp"
         android:text="已完成校准"
         android:textColor="#B9F5D8"
-        android:textSize="11sp"
+        android:textSize="12sp"
         android:visibility="gone" />
 
+    <!-- 圆钮：最后绘制，永远在最上层 -->
     <TextView
         android:id="@+id/btn"
         android:layout_width="54dp"
         android:layout_height="54dp"
-        android:background="@drawable/bg_float_btn"
         android:contentDescription="展开控制台" />
 </FrameLayout>

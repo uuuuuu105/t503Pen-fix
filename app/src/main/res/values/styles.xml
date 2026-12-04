@@ -130,4 +130,16 @@
         <item name="android:textIsSelectable">true</item>
     </style>
 
+    <!-- 悬浮窗里的操作按钮：玻璃面板上不能再用同色的实心块 -->
+    <style name="GlassAction">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:background">@drawable/bg_ghost</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
 </resources>

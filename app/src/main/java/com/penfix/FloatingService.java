@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -48,6 +49,7 @@ public class FloatingService extends Service {
     public static final String KEY_TIMEOUT = "timeout";
 
     public static final String P_ENABLED = "float_enabled";
+    public static final String P_BALL_IMG = "ball_img";
     public static final String P_SHOW_PENFIX = "float_show_penfix";
     public static final String P_SHOW_KB = "float_show_kb";
     public static final String P_SHOW_AREA = "float_show_area";
@@ -81,6 +83,10 @@ public class FloatingService extends Service {
 
     private boolean expanded = false;
     private LiquidGlass glass;
+    private BallDrawable ball;
+    private View grpPenfix, grpKb, grpArea;
+    private View railPenfix, railKb, railArea;
+    private int railSel = 0;
     private android.animation.ValueAnimator glassAnim;
     private boolean animating = false;
     private boolean grewRight = true;       // 面板朝哪边长
@@ -103,7 +109,7 @@ public class FloatingService extends Service {
         timeoutSec = sp.getString(KEY_TIMEOUT, ScriptRunner.DEFAULT_TIMEOUT);
         ballSize = dp(54);
         gap = dp(6);
-        panelWidth = dp(196);
+        panelWidth = dp(300);
         DisplayMetrics dm = getResources().getDisplayMetrics();
         ballX = sp.getInt(P_BALL_X, dp(16));
         ballY = sp.getInt(P_BALL_Y, Math.min(dp(220), dm.heightPixels / 3));
@@ -190,6 +196,12 @@ public class FloatingService extends Service {
         stArea = (TextView) root.findViewById(R.id.st_area);
         btnPenfix = (android.widget.Button) root.findViewById(R.id.btn_penfix);
         btnKb = (android.widget.Button) root.findViewById(R.id.btn_kb);
+        grpPenfix = root.findViewById(R.id.grp_penfix);
+        grpKb = root.findViewById(R.id.grp_kb);
+        grpArea = root.findViewById(R.id.grp_area);
+        railPenfix = root.findViewById(R.id.rail_penfix);
+        railKb = root.findViewById(R.id.rail_kb);
+        railArea = root.findViewById(R.id.rail_area);
 
         glass = new LiquidGlass(dens).setRadiusDp(16f, dens).setDepthDp(9f, dens)
                 .setBaseTint(0xE60E1319).setChromatic(true);
@@ -233,10 +245,54 @@ public class FloatingService extends Service {
             stopSelf();
             return;
         }
+        getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsWatcher);
         bindTouch();
         bindPanel();
         relayout(false);
+        selectRail(0);
         refreshPanel();
+    }
+
+    /** 用户导入过图标就用它，没导入就留默认的播放/停止球。 */
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsWatcher =
+            new SharedPreferences.OnSharedPreferenceChangeListener() {
+                @Override
+                public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+                    if (P_BALL_IMG.equals(key)) ui.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            loadBallImage();
+                        }
+                    });
+                }
+            };
+
+    private void loadBallImage() {
+        if (ball == null) return;
+        Bitmap bmp = null;
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(P_BALL_IMG, false)) {
+            java.io.File f = new java.io.File(getFilesDir(), "ball_img.png");
+            if (f.exists()) {
+                try {
+                    bmp = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath());
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        ball.setImage(bmp).setIconVisible(bmp == null);
+    }
+
+    /** 左轨切换右侧内容。选中项决定 panel_body 里哪一组可见。 */
+    private void selectRail(int i) {
+        railSel = i;
+        railPenfix.setSelected(i == 0);
+        railKb.setSelected(i == 1);
+        railArea.setSelected(i == 2);
+        grpPenfix.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+        grpKb.setVisibility(i == 1 ? View.VISIBLE : View.GONE);
+        grpArea.setVisibility(i == 2 ? View.VISIBLE : View.GONE);
+        refreshPanel();
+        if (expanded) relayout(true);
     }
 
     private void bindPanel() {
@@ -292,10 +348,28 @@ public class FloatingService extends Service {
                 }).start();
             }
         });
-        root.findViewById(R.id.btn_collapse).setOnClickListener(new View.OnClickListener() {
+        root.findViewById(R.id.rail_close).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 setExpanded(false, true);
+            }
+        });
+        railPenfix.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectRail(0);
+            }
+        });
+        railKb.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectRail(1);
+            }
+        });
+        railArea.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectRail(2);
             }
         });
     }
@@ -402,7 +476,7 @@ public class FloatingService extends Service {
         int sw = dm.widthPixels;
         int sh = dm.heightPixels;
 
-        int pw = panelWidth;
+        int pw = Math.min(panelWidth, sw - dp(8));
         int ph = 0;
         if (wantExpand) {
             panel.measure(View.MeasureSpec.makeMeasureSpec(pw, View.MeasureSpec.EXACTLY),
@@ -428,40 +502,53 @@ public class FloatingService extends Service {
         }
 
         // 水平：小球在中线左侧就朝右长，右侧朝左长；放不下翻面
+        // 面板压在球下面一点点，读起来是"从球里拉出来的一块板"
+        int overlapH = dp(10);
+        int overlapV = dp(16);
         boolean right = ballX + ballSize / 2 <= sw / 2;
         int panelLeft = 0;
         if (wantExpand) {
             if (right) {
-                panelLeft = ballX + ballSize + gap;
+                panelLeft = ballX + ballSize - overlapH;
                 if (panelLeft + pw > sw) {
                     right = false;
-                    panelLeft = ballX - gap - pw;
+                    panelLeft = ballX - pw + overlapH;
                 }
             } else {
-                panelLeft = ballX - gap - pw;
+                panelLeft = ballX - pw + overlapH;
                 if (panelLeft < 0) {
                     right = true;
-                    panelLeft = ballX + ballSize + gap;
+                    panelLeft = ballX + ballSize - overlapH;
                 }
             }
             if (panelLeft < 0) panelLeft = 0;
+            if (panelLeft + pw > sw) panelLeft = Math.max(0, sw - pw);
         }
 
         // 垂直：默认与球顶对齐，超屏则底对齐球底，再夹进屏幕
-        int top = ballY;
+        int top = ballY + ballSize - overlapV;
         if (wantExpand) {
-            if (top + ph > sh - dp(8)) top = ballY + ballSize - ph;
+            if (top + ph > sh - dp(8)) top = sh - dp(8) - ph;
             if (top < dp(8)) top = dp(8);
         }
 
         // 气泡：垂直居中贴球，横向优先跟随展开方向，放不下就翻面
         int bx = 0;
         int by = 0;
+        boolean pillRight = true;
         if (bubbleW > 0) {
-            bx = right ? ballX + ballSize + gap : ballX - gap - bubbleW;
-            if (bx + bubbleW > sw) bx = ballX - gap - bubbleW;
-            if (bx < 0) bx = ballX + ballSize + gap;
-            if (bx < 0) bx = 0;
+            // 胶囊左端被球盖住一半，两件东西读起来是一个连体形状
+            pillRight = right;
+            bx = pillRight ? ballX + ballSize / 2 : ballX + ballSize / 2 - bubbleW;
+            if (bx + bubbleW > sw - dp(4)) {
+                pillRight = false;
+                bx = ballX + ballSize / 2 - bubbleW;
+            }
+            if (bx < dp(4)) {
+                pillRight = true;
+                bx = ballX + ballSize / 2;
+            }
+            if (bx + bubbleW > sw - dp(4)) bx = Math.max(dp(4), sw - dp(4) - bubbleW);
             by = ballY + (ballSize - bubbleH) / 2;
             if (by < dp(4)) by = dp(4);
             if (by + bubbleH > sh - dp(4)) by = Math.max(dp(4), sh - dp(4) - bubbleH);
@@ -498,6 +585,8 @@ public class FloatingService extends Service {
             tlp.leftMargin = bx - winX;
             tlp.topMargin = by - winY;
             bubble.setLayoutParams(tlp);
+            bubble.setBackgroundResource(pillRight ? R.drawable.bg_pill_r : R.drawable.bg_pill_l);
+            bubble.setPadding(pillRight ? dp(34) : dp(18), 0, pillRight ? dp(18) : dp(34), 0);
         }
 
         grewRight = right;
@@ -690,26 +779,32 @@ public class FloatingService extends Service {
         boolean penfixOn = runner.isRunning();
         boolean kbOn = KbService.isRunning();
         boolean any = penfixOn || kbOn;
-        int want = any ? R.drawable.bg_float_btn_on : R.drawable.bg_float_btn;
-        if (btn.getTag() == null || ((Integer) btn.getTag()) != want) {
-            btn.setBackgroundResource(want);
-            btn.setTag(Integer.valueOf(want));
+        if (ball == null) {
+            ball = new BallDrawable(getResources().getDisplayMetrics().density);
+            btn.setBackground(ball);
+            loadBallImage();
         }
+        ball.setRunning(any);
     }
 
     private void refreshPanel() {
         if (panel == null) return;
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        // 「在悬浮窗显示」这几个开关仍然决定左轨条目出不出现，
+        // 只是不再决定整块内容的显隐——那是左轨选中项的事。
         boolean showPenfix = sp.getBoolean(P_SHOW_PENFIX, false);
         boolean showKb = KbConfig.showInBall(this);
         boolean showArea = AreaConfig.showInBall(this) && AreaConfig.isEnabled(this);
-
-        stPenfix.setVisibility(showPenfix ? View.VISIBLE : View.GONE);
-        btnPenfix.setVisibility(showPenfix ? View.VISIBLE : View.GONE);
-        stKb.setVisibility(showKb ? View.VISIBLE : View.GONE);
-        btnKb.setVisibility(showKb ? View.VISIBLE : View.GONE);
-        stArea.setVisibility(showArea ? View.VISIBLE : View.GONE);
-        root.findViewById(R.id.btn_area).setVisibility(showArea ? View.VISIBLE : View.GONE);
+        railPenfix.setVisibility(showPenfix ? View.VISIBLE : View.GONE);
+        railKb.setVisibility(showKb ? View.VISIBLE : View.GONE);
+        railArea.setVisibility(showArea ? View.VISIBLE : View.GONE);
+        if ((railSel == 0 && !showPenfix) || (railSel == 1 && !showKb) || (railSel == 2 && !showArea)) {
+            int fallback = showPenfix ? 0 : showKb ? 1 : showArea ? 2 : -1;
+            if (fallback != railSel && fallback >= 0) selectRail(fallback);
+        }
+        grpPenfix.setVisibility(railSel == 0 ? View.VISIBLE : View.GONE);
+        grpKb.setVisibility(railSel == 1 ? View.VISIBLE : View.GONE);
+        grpArea.setVisibility(railSel == 2 ? View.VISIBLE : View.GONE);
 
         boolean penfixOn = runner.isRunning();
         stPenfix.setText(penfixOn ? "抬笔 · 监听中" : "抬笔 · 停止");

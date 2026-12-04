@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private View navKeyboard;
     private View navArea;
     private CompoundButton cbFloat;
+    private static final int REQ_BALL_IMG = 71;
 
     private PenfixSection penfix;
     private KeyboardSection keyboard;
@@ -58,6 +59,29 @@ public class MainActivity extends Activity {
         navKeyboard = findViewById(R.id.btn_nav_keyboard);
         navArea = findViewById(R.id.btn_nav_area);
         cbFloat = (CompoundButton) findViewById(R.id.cb_float);
+
+        findViewById(R.id.btn_ball_icon).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try {
+                    startActivityForResult(i, REQ_BALL_IMG);
+                } catch (Exception e) {
+                    toast("没有可用的图片选择器");
+                }
+            }
+        });
+        findViewById(R.id.btn_ball_icon).setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                new java.io.File(getFilesDir(), BALL_FILE).delete();
+                sp.edit().putBoolean(FloatingService.P_BALL_IMG, false).apply();
+                toast("已恢复默认圆钮");
+                return true;
+            }
+        });
 
         penfix = new PenfixSection(this);
         penfix.bind(panelPenfix);
@@ -139,6 +163,27 @@ public class MainActivity extends Activity {
                     .setDuration(200)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator())
                     .start();
+        }
+    }
+
+    static final String BALL_FILE = "ball_img.png";
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_BALL_IMG || res != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+            java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(getFilesDir(), BALL_FILE));
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.close();
+            in.close();
+            sp.edit().putBoolean(FloatingService.P_BALL_IMG, true).apply();
+            toast("圆钮图标已更换，长按「图标」可恢复默认");
+        } catch (Exception e) {
+            toast("读取图片失败：" + e.getMessage());
         }
     }
 
