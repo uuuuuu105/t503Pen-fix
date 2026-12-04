@@ -44,6 +44,8 @@ public class KbService extends Service {
     private long startAt = 0;
     private long lastStartAt = 0;
     private long lastAttachAt = 0;
+    /** 下一轮巡检间隔：跑得好就少醒，出问题才加密。 */
+    private int nextDelay = 2500;
     private volatile boolean starting = false;
     private BroadcastReceiver usbRx;
 
@@ -60,6 +62,7 @@ public class KbService extends Service {
         }
         running = false;
         status = "抓键中（映射已暂停）";
+        FloatingService.notifyState(c);
         appendLog("→ 抓键：暂停映射，释放设备独占");
     }
 
@@ -185,16 +188,22 @@ public class KbService extends Service {
             public void run() {
                 loopScheduled = false;
                 tick();
-                scheduleTick(2500);
+                scheduleTick(nextDelay);
             }
         }, delay);
     }
 
     private void tick() {
+        nextDelay = 2500;
         if (!KbConfig.wantRun(this)) return;
-        if (paused) return;
+        if (paused) {
+            nextDelay = 15000;
+            return;
+        }
         if (runner.isRunning()) {
             running = true;
+            // 运行正常时没必要 2.5 秒醒一次，10 秒够用，掉线也能在 10 秒内被捞回来
+            nextDelay = 10000;
             return;
         }
         long now = System.currentTimeMillis();
@@ -225,6 +234,7 @@ public class KbService extends Service {
         }
         if (!any) {
             status = "等待设备插入";
+            nextDelay = 8000;
             return;
         }
         startFix();
@@ -300,6 +310,7 @@ public class KbService extends Service {
             appendLog("启动 " + devs + " 映射 " + mr.pairs + " 条（最多 " + mr.maxTargets + " 目标）");
             failCount = 0;
             nextAllowed = 0;
+            FloatingService.notifyState(this);
         } catch (Exception e) {
             running = false;
             status = "启动失败：" + e.getMessage();
@@ -314,6 +325,7 @@ public class KbService extends Service {
         runner.stop(this);
         running = false;
         if (status.startsWith("运行中")) status = "已停止";
+        FloatingService.notifyState(this);
     }
 
     // ---------------- 通知 ----------------
@@ -325,6 +337,9 @@ public class KbService extends Service {
             if (nm != null) {
                 NotificationChannel c = new NotificationChannel(ch, "键映射", NotificationManager.IMPORTANCE_MIN);
                 c.setShowBadge(false);
+                c.setSound(null, null);
+                c.enableVibration(false);
+                c.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
                 nm.createNotificationChannel(c);
             }
         }
@@ -339,6 +354,10 @@ public class KbService extends Service {
                 .setSmallIcon(android.R.drawable.ic_menu_manage)
                 .setContentIntent(pi)
                 .setOngoing(true)
+
+                .setShowWhen(false)
+                .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_SECRET)
                 .build();
         startForeground(1002, n);
     }

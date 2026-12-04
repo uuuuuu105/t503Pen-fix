@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
@@ -39,6 +41,16 @@ public class FloatingService extends Service {
 
     public static final String ACTION_STOP = "com.penfix.action.STOP";
     public static final String ACTION_BUBBLE = "com.penfix.action.BUBBLE";
+    /** 任何"该刷新了"的事件都发这条；悬浮窗不再靠定时轮询。 */
+    public static final String ACTION_STATE = "com.penfix.action.STATE";
+
+    public static void notifyState(Context c) {
+        if (c == null) return;
+        try {
+            c.sendBroadcast(new Intent(ACTION_STATE).setPackage(c.getPackageName()));
+        } catch (Throwable ignored) {
+        }
+    }
     public static final String EXTRA_TEXT = "extra_text";
 
     public static final String EXTRA_DEVICE = "extra_device";
@@ -105,6 +117,7 @@ public class FloatingService extends Service {
     private int panelHeight = 0;
 
     private Runnable bubbleHide;
+    private BroadcastReceiver stateRx;
     private boolean ticking = false;
 
     @Override
@@ -160,6 +173,10 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
+        try {
+            if (stateRx != null) unregisterReceiver(stateRx);
+        } catch (Throwable ignored) {
+        }
         if (bubbleHide != null) {
             ui.removeCallbacks(bubbleHide);
             bubbleHide = null;
@@ -246,6 +263,19 @@ public class FloatingService extends Service {
             return;
         }
         getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsWatcher);
+        stateRx = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                updateBall();
+                if (expanded) refreshPanel();
+            }
+        };
+        IntentFilter sf = new IntentFilter(ACTION_STATE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(stateRx, sf, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(stateRx, sf);
+        }
         bindTouch();
         bindPanel();
         relayout(false);
@@ -306,6 +336,7 @@ public class FloatingService extends Service {
                     startFix();
                 }
                 refreshPanel();
+                notifyState(FloatingService.this);
             }
         });
         btnKb.setOnClickListener(new View.OnClickListener() {
@@ -324,6 +355,7 @@ public class FloatingService extends Service {
                     @Override
                     public void run() {
                         refreshPanel();
+                        notifyState(FloatingService.this);
                     }
                 }, 400);
             }
@@ -340,6 +372,7 @@ public class FloatingService extends Service {
                             @Override
                             public void run() {
                                 stArea.setText(r.ok ? "校准 已完成" : "校准 失败");
+                                notifyState(FloatingService.this);
                                 if (r.ok) showBubble("已完成校准", 2200);
                                 else toast(r.msg.split("\n")[0]);
                             }
@@ -706,17 +739,24 @@ public class FloatingService extends Service {
 
     // ---------------- 状态刷新 ----------------
 
+    /**
+     * 以前这里 1.2 秒醒一次，整机进不了深睡，老化电池上会加速掉电。
+     * 现在全部事件驱动：谁改了状态谁发 ACTION_STATE。
+     * 这里只留一个 30 秒的兜底，读两个 boolean，不做任何 IO。
+     */
     private void startTicker() {
         if (ticking) return;
         ticking = true;
+        updateBall();
         ui.postDelayed(new Runnable() {
             @Override
             public void run() {
+                if (root == null) return;
                 updateBall();
-                refreshPanel();
-                ui.postDelayed(this, 1200);
+                if (expanded) refreshPanel();
+                ui.postDelayed(this, 30000);
             }
-        }, 600);
+        }, 30000);
     }
 
     private void updateBall() {
@@ -828,6 +868,9 @@ public class FloatingService extends Service {
             if (nm != null) {
                 NotificationChannel c = new NotificationChannel(ch, "悬浮按钮", NotificationManager.IMPORTANCE_MIN);
                 c.setShowBadge(false);
+                c.setSound(null, null);
+                c.enableVibration(false);
+                c.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
                 nm.createNotificationChannel(c);
             }
         }
@@ -843,6 +886,10 @@ public class FloatingService extends Service {
                 .setSmallIcon(android.R.drawable.ic_menu_manage)
                 .setContentIntent(pi)
                 .setOngoing(true)
+
+                .setShowWhen(false)
+                .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_SECRET)
                 .build();
         startForeground(1001, n);
     }

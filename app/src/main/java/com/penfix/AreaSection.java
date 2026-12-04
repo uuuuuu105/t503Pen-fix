@@ -208,6 +208,7 @@ public final class AreaSection {
             @Override
             public void run() {
                 final TabletConfig.Result r = AreaConfig.applyAndRemember(act);
+                FloatingService.notifyState(act);
                 act.runOnUiThread(new Runnable() {
                     @Override
                     public void run() {

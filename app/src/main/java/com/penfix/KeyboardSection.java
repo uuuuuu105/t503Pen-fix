@@ -473,6 +473,7 @@ public final class KeyboardSection {
         if (android.os.Build.VERSION.SDK_INT >= 26) act.startForegroundService(i);
         else act.startService(i);
 
+        FloatingService.notifyState(act);
         KbService.logLine("→ 请求常驻：设备 " + devs.size() + "，映射 " + mr.pairs + " 条，单源最多 "
                 + mr.maxTargets + " 目标");
         setStatus("… 启动中", 0xFFF2C94C);
@@ -485,6 +486,7 @@ public final class KeyboardSection {
         Intent i = new Intent(act, KbService.class);
         i.setAction(KbService.ACTION_STOP);
         act.startService(i);
+        FloatingService.notifyState(act);
         KbService.logLine("→ 请求停止，释放设备");
         refreshStatus();
     }
