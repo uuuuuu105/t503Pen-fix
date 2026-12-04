@@ -1,157 +1,190 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panel_keyboard"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0E1116"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:visibility="gone">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="20dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="keyboardfix"
-            android:textColor="#E6EDF3"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            style="@style/Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="独占一个或多个输入设备，把指定键码改写后经虚拟键盘（uinput）发回系统。未配置的按键原样透传。一个源可发射多个目标键（同时按下）。" />
-
-        <!-- 设备 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="源设备（独占，可多个）" />
-
-        <EditText
-            android:id="@+id/et_kdev"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_input"
-            android:fontFamily="monospace"
-            android:hint="/dev/input/event16,/dev/input/event17"
-            android:inputType="text"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp"
-            android:singleLine="true"
-            android:text="/dev/input/event16"
-            android:textColor="#E6EDF3"
-            android:textColorHint="#4A5A6A"
-            android:textSize="11sp" />
-
-        <TextView
-            style="@style/Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="多个节点用逗号分隔。数位板通常同时有笔和触摸两个节点，只映射笔侧键时独占笔那个即可。" />
-
+        <!-- 源设备 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
-            <Button
-                android:id="@+id/btn_kcheck"
-                style="@style/Action"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="检测节点" />
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="源设备 · 独占" />
 
-            <Button
-                android:id="@+id/btn_kscan"
-                style="@style/Action"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="扫描设备" />
+            <EditText
+                android:id="@+id/et_kdev"
+                style="@style/Field"
+                android:textSize="11sp"
+                android:hint="/dev/input/event16,/dev/input/event17"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="/dev/input/event16" />
+
+            <TextView
+                style="@style/Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="多个节点用逗号分隔。只映射笔侧键时，独占笔那个节点即可。" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="10dp">
+
+                <Button
+                    android:id="@+id/btn_kcheck"
+                    style="@style/Ghost"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:text="检测节点" />
+
+                <Button
+                    android:id="@+id/btn_kscan"
+                    style="@style/Ghost"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="扫描设备" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- 槽位 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="映射槽位" />
-
-        <TextView
-            style="@style/Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="左填源键码，右填目标键码，均为 linux input 数值。目标可填多个，逗号分隔即同时按下，例：158 → 115,114。点「抓」直接监听设备取码。" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:text=" 源        目标（可多个）"
-            android:textColor="#4A5A6A"
-            android:textSize="10sp" />
-
         <LinearLayout
-            android:id="@+id/slot_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
-        <Button
-            android:id="@+id/btn_add_slot"
-            style="@style/Action"
-            android:text="＋ 添加槽位" />
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="映射槽位" />
 
-        <!-- 启停 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="运行" />
+            <TextView
+                style="@style/Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="左填源键码，右填目标键码（linux input 数值）。目标可多个，逗号分隔即同时按下，例：158 → 115,114。点「抓」直接监听设备取码。" />
 
-        <CheckBox
-            android:id="@+id/cb_kb_ball"
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:fontFamily="monospace"
+                android:text="源            目标（可多个）"
+                android:textColor="@color/text_3"
+                android:textSize="10sp" />
+
+            <LinearLayout
+                android:id="@+id/slot_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/btn_add_slot"
+                style="@style/Ghost"
+                android:layout_marginTop="8dp"
+                android:text="＋ 添加槽位" />
+        </LinearLayout>
+
+        <!-- 运行 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="在悬浮窗中显示「键映射」开关"
-            android:textColor="#C9D1D9"
-            android:textSize="12sp" />
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
-        <TextView
-            android:id="@+id/tv_kstatus"
-            style="@style/Status"
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="运行状态" />
+
+            <TextView
+                android:id="@+id/tv_kstatus"
+                style="@style/Status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="● 空闲" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="14dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="在悬浮窗显示键映射开关"
+                    android:textSize="13sp"
+                    android:textColor="@color/text"
+                    android:fontFamily="sans-serif-medium" />
+
+                <Switch
+                    android:id="@+id/cb_kb_ball"
+                    style="@style/Switch" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_ktoggle"
+                style="@style/Action"
+                android:text="启动映射" />
+
+            <TextView
+                style="@style/Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="启动后由常驻服务独占设备，原始按键不再送达系统。进程被杀、设备拔插都会自动重载，停止时才释放。多个设备共用同一张映射表。" />
+        </LinearLayout>
+
+        <!-- 日志 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="● 空闲" />
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
-        <Button
-            android:id="@+id/btn_ktoggle"
-            style="@style/Action"
-            android:text="启动映射" />
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="日志" />
 
-        <TextView
-            style="@style/Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="启动后由常驻服务独占设备，原始按键不再送达系统。进程被杀、设备拔插都会自动重载，不用手动重启；停止时才释放。多个设备共用同一张映射表。若一直起不来，看日志里的「配置错误 / 节点不存在 / su 不可用」。" />
-
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="日志" />
-
-        <TextView
-            android:id="@+id/tv_klog"
-            style="@style/LogBox"
-            android:layout_height="150dp"
-            android:text="" />
-
+            <TextView
+                android:id="@+id/tv_klog"
+                style="@style/LogBox"
+                android:layout_height="150dp" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

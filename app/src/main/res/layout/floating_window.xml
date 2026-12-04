@@ -4,7 +4,6 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content">
 
-    <!-- 面板：滚动容器，高度会被限幅到屏幕内 -->
     <ScrollView
         android:id="@+id/panel"
         android:layout_width="196dp"
@@ -18,93 +17,126 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="10dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="12dp">
 
-            <TextView
-                android:id="@+id/panel_title"
+            <View
+                android:layout_width="30dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center_horizontal"
+                android:background="@drawable/bg_handle" />
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="数位板修复"
-                android:textColor="#E6EDF3"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="10dp">
+
+                <View
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:background="@drawable/bg_handle_dot" />
+
+                <TextView
+                    android:id="@+id/panel_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="数位板修复"
+                    android:textColor="@color/text"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="10dp"
+                android:background="#232A32" />
 
             <TextView
                 android:id="@+id/st_penfix"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:fontFamily="monospace"
                 android:text="抬笔 · 停止"
-                android:textColor="#8B949E"
+                android:textColor="@color/text_3"
                 android:textSize="10sp" />
 
             <Button
                 android:id="@+id/btn_penfix"
                 android:layout_width="match_parent"
-                android:layout_height="32dp"
-                android:layout_marginTop="4dp"
+                android:layout_height="34dp"
+                android:layout_marginTop="5dp"
                 android:background="@drawable/bg_nav"
                 android:padding="0dp"
+                android:stateListAnimator="@null"
                 android:text="启动抬笔"
                 android:textAllCaps="false"
-                android:textColor="#C9D1D9"
+                android:textColor="@color/text"
                 android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/st_kb"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:fontFamily="monospace"
                 android:text="映射 · 停止"
-                android:textColor="#8B949E"
+                android:textColor="@color/text_3"
                 android:textSize="10sp" />
 
             <Button
                 android:id="@+id/btn_kb"
                 android:layout_width="match_parent"
-                android:layout_height="32dp"
-                android:layout_marginTop="4dp"
+                android:layout_height="34dp"
+                android:layout_marginTop="5dp"
                 android:background="@drawable/bg_nav"
                 android:padding="0dp"
+                android:stateListAnimator="@null"
                 android:text="启动键映射"
                 android:textAllCaps="false"
-                android:textColor="#C9D1D9"
+                android:textColor="@color/text"
                 android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/st_area"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:fontFamily="monospace"
                 android:text="校准：—"
-                android:textColor="#8B949E"
+                android:textColor="@color/text_3"
                 android:textSize="10sp" />
 
             <Button
                 android:id="@+id/btn_area"
                 android:layout_width="match_parent"
-                android:layout_height="32dp"
-                android:layout_marginTop="4dp"
+                android:layout_height="34dp"
+                android:layout_marginTop="5dp"
                 android:background="@drawable/bg_nav"
                 android:padding="0dp"
+                android:stateListAnimator="@null"
                 android:text="重新校准"
                 android:textAllCaps="false"
-                android:textColor="#C9D1D9"
+                android:textColor="@color/text"
                 android:textSize="11sp" />
 
             <Button
                 android:id="@+id/btn_collapse"
                 android:layout_width="match_parent"
                 android:layout_height="30dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_nav"
+                android:layout_marginTop="10dp"
+                android:background="#00000000"
                 android:padding="0dp"
+                android:stateListAnimator="@null"
                 android:text="收起"
                 android:textAllCaps="false"
-                android:textColor="#6E7A88"
+                android:textColor="@color/text_3"
                 android:textSize="11sp" />
         </LinearLayout>
     </ScrollView>
@@ -114,12 +146,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_bubble"
-        android:paddingLeft="10dp"
+        android:paddingStart="11dp"
         android:paddingTop="6dp"
-        android:paddingRight="10dp"
+        android:paddingEnd="11dp"
         android:paddingBottom="6dp"
         android:text="已完成校准"
-        android:textColor="#C9F5DC"
+        android:textColor="#B9F5D8"
         android:textSize="11sp"
         android:visibility="gone" />
 
@@ -131,6 +163,6 @@
         android:gravity="center"
         android:includeFontPadding="false"
         android:text="▶"
-        android:textColor="#E6EDF3"
-        android:textSize="18sp" />
+        android:textColor="#DCE5EC"
+        android:textSize="17sp" />
 </FrameLayout>

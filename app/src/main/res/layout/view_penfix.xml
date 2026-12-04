@@ -1,186 +1,195 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panel_penfix"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0E1116"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:visibility="gone">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="20dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="penfix"
-            android:textColor="#E6EDF3"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            style="@style/Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="数位板空闲自动抬笔：超时没有事件就补发 BTN_TOOL_PEN 0。" />
-
-        <!-- 权限 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="悬浮窗权限" />
-
-        <TextView
-            android:id="@+id/tv_overlay"
-            style="@style/Status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="○ 未授予" />
-
-        <Button
-            android:id="@+id/btn_overlay"
-            style="@style/Action"
-            android:text="授予悬浮窗权限" />
-
-        <!-- 设备 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="目标输入设备" />
-
-        <EditText
-            android:id="@+id/et_device"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_input"
-            android:fontFamily="monospace"
-            android:hint="/dev/input/eventXX"
-            android:inputType="text"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp"
-            android:singleLine="true"
-            android:textColor="#E6EDF3"
-            android:textColorHint="#4A5A6A"
-            android:textSize="12sp" />
-
-        <Button
-            android:id="@+id/btn_check"
-            style="@style/Action"
-            android:text="检测节点 / 读设备信息" />
-
-        <!-- 阈值 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="空闲阈值" />
-
+        <!-- 卡片：设备 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <EditText
-                android:id="@+id/et_timeout"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_input"
-                android:fontFamily="monospace"
-                android:hint="0.1"
-                android:inputType="numberDecimal"
-                android:paddingLeft="12dp"
-                android:paddingRight="12dp"
-                android:singleLine="true"
-                android:textColor="#E6EDF3"
-                android:textColorHint="#4A5A6A"
-                android:textSize="12sp" />
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
             <TextView
+                style="@style/CardLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="8dp"
-                android:fontFamily="monospace"
-                android:text="秒"
-                android:textColor="#8B949E"
-                android:textSize="12sp" />
+                android:text="输入设备" />
+
+            <EditText
+                android:id="@+id/et_device"
+                style="@style/Field"
+                android:hint="/dev/input/event…"
+                android:inputType="text"
+                android:singleLine="true" />
+
+            <Button
+                android:id="@+id/btn_check"
+                style="@style/Ghost"
+                android:layout_marginTop="10dp"
+                android:text="检测设备是否存在" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="14dp"
+                android:background="#1E242B" />
+
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="USB 外设" />
+
+            <TextView
+                android:id="@+id/tv_usb"
+                style="@style/Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/btn_usb"
+                style="@style/Ghost"
+                android:layout_marginTop="10dp"
+                android:text="授权访问 / 查看设备" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tv_rate"
-            style="@style/Body"
+        <!-- 卡片：抬笔阈值 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="≈ 10 次/秒 getevent 进程" />
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
-        <Button
-            android:id="@+id/btn_script"
-            style="@style/Action"
-            android:text="查看将执行的 sh 脚本" />
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="抬笔判定阈值" />
 
-        <!-- 悬浮窗 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="悬浮按钮" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="10dp">
 
-        <TextView
-            style="@style/Body"
+                <EditText
+                    android:id="@+id/et_timeout"
+                    style="@style/Field"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="0dp"
+                    android:hint="0.02"
+                    android:inputType="numberDecimal"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="秒"
+                    android:textSize="13sp"
+                    android:textColor="@color/text_3" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_rate"
+                style="@style/Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/btn_script"
+                style="@style/Ghost"
+                android:layout_marginTop="10dp"
+                android:text="查看/导出脚本" />
+        </LinearLayout>
+
+        <!-- 卡片：悬浮窗 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="悬浮窗已是第二核心：点圆钮展开面板，可直接启停抬笔 / 键映射、重新校准。总开关在左侧「启用悬浮窗」，设备与阈值沿用本页配置。" />
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
-        <CheckBox
-            android:id="@+id/cb_float_penfix"
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="悬浮窗" />
+
+            <TextView
+                android:id="@+id/tv_overlay"
+                style="@style/Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/btn_overlay"
+                style="@style/Ghost"
+                android:layout_marginTop="10dp"
+                android:text="授予悬浮窗权限" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="14dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="在悬浮窗显示抬笔"
+                    android:textSize="13sp"
+                    android:textColor="@color/text"
+                    android:fontFamily="sans-serif-medium" />
+
+                <Switch
+                    android:id="@+id/cb_float_penfix"
+                    style="@style/Switch" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 卡片：日志 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="在悬浮窗中显示「抬笔」开关"
-            android:textColor="#C9D1D9"
-            android:textSize="12sp" />
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:padding="16dp">
 
-        <!-- USB 外设 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="USB 外设（可选）" />
+            <TextView
+                style="@style/CardLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="运行日志" />
 
-        <TextView
-            style="@style/Body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="插上数位板时出现在系统的「允许访问」对话框里，并自动发起授权。已声明 USB_DEVICE_ATTACHED 与设备过滤表。" />
-
-        <TextView
-            android:id="@+id/tv_usb"
-            style="@style/LogBox"
-            android:layout_height="96dp"
-            android:text="未检测" />
-
-        <Button
-            android:id="@+id/btn_usb"
-            style="@style/Action"
-            android:text="扫描并申请 USB 访问" />
-
-        <!-- 日志 -->
-        <TextView
-            style="@style/Section"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="日志" />
-
-        <TextView
-            android:id="@+id/tv_log"
-            style="@style/LogBox"
-            android:layout_height="140dp"
-            android:text="" />
-
+            <TextView
+                android:id="@+id/tv_log"
+                style="@style/LogBox" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

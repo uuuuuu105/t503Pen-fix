@@ -32,10 +32,10 @@ public class MainActivity extends Activity {
     private View panelKeyboard;
     private View panelArea;
     private TextView tvNavRoot;
-    private Button navPenfix;
-    private Button navKeyboard;
-    private Button navArea;
-    private CheckBox cbFloat;
+    private View navPenfix;
+    private View navKeyboard;
+    private View navArea;
+    private CompoundButton cbFloat;
 
     private PenfixSection penfix;
     private KeyboardSection keyboard;
@@ -46,16 +46,18 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        getWindow().setStatusBarColor(0xFF0A0C0F);
+        getWindow().setNavigationBarColor(0xFF0F1216);
         sp = getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE);
 
         panelPenfix = findViewById(R.id.panel_penfix);
         panelKeyboard = findViewById(R.id.panel_keyboard);
         panelArea = findViewById(R.id.panel_area);
         tvNavRoot = (TextView) findViewById(R.id.tv_nav_root);
-        navPenfix = (Button) findViewById(R.id.btn_nav_penfix);
-        navKeyboard = (Button) findViewById(R.id.btn_nav_keyboard);
-        navArea = (Button) findViewById(R.id.btn_nav_area);
-        cbFloat = (CheckBox) findViewById(R.id.cb_float);
+        navPenfix = findViewById(R.id.btn_nav_penfix);
+        navKeyboard = findViewById(R.id.btn_nav_keyboard);
+        navArea = findViewById(R.id.btn_nav_area);
+        cbFloat = (CompoundButton) findViewById(R.id.cb_float);
 
         penfix = new PenfixSection(this);
         penfix.bind(panelPenfix);
@@ -69,19 +71,19 @@ public class MainActivity extends Activity {
         navPenfix.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                select(selected == PENFIX ? NONE : PENFIX);
+                select(PENFIX);
             }
         });
         navKeyboard.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                select(selected == KEYBOARD ? NONE : KEYBOARD);
+                select(KEYBOARD);
             }
         });
         navArea.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                select(selected == AREA ? NONE : AREA);
+                select(AREA);
             }
         });
         findViewById(R.id.btn_nav_root).setOnClickListener(new View.OnClickListener() {
@@ -98,7 +100,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        select(NONE);
+        select(PENFIX);
 
         Intent it = getIntent();
         if (it != null && android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(it.getAction())) {
@@ -127,6 +129,21 @@ public class MainActivity extends Activity {
             area.refreshInfo();
             area.refreshStatus();
         }
+        View shown = which == PENFIX ? panelPenfix
+                : which == KEYBOARD ? panelKeyboard
+                : which == AREA ? panelArea : null;
+        if (shown != null) {
+            shown.setAlpha(0f);
+            shown.setTranslationY(dp(10));
+            shown.animate().alpha(1f).translationY(0f)
+                    .setDuration(200)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .start();
+        }
+    }
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
     // ---------------- 悬浮窗总开关 ----------------
@@ -174,10 +191,10 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         if (ok) {
-                            tvNavRoot.setText("● su 可用\nuid=0");
+                            tvNavRoot.setText("● su 可用");
                             tvNavRoot.setTextColor(0xFF3FB950);
                         } else {
-                            tvNavRoot.setText("● su 不可用\n两个工具都无法工作");
+                            tvNavRoot.setText("● 无 su");
                             tvNavRoot.setTextColor(0xFFF85149);
                         }
                         Toast.makeText(MainActivity.this,

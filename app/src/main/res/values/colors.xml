@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#0A0C0F</color>
+    <color name="surface">#12151A</color>
+    <color name="surface_2">#171B21</color>
+    <color name="recess">#0D1014</color>
+    <color name="border">#232A32</color>
+    <color name="text">#ECF1F6</color>
+    <color name="text_2">#9AA5B1</color>
+    <color name="text_3">#6C7684</color>
+    <color name="mint">#7BF7C4</color>
+    <color name="mint_dim">#2BD39A</color>
+    <color name="mint_ink">#08120F</color>
+    <color name="mint_tint">#163026</color>
+    <color name="warn">#F2C94C</color>
+    <color name="err">#FF6B6B</color>
+    <color name="ok">#4ADE80</color>
+</resources>

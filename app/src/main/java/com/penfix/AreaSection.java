@@ -20,10 +20,10 @@ public final class AreaSection {
     private final Activity act;
     private final SharedPreferences sp;
 
-    private CheckBox cbOn;
-    private CheckBox cbAuto;
-    private CheckBox cbOpenUi;
-    private CheckBox cbBall;
+    private CompoundButton cbOn;
+    private CompoundButton cbAuto;
+    private CompoundButton cbOpenUi;
+    private CompoundButton cbBall;
     private RadioGroup rgMode;
     private EditText etRatio;
     private TextView tvInfo;
@@ -37,10 +37,10 @@ public final class AreaSection {
     }
 
     public void bind(View root) {
-        cbOn = (CheckBox) root.findViewById(R.id.cb_area_on);
-        cbAuto = (CheckBox) root.findViewById(R.id.cb_area_auto);
-        cbOpenUi = (CheckBox) root.findViewById(R.id.cb_area_open_ui);
-        cbBall = (CheckBox) root.findViewById(R.id.cb_area_ball);
+        cbOn = (CompoundButton) root.findViewById(R.id.cb_area_on);
+        cbAuto = (CompoundButton) root.findViewById(R.id.cb_area_auto);
+        cbOpenUi = (CompoundButton) root.findViewById(R.id.cb_area_open_ui);
+        cbBall = (CompoundButton) root.findViewById(R.id.cb_area_ball);
         rgMode = (RadioGroup) root.findViewById(R.id.rg_area);
         etRatio = (EditText) root.findViewById(R.id.et_ratio);
         tvInfo = (TextView) root.findViewById(R.id.tv_area_info);

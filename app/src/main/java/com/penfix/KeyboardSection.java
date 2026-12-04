@@ -95,7 +95,7 @@ public final class KeyboardSection {
             }
         });
 
-        android.widget.CheckBox cbBall = (android.widget.CheckBox) root.findViewById(R.id.cb_kb_ball);
+        android.widget.CompoundButton cbBall = (android.widget.CompoundButton) root.findViewById(R.id.cb_kb_ball);
         cbBall.setChecked(prefs.getBoolean(KbConfig.PREF_SHOW_BALL, false));
         cbBall.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             @Override

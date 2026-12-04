@@ -51,7 +51,7 @@ public final class PenfixSection {
         usb = new UsbWatcher(act, (TextView) root.findViewById(R.id.tv_usb));
         usb.bind(root);
 
-        CheckBox cbBall = (CheckBox) root.findViewById(R.id.cb_float_penfix);
+        CompoundButton cbBall = (CompoundButton) root.findViewById(R.id.cb_float_penfix);
         cbBall.setChecked(prefs.getBoolean(FloatingService.P_SHOW_PENFIX, false));
         cbBall.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
