@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1116"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="投射 · 有效感应区"
+            android:textColor="#E6EDF3"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="按屏幕像素算出板子该用哪块感应区，经 HID 私有协议（features report 8）写进固件。拔掉不会丢，插回来会自动重发。" />
+
+        <TextView
+            android:id="@+id/tv_area_info"
+            style="@style/LogBox"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:text="设备：—" />
+
+        <CheckBox
+            android:id="@+id/cb_area_on"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="开启投射（总开关）"
+            android:textColor="#C9D1D9"
+            android:textSize="13sp" />
+
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="模式" />
+
+        <RadioGroup
+            android:id="@+id/rg_area"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rb_area_auto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="自适应（等比铺满，居中裁切）"
+                android:textColor="#C9D1D9"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/rb_area_manual"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="手动比率"
+                android:textColor="#C9D1D9"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/rb_area_stretch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="拉伸（整块感应区铺满）"
+                android:textColor="#C9D1D9"
+                android:textSize="13sp" />
+        </RadioGroup>
+
+        <EditText
+            android:id="@+id/et_ratio"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_input"
+            android:enabled="false"
+            android:fontFamily="monospace"
+            android:hint="16:9 或 1.78"
+            android:inputType="text"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:singleLine="true"
+            android:text="16:9"
+            android:textColor="#E6EDF3"
+            android:textColorHint="#4A5A6A"
+            android:textSize="12sp" />
+
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="自动化" />
+
+        <CheckBox
+            android:id="@+id/cb_area_auto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="插入相同设备时后台自动重发"
+            android:textColor="#C9D1D9"
+            android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/cb_area_open_ui"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="插入时打开软件界面"
+            android:textColor="#C9D1D9"
+            android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/cb_area_ball"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="在悬浮窗中显示校准状态"
+            android:textColor="#C9D1D9"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_apply_area"
+            style="@style/Action"
+            android:text="立即下发" />
+
+        <TextView
+            android:id="@+id/tv_area"
+            style="@style/Status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="● 尚未校准" />
+
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="下发详情（每一条报文的返回值）" />
+
+        <TextView
+            android:id="@+id/tv_area_detail"
+            style="@style/LogBox"
+            android:layout_height="180dp"
+            android:text="" />
+
+    </LinearLayout>
+</ScrollView>

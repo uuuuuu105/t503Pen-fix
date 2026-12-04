@@ -3,6 +3,7 @@ package com.penfix;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Handler;
@@ -35,7 +36,6 @@ public final class KeyboardSection {
 
     private final Activity act;
     private final SharedPreferences prefs;
-    private final KeyboardFixRunner runner = new KeyboardFixRunner();
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private LinearLayout container;
@@ -45,7 +45,7 @@ public final class KeyboardSection {
     private Button btnToggle;
 
     private final List<View[]> rows = new ArrayList<View[]>();
-    private boolean expectStop = false;
+    private boolean polling = false;
 
     public KeyboardSection(Activity act) {
         this.act = act;
@@ -87,7 +87,7 @@ public final class KeyboardSection {
         btnToggle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (runner.isRunning()) {
+                if (KbConfig.wantRun(act)) {
                     stop();
                 } else {
                     start();
@@ -95,8 +95,18 @@ public final class KeyboardSection {
             }
         });
 
+        android.widget.CheckBox cbBall = (android.widget.CheckBox) root.findViewById(R.id.cb_kb_ball);
+        cbBall.setChecked(prefs.getBoolean(KbConfig.PREF_SHOW_BALL, false));
+        cbBall.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                prefs.edit().putBoolean(KbConfig.PREF_SHOW_BALL, v).apply();
+            }
+        });
+
         restore();
         refreshStatus();
+        startPolling();
     }
 
     // ---------------- 槽位 ----------------
@@ -384,7 +394,7 @@ public final class KeyboardSection {
      * append=true 时把码追加成多目标（逗号分隔）。
      */
     private void capture(final EditText target, final boolean append) {
-        if (runner.isRunning()) {
+        if (KbService.isRunning() || KbConfig.wantRun(act)) {
             toast("先停止映射再抓键，否则按键会被独占吞掉");
             return;
         }
@@ -436,168 +446,69 @@ public final class KeyboardSection {
             }
         }
 
-        final StringBuilder map = new StringBuilder();
-        map.append("# 由 keyboardfix 生成：源键码 目标键码 [目标键码2 ...]\n");
-        int pairs = 0;
-        int maxTargets = 0;
-        for (int i = 0; i < rows.size(); i++) {
-            String a = ((EditText) rows.get(i)[1]).getText().toString().trim();
-            String b = ((EditText) rows.get(i)[2]).getText().toString().trim();
-            if (a.length() == 0 && b.length() == 0) continue;
-            if (a.length() == 0 || b.length() == 0) {
-                toast("第 " + (i + 1) + " 个槽位只填了一半");
-                return;
-            }
-            int src;
-            try {
-                src = Integer.parseInt(a);
-            } catch (Exception e) {
-                toast("第 " + (i + 1) + " 个槽位源键码不是数字");
-                return;
-            }
-            if (src <= 0 || src > MAX_CODE) {
-                toast("源键码应在 1 ~ 767 之间");
-                return;
-            }
-            List<Integer> dsts = new ArrayList<Integer>();
-            for (String t : b.split("[,，\\s]+")) {
-                if (t.length() == 0) continue;
-                int d;
-                try {
-                    d = Integer.parseInt(t);
-                } catch (Exception e) {
-                    toast("第 " + (i + 1) + " 个槽位目标键码含非法内容：" + t);
-                    return;
-                }
-                if (d <= 0 || d > MAX_CODE) {
-                    toast("目标键码应在 1 ~ 767 之间");
-                    return;
-                }
-                if (!dsts.contains(d)) dsts.add(d);
-            }
-            if (dsts.isEmpty()) {
-                toast("第 " + (i + 1) + " 个槽位没有有效目标");
-                return;
-            }
-            if (dsts.size() > 8) {
-                toast("第 " + (i + 1) + " 个槽位目标超过 8 个，native 侧上限为 8");
-                return;
-            }
-            map.append(src);
-            for (int d : dsts) {
-                map.append(' ').append(d);
-            }
-            map.append('\n');
-            pairs++;
-            if (dsts.size() > maxTargets) maxTargets = dsts.size();
-        }
-        if (pairs == 0) {
-            toast("至少配一条映射");
+        persist();
+        prefs.edit().putString(KbConfig.PREF_DEVICES, join(devs))
+                .putString("kb_device", join(devs)).apply();
+
+        KbConfig.MapResult mr = KbConfig.buildMap(act);
+        if (mr.map == null) {
+            toast(mr.error);
+            KbService.logLine("✗ 校验失败：" + mr.error);
+            setStatus("● 配置有误", 0xFFF85149);
             return;
         }
 
-        persist();
-        prefs.edit().putString(PREF_DEVICES, join(devs)).apply();
+        KbConfig.setWantRun(act, true);
+        Intent i = new Intent(act, KbService.class);
+        i.setAction(KbService.ACTION_START);
+        if (android.os.Build.VERSION.SDK_INT >= 26) act.startForegroundService(i);
+        else act.startService(i);
 
-        expectStop = false;
+        KbService.logLine("→ 请求常驻：设备 " + devs.size() + "，映射 " + mr.pairs + " 条，单源最多 "
+                + mr.maxTargets + " 目标");
         setStatus("… 启动中", 0xFFD29922);
-        log("尝试独占 " + devs.size() + " 个设备，映射 " + pairs + " 条，单源最多 " + maxTargets + " 个目标");
-
-        final String content = map.toString();
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                if (!RootShell.hasRoot()) {
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            setStatus("● su 不可用", 0xFFF85149);
-                            log("su 校验失败，未启动");
-                        }
-                    });
-                    return;
-                }
-                for (String d : devs) {
-                    if (!RootShell.pathExists(d)) {
-                        final String dd = d;
-                        ui.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                setStatus("● 节点不存在", 0xFFF85149);
-                                log("设备不存在：" + dd + "（用「扫描设备」重新选）");
-                            }
-                        });
-                        return;
-                    }
-                }
-                try {
-                    runner.start(act, devs, content, new KeyboardFixRunner.Log() {
-                        @Override
-                        public void onLine(final String line) {
-                            ui.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    log(line);
-                                }
-                            });
-                        }
-                    });
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            refreshStatus();
-                            watch();
-                        }
-                    });
-                } catch (final Exception e) {
-                    ui.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            setStatus("● 启动失败", 0xFFF85149);
-                            log("启动失败：" + e.getMessage());
-                        }
-                    });
-                }
-            }
-        }).start();
-    }
-
-    private void stop() {
-        expectStop = true;
-        runner.stop(act);
-        log("已停止，设备已释放");
         refreshStatus();
     }
 
-    private void watch() {
-        if (!runner.isRunning()) {
-            refreshStatus();
-            return;
-        }
+    /** 停止只改期望状态，服务自己收尾；不停 Activity，不影响悬浮窗 */
+    private void stop() {
+        KbConfig.setWantRun(act, false);
+        Intent i = new Intent(act, KbService.class);
+        i.setAction(KbService.ACTION_STOP);
+        act.startService(i);
+        KbService.logLine("→ 请求停止，释放设备");
+        refreshStatus();
+    }
+
+    private void startPolling() {
+        if (polling) return;
+        polling = true;
         ui.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (runner.isRunning()) {
-                    watch();
-                } else {
-                    refreshStatus();
-                    if (!expectStop) {
-                        log("进程已退出（设备可能被占用或被系统回收）");
-                    }
-                    expectStop = false;
-                }
+                refreshStatus();
+                ui.postDelayed(this, 1000);
             }
-        }, 1000);
+        }, 500);
     }
 
     private void refreshStatus() {
-        boolean run = runner.isRunning();
+        boolean run = KbService.isRunning();
+        boolean want = KbConfig.wantRun(act);
         if (run) {
-            setStatus("● 运行中", 0xFF3FB950);
+            setStatus("● 运行中 · " + KbService.statusText(), 0xFF3FB950);
+            btnToggle.setText("停止映射");
+        } else if (want) {
+            setStatus("… 常驻中 · " + KbService.statusText(), 0xFFD29922);
             btnToggle.setText("停止映射");
         } else {
-            setStatus("● 空闲", 0xFF8B949E);
+            setStatus("● 空闲（设备重连会自动恢复）", 0xFF8B949E);
             btnToggle.setText("启动映射");
+        }
+        String log = KbService.logText();
+        if (log.length() > 0 && tvLog != null) {
+            if (log.length() > 8000) log = log.substring(0, 8000);
+            tvLog.setText(log);
         }
     }
 
@@ -626,6 +537,7 @@ public final class KeyboardSection {
     }
 
     private void log(String line) {
+        KbService.logLine(line);
         String next = line + "\n" + tvLog.getText().toString();
         if (next.length() > 8000) next = next.substring(0, 8000);
         tvLog.setText(next);

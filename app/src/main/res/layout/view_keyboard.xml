@@ -115,6 +115,14 @@
             android:layout_height="wrap_content"
             android:text="运行" />
 
+        <CheckBox
+            android:id="@+id/cb_kb_ball"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="在悬浮窗中显示「键映射」开关"
+            android:textColor="#C9D1D9"
+            android:textSize="12sp" />
+
         <TextView
             android:id="@+id/tv_kstatus"
             style="@style/Status"
@@ -131,7 +139,7 @@
             style="@style/Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="启动后这些设备被独占，原始按键不再送达系统；停止后立即释放。多个设备共用同一张映射表。若启动失败请检查节点编号、设备是否被别的程序占用以及 root。" />
+            android:text="启动后由常驻服务独占设备，原始按键不再送达系统。进程被杀、设备拔插都会自动重载，不用手动重启；停止时才释放。多个设备共用同一张映射表。若一直起不来，看日志里的「配置错误 / 节点不存在 / su 不可用」。" />
 
         <TextView
             style="@style/Section"

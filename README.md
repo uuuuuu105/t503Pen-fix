@@ -93,9 +93,38 @@
 
 ### 自动应用
 
-勾选「插入设备 / 回到前台时自动应用」后：USB 插入 → 授权成功 → 自动下发；横竖屏切换或分辨率变化会重新下发一次（只在 模式/比率/分辨率 变化时才发，避免反复写固件）。
+v2.4 起：`AreaConfig` 记住模式 / 比率 / 设备指纹 / 结果时间。插上同一块板子时由 `UsbAttachActivity` 静默重发，
+成功只在悬浮圆钮右侧冒一条「已完成校准」，不再跳软件界面；勾了「插入时打开软件界面」才会进主界面。
+没权限时先弹系统授权框，授权回调里再下发。开机由 `BootReceiver` 恢复。
 
-> 前提是拿到 USB 访问权限，见上一节。厂商应用如果同时开着会抢占接口，`claimInterface` 失败时报错会直接显示出来。
+> 前提是拿到 USB 访问权限，见上一节。厂商应用如果同时开着会抢占接口，`claimInterface` 失败时详情框会逐行列出每个候选接口的返回值。
+
+## v2.4 —— 悬浮窗第二核心
+
+### 新增结构
+
+| 文件 | 职责 |
+|---|---|
+| `AreaConfig` | 投射的持久化：模式/比率/所在设备指纹/结果/时间；`applyAndRemember()`、`applyIfSameDevice()` |
+| `KbConfig` | 槽位 → fixkey 映射表编译、设备列表、`kb_want_run`、`kb_show_ball` |
+| `KbService` | keyboardfix 常驻前台服务：watchdog、USB 插拔重启、静态状态与日志 |
+| `UsbAttachActivity` | 透明入口，接 USB_DEVICE_ATTACHED；静默下发后自己 finish |
+| `BootReceiver` | 开机重发区域 + 恢复键映射 |
+| `AreaSection` / `view_area.xml` | 独立的「投射」面板 |
+
+### 悬浮窗
+
+- 左侧「启用悬浮窗」是总开关（`float_enabled`），启停 `FloatingService`。
+- 圆钮单击展开面板，面板展开时长按收起，未展开时长按关闭悬浮窗；可拖动，展开后自动收进屏幕。
+- 面板里三组内容各自受软件内勾选控制，默认全关：
+  `cb_float_penfix` → `float_show_penfix`；`cb_kb_ball` → `kb_show_ball`；`cb_area_ball` → `area_show_ball`（还要求投射总开关打开）。
+- 面板收起时，圆钮右侧可以弹气泡；插入设备自动校准成功后弹「已完成校准」约 2.6 秒。
+
+### keyboardfix 循环加载
+
+`KbService` 每 2.5 秒巡检 fixkey 进程：进程没了且设备节点存在就重启（连续快速退出会指数退避，最多 15 秒一轮）；
+收到 `USB_DEVICE_ATTACHED` 直接杀掉旧进程重载，`DETACHED` 则释放并等待重连。点「停止映射」才真正停，
+不再因为切后台/暂停而释放设备。开机时若 `kb_want_run` 为真会自动恢复。
 
 ## 构建
 
