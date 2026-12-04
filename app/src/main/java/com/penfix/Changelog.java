@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.9.1", "更新器支持自定义更新源前缀（镜像），填了就不碰 api.github.com");
         NOTES.put("3.9", "设置页加检查更新：GitHub 读最新 Release，验签后 root 静默安装、非 root 走系统安装器");
         NOTES.put("3.8", "导航新增第五个「模块」空槽位，其余逻辑未动");
         NOTES.put("3.7.5", "悬浮窗预设换成可分辨的四色、背景图压暗层封顶 67%、状态色十六进制不再多一位");

@@ -451,6 +451,14 @@
                 android:layout_marginTop="14dp"
                 android:text="检查更新" />
 
+            <EditText
+                android:id="@+id/et_update_base"
+                style="@style/FieldMono"
+                android:layout_marginTop="10dp"
+                android:hint="更新源前缀，留空走官方"
+                android:inputType="textUri"
+                android:maxLines="1" />
+
             <TextView
                 android:id="@+id/tv_update_state"
                 android:layout_width="match_parent"

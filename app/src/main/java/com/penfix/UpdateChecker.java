@@ -42,6 +42,8 @@ public final class UpdateChecker {
     /** APK 签名证书 SHA-256，改签名就必须同步改这里，否则更新会被自己拒掉。 */
     static final String CERT_SHA256 = "3c73507b9ed0b325b4b4668c871cae91fb2a1fda8857abba83c6cc4715e4366";
     static final String DIR = "updates";
+    /** 自定义更新源前缀，例如 https://gh-proxy.com ；留空走官方。 */
+    public static final String P_BASE = "update_base";
     static final String REPO = "https://github.com/uuuuuu105/t503Pen-fix";
 
     private UpdateChecker() {
@@ -49,11 +51,12 @@ public final class UpdateChecker {
 
     public static void check(final Activity act, final TextView status) {
         state(act, status, "正在检查…");
+        final String base = base(act);
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    final Release r = fetch();
+                    final Release r = fetch(base);
                     if (r == null) {
                         state(act, status, "检查失败：返回内容不完整");
                         return;
@@ -95,7 +98,19 @@ public final class UpdateChecker {
         }
     }
 
-    private static Release fetch() throws Exception {
+    /** 读「更新源前缀」，去掉尾部斜杠；不是 http(s) 开头就当没填。 */
+    static String base(Activity act) {
+        String s = act.getSharedPreferences(FloatingService.PREFS, Activity.MODE_PRIVATE)
+                .getString(P_BASE, "");
+        if (s == null) return "";
+        s = s.trim();
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s.startsWith("http") ? s : "";
+    }
+
+    private static Release fetch(String base) throws Exception {
+        // 填了前缀就完全走镜像，不碰 api.github.com（很多人连不上）
+        if (base.length() > 0) return fetchByHtml(base);
         HttpURLConnection c = open(API);
         c.setRequestProperty("Accept", "application/vnd.github+json");
         int code;
@@ -109,7 +124,7 @@ public final class UpdateChecker {
             c.disconnect();
             // 接口按 IP 限流（60 次/小时），分享出口 IP 的情况下经常直接 403。
             // 退回抓 releases/latest 的跳转地址，不经过 API、不计额度。
-            return fetchByHtml();
+            return fetchByHtml("");
         }
         if (code != 200) {
             c.disconnect();
@@ -141,8 +156,8 @@ public final class UpdateChecker {
     }
 
     /** 限流兜底：/releases/latest 会 302 到 /releases/tag/vX.Y，从最终地址取 tag。 */
-    private static Release fetchByHtml() throws Exception {
-        HttpURLConnection c = open(REPO + "/releases/latest");
+    private static Release fetchByHtml(String base) throws Exception {
+        HttpURLConnection c = open(base + REPO + "/releases/latest");
         int code;
         try {
             code = c.getResponseCode();
@@ -157,23 +172,58 @@ public final class UpdateChecker {
                 finalUrl = loc.startsWith("http") ? loc : "https://github.com" + loc;
             }
         }
+        String body = "";
+        if (code == 200) {
+            try {
+                body = readCapped(c.getInputStream(), 600 * 1024);
+            } catch (Exception ignored) {
+            }
+        }
         c.disconnect();
         if (code != 200 && code != 302) throw new ApiException("检查失败：HTTP " + code);
+
+        String tag = "";
         int i = finalUrl.indexOf("/tag/");
-        if (i < 0) throw new ApiException("检查失败：取不到版本号（接口限流）");
-        String tag = finalUrl.substring(i + 5);
-        int q = tag.indexOf('?');
-        if (q > 0) tag = tag.substring(0, q);
-        if (tag.startsWith("v") || tag.startsWith("V")) tag = tag.substring(1);
-        if (tag.length() == 0) throw new ApiException("检查失败：取不到版本号（接口限流）");
+        if (i >= 0) {
+            tag = finalUrl.substring(i + 5);
+            int q = tag.indexOf('?');
+            if (q > 0) tag = tag.substring(0, q);
+            if (tag.startsWith("v") || tag.startsWith("V")) tag = tag.substring(1);
+        }
+        if (tag.length() == 0 && body.length() > 0) {
+            // 镜像站一般直接返回页面，不再 302，只能从正文里挑最大的 tag
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("/releases/tag/v(\\d+(?:\\.\\d+)*)").matcher(body);
+            String best = "";
+            while (m.find()) {
+                String t = m.group(1);
+                if (best.length() == 0 || newer("v" + t, "v" + best)) best = t;
+            }
+            tag = best;
+        }
+        if (tag.length() == 0) throw new ApiException("检查失败：取不到版本号");
 
         Release r = new Release();
         r.tag = "v" + tag;
         // 附件名固定为 PenFix-<tag>.apk，由发版流程保证
-        r.apkUrl = REPO + "/releases/download/v" + tag + "/PenFix-v" + tag + ".apk";
-        r.html = REPO + "/releases/tag/v" + tag;
-        r.body = "GitHub 接口被限流，只拿到了版本号。\n完整更新说明点「浏览器打开」看 Release 页。";
+        r.apkUrl = base + REPO + "/releases/download/v" + tag + "/PenFix-v" + tag + ".apk";
+        r.html = base + REPO + "/releases/tag/v" + tag;
+        r.body = base.length() > 0
+                ? "经自定义更新源找到新版本。"
+                : "GitHub 接口被限流，只拿到了版本号。\n完整更新说明点「浏览器打开」看 Release 页。";
         return r;
+    }
+
+    private static String readCapped(InputStream in, int max) throws IOException {
+        byte[] buf = new byte[8192];
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            bos.write(buf, 0, n);
+            if (bos.size() >= max) break;
+        }
+        in.close();
+        return new String(bos.toByteArray(), "UTF-8");
     }
 
     private static HttpURLConnection open(String u) throws IOException {

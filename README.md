@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.9.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.9.1) | 更新器可填镜像前缀，连不上 github.com 时走代理 |
 | [v3.9](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.9) | 检查更新：GitHub Release、下载验签、root 静默装 / 非 root 系统安装器 |
 | [v3.8](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.8) | 导航栏加第五个「模块」空槽位（占位，未接任何逻辑） |
 | [v3.7.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.5) | 悬浮窗预设换色、背景图压暗封顶、十六进制位数修正 |

@@ -178,9 +178,15 @@ public class SettingsSection {
             }
         });
         final TextView upState = (TextView) root.findViewById(R.id.tv_update_state);
+        final EditText etUp = (EditText) root.findViewById(R.id.et_update_base);
+        if (etUp != null) etUp.setText(sp.getString(UpdateChecker.P_BASE, ""));
         root.findViewById(R.id.btn_check_update).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (etUp != null) {
+                    sp.edit().putString(UpdateChecker.P_BASE,
+                            etUp.getText().toString().trim()).apply();
+                }
                 UpdateChecker.check(act, upState);
             }
         });
