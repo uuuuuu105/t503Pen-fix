@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
@@ -151,6 +152,55 @@ public final class Theme {
                     v.setBackground(copy);
                 }
             }
+        } else if (d instanceof android.graphics.drawable.StateListDrawable && Build.VERSION.SDK_INT >= 29) {
+            // 导航条的选中底是 <selector>，不处理的话日间仍是深绿块 + 深色字
+            android.graphics.drawable.StateListDrawable sl =
+                    (android.graphics.drawable.StateListDrawable) d.mutate();
+            boolean changed = false;
+            for (int i = 0; i < sl.getStateCount(); i++) {
+                Drawable c = sl.getStateDrawable(i);
+                if (c instanceof GradientDrawable) {
+                    int cc = 0;
+                    try {
+                        ColorStateList sc = ((GradientDrawable) c).getColor();
+                        cc = sc != null ? sc.getDefaultColor() : 0;
+                    } catch (Throwable ignored) {
+                    }
+                    if (cc != 0) {
+                        int mm = map(cc, dark, accent);
+                        if (mm != cc) {
+                            ((GradientDrawable) c).setColor(mm);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if (changed) v.setBackground(sl);
+        } else if (d instanceof android.graphics.drawable.LayerDrawable) {
+            // bg_ghost / bg_button 都是 <ripple>，外面这层是 LayerDrawable，
+            // 只改 GradientDrawable 会把它们整片漏掉（日间大面积黑按钮就是这个）。
+            android.graphics.drawable.LayerDrawable ld =
+                    (android.graphics.drawable.LayerDrawable) d.mutate();
+            boolean changed = false;
+            for (int i = 0; i < ld.getNumberOfLayers(); i++) {
+                Drawable c = ld.getDrawable(i);
+                if (c instanceof GradientDrawable) {
+                    int cc = 0;
+                    try {
+                        ColorStateList sc = ((GradientDrawable) c).getColor();
+                        cc = sc != null ? sc.getDefaultColor() : 0;
+                    } catch (Throwable ignored) {
+                    }
+                    if (cc != 0) {
+                        int mm = map(cc, dark, accent);
+                        if (mm != cc) {
+                            ((GradientDrawable) c).setColor(mm);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if (changed) v.setBackground(ld);
         } else if (d instanceof ColorDrawable) {
             int c = ((ColorDrawable) d).getColor();
             int m = map(c, dark, accent);

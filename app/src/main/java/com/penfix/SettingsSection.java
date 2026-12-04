@@ -112,13 +112,13 @@ public class SettingsSection {
         final EditText etA = (EditText) root.findViewById(R.id.et_alpha);
         etW.setText(String.valueOf(sp.getInt(FloatingService.P_WIN_W, 240)));
         etR.setText(String.valueOf(sp.getInt(FloatingService.P_WIN_R, 24)));
-        etA.setText(String.valueOf(sp.getInt(FloatingService.P_WIN_ALPHA, 95)));
+        etA.setText(String.valueOf(FloatingService.winAlpha(act)));
         root.findViewById(R.id.btn_apply_size).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 int w = clampInt(etW.getText().toString(), 240, 180, 340);
                 int r = clampInt(etR.getText().toString(), 24, 0, 40);
-                int a = clampInt(etA.getText().toString(), 95, 40, 100);
+                int a = clampInt(etA.getText().toString(), 55, 20, 100);
                 etW.setText(String.valueOf(w));
                 etR.setText(String.valueOf(r));
                 etA.setText(String.valueOf(a));
@@ -184,6 +184,10 @@ public class SettingsSection {
             java.io.File dst = new java.io.File(act.getFilesDir(), BG_FILE);
             saveScaled(data.getData(), dst, 1600);
             if (!dst.exists() || dst.length() == 0) throw new Exception("写入为空");
+            if (FloatingService.winAlpha(act) > 80) {
+                // 底板太实会把整张图压成一片纯色，导入时顺手降到能看见
+                sp.edit().putInt(FloatingService.P_WIN_ALPHA, 50).apply();
+            }
             sp.edit().putBoolean(FloatingService.P_WIN_BG, true).apply();
             refreshBgState();
             FloatingService.notifyStyle(act);
@@ -312,7 +316,7 @@ public class SettingsSection {
     private void styleSeg(TextView v, boolean on) {
         int accent = Theme.accent(act);
         GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(dp(8));
+        g.setCornerRadius(dp(18));
         if (on) {
             g.setColor(accent);
             v.setTextColor(Theme.contrast(accent));

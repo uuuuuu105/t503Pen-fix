@@ -56,6 +56,13 @@ public class FloatingService extends Service {
     public static final String P_WIN_ALPHA = "win_alpha";
     public static final String P_LAST_VERSION = "last_version";
 
+    /** 旧版默认 95% 几乎把背景图全盖住，迁移成 60%；用户明确改过的不动。 */
+    public static int winAlpha(Context c) {
+        int a = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(P_WIN_ALPHA, 55);
+        if (a == 95) return 55;
+        return Math.max(20, Math.min(100, a));
+    }
+
     static final int[] PRESETS = {0x0E1319, 0x101826, 0x1A1410, 0x000000};
 
     public static void notifyStyle(Context c) {
@@ -360,7 +367,7 @@ public class FloatingService extends Service {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         int w = Math.max(180, Math.min(340, sp.getInt(P_WIN_W, 240)));
         int r = Math.max(0, Math.min(40, sp.getInt(P_WIN_R, 24)));
-        int a = Math.max(40, Math.min(100, sp.getInt(P_WIN_ALPHA, 95)));
+        int a = Math.max(20, Math.min(100, winAlpha(this)));
         int preset = Math.max(0, Math.min(PRESETS.length - 1, sp.getInt(P_WIN_PRESET, 0)));
         int tint = PRESETS[preset];
         onHex = sp.getInt(P_ON_COLOR, 0x3DDC97);
@@ -395,7 +402,7 @@ public class FloatingService extends Service {
             }
         }
         if (bg != null) {
-            window.setBackground(new SkinDrawable(bg, dp(r), base));
+            window.setBackground(new SkinDrawable(bg, dp(r), alpha << 24));
             window.invalidate();
         } else {
             glass = new FrostedGlass(getResources().getDisplayMetrics().density)
