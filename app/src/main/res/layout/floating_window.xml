@@ -1,62 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 按用户手绘：一条三行信息的胶囊 + 右侧圆钮（略探出胶囊边缘），向下展开事件区 -->
+<!-- 三行信息胶囊：顶部一行是滚动信息位（电量/时间 ↔ 最近事件），右侧圆钮展开事件区 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/float_root"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:clipChildren="false"
-    android:clipToPadding="false">
+    android:layout_height="wrap_content">
 
     <LinearLayout
         android:id="@+id/window"
         android:layout_width="240dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="14dp"
         android:orientation="vertical"
-        android:clipChildren="false"
         android:background="@drawable/bg_window">
 
         <FrameLayout
             android:id="@+id/header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:clipChildren="false"
             android:paddingStart="14dp"
             android:paddingEnd="8dp"
             android:paddingTop="11dp"
             android:paddingBottom="11dp">
 
             <LinearLayout
-                android:id="@+id/header_info"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingEnd="58dp">
+                android:paddingEnd="56dp">
 
-                <LinearLayout
+                <!-- 滚动信息位：静止态=电量/时间，有消息时逐条滚上来，停 0.7s -->
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
+                    android:layout_height="18dp">
+
+                    <LinearLayout
+                        android:id="@+id/top_rest"
+                        android:layout_width="match_parent"
+                        android:layout_height="18dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/tv_battery"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="电量 —"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_2" />
+
+                        <TextView
+                            android:id="@+id/tv_time"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="end"
+                            android:text="--:--"
+                            android:textSize="12sp"
+                            android:textColor="@color/text_3" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/tv_battery"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="电量 —"
+                        android:id="@+id/tv_msg"
+                        android:layout_width="match_parent"
+                        android:layout_height="18dp"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        android:ellipsize="end"
                         android:textSize="12sp"
-                        android:textColor="@color/text_2" />
-
-                    <TextView
-                        android:id="@+id/tv_time"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="end"
-                        android:text="--:--"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_3" />
-                </LinearLayout>
+                        android:textColor="@color/state_on"
+                        android:visibility="invisible" />
+                </FrameLayout>
 
                 <LinearLayout
                     android:id="@+id/row_penfix"
@@ -111,10 +123,9 @@
 
             <FrameLayout
                 android:id="@+id/dial"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="end|center_vertical"
-                android:layout_marginEnd="-14dp"
                 android:background="@drawable/bg_dial"
                 android:clickable="true"
                 android:focusable="true">
@@ -136,6 +147,7 @@
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:paddingBottom="12dp"
+            android:clipChildren="false"
             android:visibility="gone">
 
             <View

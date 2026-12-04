@@ -30,6 +30,8 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
+
 /**
  * 悬浮窗 = 软件第二核心：一个可拖动的圆钮 + 展开式控制台。
  *
@@ -43,6 +45,26 @@ public class FloatingService extends Service {
     public static final String ACTION_BUBBLE = "com.penfix.action.BUBBLE";
     /** 任何"该刷新了"的事件都发这条；悬浮窗不再靠定时轮询。 */
     public static final String ACTION_STATE = "com.penfix.action.STATE";
+    public static final String ACTION_STYLE = "com.penfix.action.STYLE";
+
+    public static final String P_WIN_PRESET = "win_preset";
+    public static final String P_ON_COLOR = "win_on";
+    public static final String P_OFF_COLOR = "win_off";
+    public static final String P_WIN_BG = "win_bg";
+    public static final String P_WIN_W = "win_w";
+    public static final String P_WIN_R = "win_r";
+    public static final String P_WIN_ALPHA = "win_alpha";
+    public static final String P_LAST_VERSION = "last_version";
+
+    static final int[] PRESETS = {0x0E1319, 0x101826, 0x1A1410, 0x000000};
+
+    public static void notifyStyle(Context c) {
+        if (c == null) return;
+        try {
+            c.sendBroadcast(new Intent(ACTION_STYLE).setPackage(c.getPackageName()));
+        } catch (Throwable ignored) {
+        }
+    }
 
     public static void notifyState(Context c) {
         if (c == null) return;
@@ -88,6 +110,19 @@ public class FloatingService extends Service {
     private TextView tvBattery, tvTime, tvPenfix, tvKb, tvEvents;
     private android.widget.ImageView hexPenfix, hexKb, dialChev;
     private BroadcastReceiver rxBattery, rxTime;
+    private View topRest;
+    private TextView tvMsg;
+    private final java.util.ArrayDeque<String> msgQueue = new java.util.ArrayDeque<String>();
+    private boolean msgShowing = false;
+    private int winWidthPx = 0;
+    private int onHex = 0x3DDC97, offHex = 0xF08A5D;
+    private String batteryText = "电量 —";
+    private final Runnable msgStep = new Runnable() {
+        @Override
+        public void run() {
+            stepMessage();
+        }
+    };
     private final java.util.ArrayDeque<String> events = new java.util.ArrayDeque<String>();
     private View panel;
     private TextView stPenfix;
@@ -230,11 +265,12 @@ public class FloatingService extends Service {
 
     private void showOverlay() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        float dens = getResources().getDisplayMetrics().density;
         root = LayoutInflater.from(this).inflate(R.layout.floating_window, null);
         window = (android.widget.LinearLayout) root.findViewById(R.id.window);
         header = root.findViewById(R.id.header);
         body = root.findViewById(R.id.window_body);
+        topRest = root.findViewById(R.id.top_rest);
+        tvMsg = (TextView) root.findViewById(R.id.tv_msg);
         tvBattery = (TextView) root.findViewById(R.id.tv_battery);
         tvTime = (TextView) root.findViewById(R.id.tv_time);
         tvPenfix = (TextView) root.findViewById(R.id.tv_penfix);
@@ -248,21 +284,19 @@ public class FloatingService extends Service {
         rowKb = root.findViewById(R.id.row_kb);
         bubble = (TextView) root.findViewById(R.id.bubble);
 
-        glass = new FrostedGlass(dens).setRadiusDp(24f, dens).setBaseTint(0xF20E1319);
-        window.setBackground(glass);
-
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
-
         lp = new WindowManager.LayoutParams(
-                dp(254),
+                WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
+
+        applyStyle();
 
         try {
             wm.addView(root, lp);
@@ -274,10 +308,17 @@ public class FloatingService extends Service {
         stateRx = new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
-                updateHud();
+                if (ACTION_STYLE.equals(i.getAction())) {
+                    applyStyle();
+                    relayout(expanded);
+                    updateHud();
+                } else {
+                    updateHud();
+                }
             }
         };
         IntentFilter sf = new IntentFilter(ACTION_STATE);
+        sf.addAction(ACTION_STYLE);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(stateRx, sf, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -290,7 +331,8 @@ public class FloatingService extends Service {
                 int lvl = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
                 int sc = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
                 if (lvl >= 0 && sc > 0 && tvBattery != null) {
-                    tvBattery.setText("电量 " + (lvl * 100 / sc) + "%");
+                    batteryText = "电量 " + (lvl * 100 / sc) + "%";
+                    tvBattery.setText(batteryText);
                 }
             }
         };
@@ -305,11 +347,55 @@ public class FloatingService extends Service {
         registerReceiver(rxTime, new IntentFilter(Intent.ACTION_TIME_TICK));
 
         bindWindow();
+        ViewGroup.LayoutParams bl0 = body.getLayoutParams();
+        bl0.height = 0;
+        body.setLayoutParams(bl0);
+        body.setVisibility(View.GONE);
         relayout(false);
         updateHud();
     }
 
-    /** 三行里两行是开关，点一下切换模块；圆钮只负责展开/收起。 */
+    /** 配色/圆角/宽度/透明度/背景图，全部来自设置页，改完发 ACTION_STYLE 立即生效。 */
+    private void applyStyle() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int w = Math.max(180, Math.min(340, sp.getInt(P_WIN_W, 240)));
+        int r = Math.max(0, Math.min(40, sp.getInt(P_WIN_R, 24)));
+        int a = Math.max(40, Math.min(100, sp.getInt(P_WIN_ALPHA, 95)));
+        int preset = Math.max(0, Math.min(PRESETS.length - 1, sp.getInt(P_WIN_PRESET, 0)));
+        int tint = PRESETS[preset];
+        onHex = sp.getInt(P_ON_COLOR, 0x3DDC97);
+        offHex = sp.getInt(P_OFF_COLOR, 0xF08A5D);
+
+        int alpha = Math.round(255f * a / 100f);
+        int base = (alpha << 24) | (tint & 0x00FFFFFF);
+
+        ViewGroup.LayoutParams wlp = window.getLayoutParams();
+        if (wlp != null) {
+            wlp.width = dp(w);
+            window.setLayoutParams(wlp);
+        }
+        if (lp != null) lp.width = dp(w);
+        winWidthPx = dp(w);
+
+        File f = new File(getFilesDir(), "win_bg.png");
+        Bitmap bg = null;
+        if (sp.getBoolean(P_WIN_BG, false) && f.exists()) {
+            try {
+                bg = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath());
+            } catch (Throwable ignored) {
+            }
+        }
+        if (bg != null) {
+            window.setBackground(new SkinDrawable(bg, dp(r), base));
+        } else {
+            glass = new FrostedGlass(getResources().getDisplayMetrics().density)
+                    .setRadiusDp(r, getResources().getDisplayMetrics().density)
+                    .setBaseTint(base);
+            window.setBackground(glass);
+        }
+        updateHud();
+    }
+
     private void bindWindow() {
         bindTapToggle(rowPenfix, new Runnable() {
             @Override
@@ -376,8 +462,8 @@ public class FloatingService extends Service {
     }
 
     /**
-     * 同一个手势既当点击又当拖动：超过 slop 才算拖，否则抬手算点。
-     * 长按关掉悬浮窗（老习惯，别在列表里误触）。
+     * 同一个手势既当点击又当拖动。拖动时窗口保持当前展开状态，
+     * 不再"一拖就缩回去"——那一下会让人以为窗口被重置了。
      */
     private void bindTapToggle(View v, final Runnable onTap) {
         if (v == null) return;
@@ -399,41 +485,24 @@ public class FloatingService extends Service {
                         startY = ballY;
                         moved = false;
                         longPressed = false;
-                        longPress = new Runnable() {
-                            @Override
-                            public void run() {
-                                longPressed = true;
-                                persistPosition();
-                            }
-                        };
-                        ui.postDelayed(longPress, 1200);
                         return true;
                     case MotionEvent.ACTION_MOVE: {
                         int dx = (int) (e.getRawX() - downRawX);
                         int dy = (int) (e.getRawY() - downRawY);
                         if (!moved && (Math.abs(dx) > slop || Math.abs(dy) > slop)) {
                             moved = true;
-                            if (longPress != null) {
-                                ui.removeCallbacks(longPress);
-                                longPress = null;
-                            }
-                            if (expanded) setExpanded(false, false);
                         }
                         if (moved) {
                             ballX = startX + dx;
                             ballY = startY + dy;
-                            relayout(false);
+                            relayout(expanded);
                         }
                         return true;
                     }
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
                         view.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
-                        if (longPress != null) {
-                            ui.removeCallbacks(longPress);
-                            longPress = null;
-                        }
-                        if (!moved && !longPressed && onTap != null) {
+                        if (!moved && onTap != null) {
                             onTap.run();
                         } else if (moved) {
                             persistPosition();
@@ -461,37 +530,33 @@ public class FloatingService extends Service {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int sw = dm.widthPixels;
         int sh = dm.heightPixels;
-        int w = Math.min(dp(254), sw);
-        if (ballX < 0) ballX = dp(4);
-        if (ballY < 0) ballY = dp(4);
-        if (ballX + w > sw) ballX = Math.max(0, sw - w);
+        int w = winWidthPx > 0 ? winWidthPx : dp(240);
+        if (ballX < dp(2)) ballX = dp(2);
+        if (ballY < dp(2)) ballY = dp(2);
+        if (ballX + w > sw - dp(2)) ballX = Math.max(0, sw - dp(2) - w);
         if (ballY + dp(80) > sh) ballY = Math.max(0, sh - dp(80));
     }
 
-    /**
-     * 窗口就是一个竖着的整体：头部（电量/时间/两行开关/圆钮）+ 可选的事件区。
-     * 尺寸直接由测量结果给，位置左对齐自己、向下生长，不做屏幕半区自适应。
-     */
+    /** 只负责位置；尺寸交给 WRAP_CONTENT + 子视图高度动画，这样收起才是"内卷"。 */
     private void relayout(boolean wantExpand) {
         if (root == null || wm == null) return;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int sw = dm.widthPixels;
         int sh = dm.heightPixels;
 
-        body.setVisibility(wantExpand ? View.VISIBLE : View.GONE);
-        int w = Math.min(dp(254), sw - dp(8));
-        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+        root.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int w = root.getMeasuredWidth();
         int h = root.getMeasuredHeight();
-        if (h > sh - dp(16)) h = sh - dp(16);
+        if (w <= 0) w = winWidthPx > 0 ? winWidthPx : dp(240);
 
-        if (ballX + w > sw - dp(4)) ballX = Math.max(dp(4), sw - dp(4) - w);
-        if (ballY + h > sh - dp(4)) ballY = Math.max(dp(4), sh - dp(4) - h);
+        if (ballX + w > sw - dp(2)) ballX = Math.max(dp(2), sw - dp(2) - w);
+        if (ballY + h > sh - dp(2)) ballY = Math.max(dp(2), sh - dp(2) - h);
         if (ballX < dp(2)) ballX = dp(2);
         if (ballY < dp(2)) ballY = dp(2);
 
-        lp.width = w;
-        lp.height = h;
+        lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
+        lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
         lp.x = ballX;
         lp.y = ballY;
         try {
@@ -500,7 +565,7 @@ public class FloatingService extends Service {
         }
     }
 
-    // ---------------- 展开 / 收起 ----------------
+    // ---------------- 展开 / 收起：高度内卷 ----------------
 
     private void setExpanded(final boolean on, boolean animate) {
         if (expanded == on && !animating) return;
@@ -508,45 +573,136 @@ public class FloatingService extends Service {
         if (on) hideBubble();
         if (dialChev != null) {
             dialChev.animate().rotation(on ? 180f : 0f).setDuration(220)
-                    .setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)).start();
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f))
+                    .start();
         }
+
+        final ViewGroup.LayoutParams blp = body.getLayoutParams();
+        body.setVisibility(View.VISIBLE);
+        body.measure(View.MeasureSpec.makeMeasureSpec(
+                        Math.max(dp(120), winWidthPx), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        final int target = body.getMeasuredHeight();
+
         if (!animate) {
             animating = false;
             body.animate().cancel();
-            body.setAlpha(1f);
-            body.setTranslationY(0f);
+            blp.height = on ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
+            body.setLayoutParams(blp);
             body.setVisibility(on ? View.VISIBLE : View.GONE);
             relayout(on);
             return;
         }
+
         animating = true;
+        final int from = on ? 0 : body.getHeight();
         if (on) {
-            body.setVisibility(View.VISIBLE);
-            body.setAlpha(0f);
-            body.setTranslationY(-dp(6));
-            relayout(true);
-            body.animate().alpha(1f).translationY(0f).setDuration(200)
-                    .setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f))
+            blp.height = 0;
+            body.setLayoutParams(blp);
+        }
+        body.setAlpha(on ? 0f : 1f);
+        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(from, on ? target : 0);
+        va.setDuration(on ? 220 : 200);
+        va.setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f));
+        va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                blp.height = (Integer) a.getAnimatedValue();
+                body.setLayoutParams(blp);
+                // overlay 窗口不会自己跟着内容缩放，必须每帧把新高度交给 WindowManager
+                if (root != null && wm != null) {
+                    try {
+                        wm.updateViewLayout(root, lp);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        });
+        va.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                if (on) {
+                    blp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    body.setLayoutParams(blp);
+                } else {
+                    body.setVisibility(View.GONE);
+                    blp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    body.setLayoutParams(blp);
+                }
+                body.setAlpha(1f);
+                animating = false;
+                relayout(expanded);
+            }
+        });
+        va.start();
+        body.animate().alpha(1f).setDuration(on ? 220 : 140).start();
+    }
+
+    // ---------------- 顶部滚动信息位 ----------------
+
+    private void pushMessage(String text) {
+        if (text == null || text.length() == 0) return;
+        msgQueue.addLast(text);
+        if (!msgShowing) {
+            msgShowing = true;
+            stepMessage();
+        }
+    }
+
+    private void stepMessage() {
+        if (tvMsg == null) {
+            msgShowing = false;
+            return;
+        }
+        if (msgQueue.isEmpty()) {
+            rollBackToRest();
+            msgShowing = false;
+            return;
+        }
+        rollTo(msgQueue.pollFirst());
+        ui.postDelayed(msgStep, 700);
+    }
+
+    private void rollTo(final String text) {
+        final int h = dp(18);
+        if (tvMsg.getVisibility() == View.VISIBLE) {
+            tvMsg.animate().translationY(-h).alpha(0f).setDuration(140)
                     .withEndAction(new Runnable() {
                         @Override
                         public void run() {
-                            animating = false;
+                            msgIn(text, h);
                         }
                     }).start();
         } else {
-            body.animate().alpha(0f).translationY(-dp(6)).setDuration(160)
-                    .setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f))
-                    .withEndAction(new Runnable() {
-                        @Override
-                        public void run() {
-                            body.setVisibility(View.GONE);
-                            body.setAlpha(1f);
-                            body.setTranslationY(0f);
-                            relayout(false);
-                            animating = false;
-                        }
-                    }).start();
+            topRest.animate().translationY(-h).alpha(0f).setDuration(140).start();
+            msgIn(text, h);
         }
+    }
+
+    private void msgIn(String text, int h) {
+        tvMsg.setText(text);
+        tvMsg.setVisibility(View.VISIBLE);
+        tvMsg.setTranslationY(h);
+        tvMsg.setAlpha(0f);
+        tvMsg.animate().translationY(0f).alpha(1f).setDuration(190)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f))
+                .start();
+    }
+
+    private void rollBackToRest() {
+        if (tvMsg == null || tvMsg.getVisibility() != View.VISIBLE) return;
+        final int h = dp(18);
+        tvMsg.animate().translationY(-h).alpha(0f).setDuration(150)
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        tvMsg.setVisibility(View.INVISIBLE);
+                        tvMsg.setTranslationY(0f);
+                        topRest.setTranslationY(h);
+                        topRest.setAlpha(0f);
+                        topRest.animate().translationY(0f).alpha(1f).setDuration(190).start();
+                    }
+                }).start();
     }
 
     // ---------------- 气泡 ----------------
@@ -590,10 +746,6 @@ public class FloatingService extends Service {
         }
     }
 
-    /**
-     * 30 秒兜底一次。真正的刷新由 ACTION_STATE 广播、电池/时间广播驱动，
-     * 不再 1.2 秒叫醒一次主线程。
-     */
     private void startTicker() {
         if (ticking) return;
         ticking = true;
@@ -627,10 +779,11 @@ public class FloatingService extends Service {
 
     private void setHex(android.widget.ImageView v, boolean on) {
         if (v == null) return;
-        v.setColorFilter(getColor(on ? R.color.state_on : R.color.state_off));
+        v.setColorFilter(on ? onHex : offHex);
     }
 
     private void addEvent(String text) {
+        pushMessage(text);
         if (tvEvents == null) return;
         String t = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                 .format(new java.util.Date());

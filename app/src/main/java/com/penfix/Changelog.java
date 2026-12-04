@@ -1,0 +1,49 @@
+package com.penfix;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 每个版本一句话。设置页的「关于」和更新后首次启动的弹窗都读这里，
+ * 别再让改了什么只留在 commit 里。
+ */
+public final class Changelog {
+
+    public static final String GITHUB = "https://github.com/uuuuuu105/t503Pen-fix";
+
+    private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
+
+    static {
+        NOTES.put("3.6", "设置页（配色/背景图/参数）、顶部滚动消息、展开回收改为高度内卷、圆钮不再被裁");
+        NOTES.put("3.5", "悬浮窗按手绘重做：三行胶囊 + 圆钮 + 事件区");
+        NOTES.put("3.4", "悬浮窗事件驱动刷新、键映射巡检自适应、通知静音，降低常驻功耗");
+        NOTES.put("3.3", "插设备不再抢前台；修键映射自重启与抓不到键值");
+        NOTES.put("3.2", "砍掉系统模糊改自绘毛玻璃，全局扁平化");
+        NOTES.put("3.1", "修平板 UI 启动闪退（缺 btn_ball_icon 导致 NPE）");
+        NOTES.put("3.0", "悬浮窗改长条胶囊，点按向下展开，关掉屏幕自适应");
+        NOTES.put("2.8", "液态玻璃材质与物理边界说明");
+        NOTES.put("2.7", "无障碍与对比度返工：触控目标 48dp、对比度、嵌套卡片");
+        NOTES.put("2.6", "底栏三 Tab + 卡片化首版");
+        NOTES.put("2.5", "悬浮窗绝对坐标模型与展开动画");
+        NOTES.put("2.4", "键映射常驻服务、USB 静默下发、开机恢复");
+        NOTES.put("2.3", "逆向厂商协议，实现感应区/投射下发");
+        NOTES.put("2.2", "USB 插拔联动");
+        NOTES.put("2.1", "多目标映射与多设备");
+        NOTES.put("2.0", "双模块化：penfix + keyboardfix");
+        NOTES.put("1.1", "首个可用版本：抬笔修补");
+    }
+
+    public static String forVersion(String v) {
+        String s = NOTES.get(v);
+        return s == null ? "本次更新没有登记说明。" : s;
+    }
+
+    public static String all() {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : NOTES.entrySet()) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append("v").append(e.getKey()).append("  ").append(e.getValue());
+        }
+        return sb.toString();
+    }
+}

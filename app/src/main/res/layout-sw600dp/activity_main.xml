@@ -121,6 +121,36 @@
                 android:duplicateParentState="true" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/btn_nav_settings"
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:layout_marginTop="6dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="@drawable/bg_rail_item">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_gear"
+                android:tint="@color/nav_tint"
+                android:duplicateParentState="true" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="投射"
+                android:textSize="11sp"
+                android:textColor="@color/nav_label"
+                android:duplicateParentState="true" />
+        </LinearLayout>
+
         <View
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -245,6 +275,10 @@
             <include
                 android:id="@+id/panel_area"
                 layout="@layout/view_area" />
+
+            <include
+                android:id="@+id/panel_settings"
+                layout="@layout/view_settings" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>

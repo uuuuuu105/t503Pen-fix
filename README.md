@@ -424,3 +424,33 @@ MIT
 - 投射那一路从悬浮窗移出，只在主界面里做——手绘图里只有 a/b 两路
 
 尺寸：window 240dp，root 254dp；整体高度随事件区/气泡测量后写回 `lp`，位置左对齐、向下生长。
+
+## v3.6：设置页、滚动信息位、真正的高度内卷
+
+这一版全部来自用户列的 bug 清单，没有自作主张改视觉方向。
+
+**四个 UI bug**
+
+| 现象 | 根因 | 处理 |
+| --- | --- | --- |
+| 悬浮窗显示不完全、右侧按钮被切 | 圆钮靠 `marginEnd=-14dp` 探出 window，root 宽度没同步加宽 | 圆钮收进胶囊，root 与 window 同宽，不再有越界子视图 |
+| 拖动时内部结构缩回去 | `ACTION_MOVE` 里调了 `setExpanded(false,false)` | 拖动只改 `ballX/ballY`，保持当前展开态；抬手才落盘坐标 |
+| 展开后点按钮"突然消失" | 收起是 `alpha + translateY`，没有高度变化 | 收起改 `ValueAnimator` 把 `body.height` 从实测值卷到 0，overlay 窗口每帧 `updateViewLayout` 才会跟着缩 |
+| 软件里找不到配色开关 | 之前配色写死在 XML | 新增「设置」页，配色/背景/尺寸全部运行时可改 |
+
+**顶部滚动信息位**
+
+折叠态第一行是「电量 / 时间」。有消息（抬笔开/关、映射开/关、校准结果）时，这一行整体上滚，换成绿色消息条，每条停 0.7s，再滚下一条；队列空了滚回电量-时间。实现是 `ArrayDeque<String>` + 140ms 出 / 190ms 进，`top_rest` 与 `tv_msg` 在同一 18dp FrameLayout 里交替。
+
+**设置页**
+
+- 配色：4 个预设（墨黑 `#0E1319` / 深蓝 `#101826` / 暖褐 `#1A1410` / 纯黑），外加 ON/OFF 状态灯的 `#RRGGBB` 自定义
+- 背景图：`ACTION_OPEN_DOCUMENT` 选图，拷进 `filesDir/win_bg.png`，由 `SkinDrawable` 画成圆角底板并压一层主题色
+- 参数：窗口宽 180–340dp、圆角 0–40dp、不透明度 40–100%
+- 关于：版本号（`getPackageInfo().versionName`）、GitHub 链接、全部历史版本更新内容（`Changelog.java`）
+- 改完发 `com.penfix.action.STYLE`，悬浮窗收到即重刷，不用重启服务
+
+**更新后首次打开**
+
+`last_version` 存上次运行的 versionName，不一致就弹一次本版更新内容，「完整更新记录」直接跳设置页。
+

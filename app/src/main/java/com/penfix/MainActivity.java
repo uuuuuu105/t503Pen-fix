@@ -26,21 +26,25 @@ public class MainActivity extends Activity {
     private static final int PENFIX = 1;
     private static final int KEYBOARD = 2;
     private static final int AREA = 3;
+    private static final int SETTINGS = 4;
 
     private int selected = NONE;
     private View panelPenfix;
     private View panelKeyboard;
     private View panelArea;
+    private View panelSettings;
     private TextView tvNavRoot;
     private View navPenfix;
     private View navKeyboard;
     private View navArea;
+    private View navSettings;
     private CompoundButton cbFloat;
     private static final int REQ_BALL_IMG = 71;
 
     private PenfixSection penfix;
     private KeyboardSection keyboard;
     private AreaSection area;
+    private SettingsSection settings;
     private SharedPreferences sp;
 
     @Override
@@ -54,10 +58,12 @@ public class MainActivity extends Activity {
         panelPenfix = findViewById(R.id.panel_penfix);
         panelKeyboard = findViewById(R.id.panel_keyboard);
         panelArea = findViewById(R.id.panel_area);
+        panelSettings = findViewById(R.id.panel_settings);
         tvNavRoot = (TextView) findViewById(R.id.tv_nav_root);
         navPenfix = findViewById(R.id.btn_nav_penfix);
         navKeyboard = findViewById(R.id.btn_nav_keyboard);
         navArea = findViewById(R.id.btn_nav_area);
+        navSettings = findViewById(R.id.btn_nav_settings);
         cbFloat = (CompoundButton) findViewById(R.id.cb_float);
 
         View iconBtn = findViewById(R.id.btn_ball_icon);
@@ -71,6 +77,9 @@ public class MainActivity extends Activity {
 
         area = new AreaSection(this);
         if (panelArea != null) area.bind(panelArea);
+
+        settings = new SettingsSection(this);
+        if (panelSettings != null) settings.bind(panelSettings);
 
         navPenfix.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -90,6 +99,14 @@ public class MainActivity extends Activity {
                 select(AREA);
             }
         });
+        if (navSettings != null) {
+            navSettings.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    select(SETTINGS);
+                }
+            });
+        }
         findViewById(R.id.btn_nav_root).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -105,6 +122,7 @@ public class MainActivity extends Activity {
         });
 
         select(PENFIX);
+        maybeShowChangelog();
 
         Intent it = getIntent();
         if (it != null && android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(it.getAction())) {
@@ -121,21 +139,47 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 更新后第一次打开：弹一次本版更新内容。 */
+    private void maybeShowChangelog() {
+        String vn = null;
+        try {
+            vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        if (vn == null) return;
+        if (vn.equals(sp.getString(FloatingService.P_LAST_VERSION, ""))) return;
+        sp.edit().putString(FloatingService.P_LAST_VERSION, vn).apply();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("已更新到 v" + vn)
+                .setMessage(Changelog.forVersion(vn))
+                .setPositiveButton("知道了", null)
+                .setNeutralButton("完整更新记录", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        select(SETTINGS);
+                    }
+                })
+                .show();
+    }
+
     private void select(int which) {
         selected = which;
         panelPenfix.setVisibility(which == PENFIX ? View.VISIBLE : View.GONE);
         panelKeyboard.setVisibility(which == KEYBOARD ? View.VISIBLE : View.GONE);
         panelArea.setVisibility(which == AREA ? View.VISIBLE : View.GONE);
+        if (panelSettings != null) panelSettings.setVisibility(which == SETTINGS ? View.VISIBLE : View.GONE);
         navPenfix.setSelected(which == PENFIX);
         navKeyboard.setSelected(which == KEYBOARD);
         navArea.setSelected(which == AREA);
+        if (navSettings != null) navSettings.setSelected(which == SETTINGS);
         if (which == AREA) {
             area.refreshInfo();
             area.refreshStatus();
         }
         View shown = which == PENFIX ? panelPenfix
                 : which == KEYBOARD ? panelKeyboard
-                : which == AREA ? panelArea : null;
+                : which == AREA ? panelArea
+                : which == SETTINGS ? panelSettings : null;
         if (shown != null) {
             shown.setAlpha(0f);
             shown.setTranslationY(dp(10));
@@ -177,6 +221,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (settings != null) settings.onActivityResult(req, res, data);
         if (req != REQ_BALL_IMG || res != RESULT_OK || data == null || data.getData() == null) return;
         try {
             java.io.InputStream in = getContentResolver().openInputStream(data.getData());
