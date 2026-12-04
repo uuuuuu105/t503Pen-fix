@@ -288,21 +288,21 @@ public class SettingsSection {
                 LinearLayout item = new LinearLayout(act);
                 item.setOrientation(LinearLayout.VERTICAL);
                 item.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-                item.setPadding(dp(4), dp(2), dp(4), dp(2));
+                item.setPadding(dp(3), dp(2), dp(3), dp(2));
 
                 View sw = new View(act);
-                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(42), dp(42));
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(34), dp(34));
                 sw.setLayoutParams(slp);
                 GradientDrawable g = new GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM, Theme.swatch(idx, Theme.dark(act)));
-                g.setCornerRadius(dp(12));
+                g.setCornerRadius(dp(10));
                 g.setStroke(dp(idx == cur ? 2 : 1),
                         act.getResources().getColor(idx == cur ? R.color.mint : R.color.border));
                 sw.setBackground(g);
 
                 TextView name = new TextView(act);
                 name.setText(Theme.NAMES[i]);
-                name.setTextSize(10);
+                name.setTextSize(9);
                 name.setPadding(0, dp(5), 0, 0);
                 name.setTextColor(act.getResources().getColor(idx == cur ? R.color.mint : R.color.text_3));
 

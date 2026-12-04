@@ -145,10 +145,19 @@ public final class Theme {
         if (v instanceof TextView) {
             TextView t = (TextView) v;
             ColorStateList csl = t.getTextColors();
-            if (csl != null && !csl.isStateful()) {
+            if (csl != null) {
                 int c = csl.getDefaultColor();
                 int m = map(c, dark, accent);
-                if (m != c) t.setTextColor(m);
+                // EditText 的 textColor 有时是 state list，也必须换，否则日间是白字白底
+                if (m != c && (!csl.isStateful() || t instanceof android.widget.EditText)) {
+                    t.setTextColor(m);
+                }
+            }
+            ColorStateList hint = t.getHintTextColors();
+            if (hint != null) {
+                int hc = hint.getDefaultColor();
+                int hm = map(hc, dark, accent);
+                if (hm != hc) t.setHintTextColor(hm);
             }
         }
         Drawable d = v.getBackground();

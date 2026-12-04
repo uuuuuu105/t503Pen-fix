@@ -64,7 +64,7 @@ public class FloatingService extends Service {
         return Math.max(20, Math.min(100, a));
     }
 
-    static final int[] PRESETS = {0x18233A, 0x241A33, 0x143028, 0x2E1B14};
+    static final int[] PRESETS = {0xFF18233A, 0xFF241A33, 0xFF143028, 0xFF2E1B14};
     static final String[] PRESET_NAMES = {"深海蓝", "暮紫", "松绿", "暖褐"};
 
     public static void notifyStyle(Context c) {
