@@ -9,6 +9,8 @@ import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.RadioGroup;
 import android.widget.TextView;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.Toast;
 
 /**
@@ -29,6 +31,7 @@ public final class AreaSection {
     private TextView tvInfo;
     private TextView tvStatus;
     private TextView tvDetail;
+    private AreaMapView map;
     private boolean applying = false;
 
     public AreaSection(Activity act) {
@@ -46,12 +49,27 @@ public final class AreaSection {
         tvInfo = (TextView) root.findViewById(R.id.tv_area_info);
         tvStatus = (TextView) root.findViewById(R.id.tv_area);
         tvDetail = (TextView) root.findViewById(R.id.tv_area_detail);
+        map = (AreaMapView) root.findViewById(R.id.area_map);
 
         cbOn.setChecked(AreaConfig.isEnabled(act));
         cbAuto.setChecked(AreaConfig.isAuto(act));
         cbOpenUi.setChecked(AreaConfig.openUi(act));
         cbBall.setChecked(AreaConfig.showInBall(act));
         etRatio.setText(AreaConfig.ratio(act));
+        etRatio.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                refreshMap();
+            }
+        });
 
         int mode = AreaConfig.mode(act);
         if (mode == TabletConfig.MODE_MANUAL) {
@@ -93,6 +111,7 @@ public final class AreaSection {
             public void onCheckedChanged(RadioGroup g, int id) {
                 sp.edit().putInt(AreaConfig.P_MODE, currentMode()).apply();
                 updateRatioEnabled();
+                refreshMap();
             }
         });
         root.findViewById(R.id.btn_apply_area).setOnClickListener(new View.OnClickListener() {
@@ -104,6 +123,28 @@ public final class AreaSection {
 
         refreshInfo();
         refreshStatus();
+        refreshMap();
+    }
+
+    /** 按当前模式/比率重画感应区标尺。 */
+    public void refreshMap() {
+        if (map == null) return;
+        UsbDevice d = TabletConfig.findTablet(act);
+        String model = d == null ? "" : TabletConfig.modelOf(d);
+        int[] mm = TabletConfig.sizeOf(model);
+        float w = mm == null ? 155f : mm[0];
+        float h = mm == null ? 85f : mm[1];
+        map.setTablet(model, w, h);
+
+        int mode = currentMode();
+        String ratio = etRatio.getText() == null ? "" : etRatio.getText().toString();
+        int[] r;
+        if (mode == TabletConfig.MODE_MANUAL) {
+            r = TabletConfig.previewRegion(mode, ratio, model, TabletConfig.metrics(act));
+        } else {
+            r = TabletConfig.previewRegion(mode, ratio, model, TabletConfig.metrics(act));
+        }
+        map.setRegion(r, TabletConfig.regionPercent(r));
     }
 
     private int currentMode() {
@@ -138,12 +179,13 @@ public final class AreaSection {
             sb.append(perm ? "\n权限：已授权" : "\n权限：未授权（插拔一次或在 penfix 面板申请）");
         }
         tvInfo.setText(sb.toString());
+        refreshMap();
     }
 
     public void refreshStatus() {
         if (tvStatus == null) return;
         tvStatus.setText(AreaConfig.statusLine(act));
-        tvStatus.setTextColor(0xFF3FB950);
+        tvStatus.setTextColor(0xFF5AE29A);
         tvDetail.setText(AreaConfig.detail(act));
     }
 
@@ -161,7 +203,7 @@ public final class AreaSection {
         sp.edit().putString(AreaConfig.P_RATIO, ratio)
                 .putInt(AreaConfig.P_MODE, currentMode()).apply();
         tvStatus.setText("… 下发中（USB 控制传输）");
-        tvStatus.setTextColor(0xFFD29922);
+        tvStatus.setTextColor(0xFFF2C94C);
         new Thread(new Runnable() {
             @Override
             public void run() {

@@ -1,18 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink">#0A0C0F</color>
-    <color name="surface">#12151A</color>
-    <color name="surface_2">#171B21</color>
-    <color name="recess">#0D1014</color>
-    <color name="border">#232A32</color>
-    <color name="text">#ECF1F6</color>
-    <color name="text_2">#9AA5B1</color>
-    <color name="text_3">#6C7684</color>
+    <!-- 基座：三级 tonal，靠明度分层而不是全靠描边 -->
+    <color name="ink">#0A0C10</color>
+    <color name="tone_0">#0F1318</color>
+    <color name="tone_1">#12161C</color>
+    <color name="tone_2">#171C23</color>
+    <color name="recess">#0B0E12</color>
+    <color name="border">#343F4A</color>
+    <color name="border_soft">#232C35</color>
+
+    <!-- 文字：全部 ≥4.5:1 -->
+    <color name="text">#EDF2F7</color>
+    <color name="text_2">#A6B1BD</color>
+    <color name="text_3">#8C96A4</color>
+
     <color name="mint">#7BF7C4</color>
-    <color name="mint_dim">#2BD39A</color>
-    <color name="mint_ink">#08120F</color>
-    <color name="mint_tint">#163026</color>
+    <color name="mint_ink">#07120E</color>
+    <color name="mint_tint">#17322A</color>
     <color name="warn">#F2C94C</color>
-    <color name="err">#FF6B6B</color>
-    <color name="ok">#4ADE80</color>
+    <color name="err">#FF7B7B</color>
+    <color name="ok">#5AE29A</color>
 </resources>

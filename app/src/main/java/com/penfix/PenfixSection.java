@@ -20,10 +20,10 @@ import android.widget.Toast;
 /** penfix 面板：空闲抬笔 + 设备节点 + 阈值 + USB 外设。区域映射已独立到「投射」。 */
 public final class PenfixSection {
 
-    private static final int GREEN = 0xFF3FB950;
-    private static final int RED = 0xFFF85149;
-    private static final int YELLOW = 0xFFD29922;
-    private static final int GREY = 0xFF8B949E;
+    private static final int GREEN = 0xFF5AE29A;
+    private static final int RED = 0xFFFF7B7B;
+    private static final int YELLOW = 0xFFF2C94C;
+    private static final int GREY = 0xFF8C96A4;
 
     private final Activity act;
     private final SharedPreferences prefs;
@@ -230,8 +230,8 @@ public final class PenfixSection {
         tv.setText(script);
         tv.setTextSize(11f);
         tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-        tv.setTextColor(0xFFC9D1D9);
-        tv.setBackgroundColor(0xFF0D1117);
+        tv.setTextColor(0xFFD7DFE8);
+        tv.setBackgroundColor(0xFF0B0E12);
         tv.setPadding(28, 28, 28, 28);
         tv.setTextIsSelectable(true);
         tv.setMovementMethod(new ScrollingMovementMethod());

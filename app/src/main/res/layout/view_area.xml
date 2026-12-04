@@ -14,55 +14,29 @@
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:paddingTop="16dp"
-        android:paddingBottom="20dp">
+        android:paddingBottom="24dp">
 
-        <!-- 设备 -->
+        <!-- 签名视觉：感应区标尺 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="@drawable/bg_card"
-            android:padding="16dp">
+            android:paddingTop="14dp"
+            android:paddingBottom="10dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="设备与屏幕" />
+                android:layout_marginStart="16dp"
+                android:text="感应区" />
 
-            <TextView
-                android:id="@+id/tv_area_info"
+            <com.penfix.AreaMapView
+                android:id="@+id/area_map"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_inset"
-                android:padding="12dp"
-                android:fontFamily="monospace"
-                android:lineSpacingExtra="4dp"
-                android:textSize="11sp"
-                android:textColor="@color/text_2"
-                android:text="设备：—" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="14dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="开启投射"
-                    android:textSize="13sp"
-                    android:textColor="@color/text"
-                    android:fontFamily="sans-serif-medium" />
-
-                <Switch
-                    android:id="@+id/cb_area_on"
-                    style="@style/Switch" />
-            </LinearLayout>
+                android:layout_height="132dp"
+                android:layout_marginTop="4dp" />
         </LinearLayout>
 
         <!-- 模式 -->
@@ -75,7 +49,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="映射模式" />
@@ -110,20 +84,19 @@
                 style="@style/Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="自适应：等比铺满屏幕，居中裁掉多余感应区。拉伸：整块板铺满，比例会变形。" />
+                android:text="自适应按板子物理长宽比算出最大可用矩形，居中裁切。拉伸用整块感应区，比例会变形。" />
 
             <EditText
                 android:id="@+id/et_ratio"
-                style="@style/Field"
+                style="@style/FieldMono"
                 android:enabled="false"
-                android:textSize="12sp"
                 android:hint="16:9 或 1.78"
                 android:inputType="text"
                 android:singleLine="true"
                 android:text="16:9" />
         </LinearLayout>
 
-        <!-- 自动化 -->
+        <!-- 设备 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -133,7 +106,63 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="设备与屏幕" />
+
+            <TextView
+                android:id="@+id/tv_area_info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="4dp"
+                android:textSize="12sp"
+                android:textColor="@color/text_2"
+                android:text="—" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:background="@color/border_soft" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="6dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="开启投射"
+                    android:textSize="14sp"
+                    android:textColor="@color/text" />
+
+                <Switch
+                    android:id="@+id/cb_area_on"
+                    style="@style/Switch" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 自动化 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card"
+            android:paddingStart="16dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="10dp">
+
+            <TextView
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="自动化" />
@@ -143,14 +172,14 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginTop="14dp">
+                android:layout_marginTop="8dp">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="插入相同设备自动重发"
-                    android:textSize="13sp"
+                    android:textSize="14sp"
                     android:textColor="@color/text" />
 
                 <Switch
@@ -162,15 +191,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="10dp">
+                android:gravity="center_vertical">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="插入时打开软件界面"
-                    android:textSize="13sp"
+                    android:textSize="14sp"
                     android:textColor="@color/text" />
 
                 <Switch
@@ -182,15 +210,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginTop="10dp">
+                android:gravity="center_vertical">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="悬浮窗显示校准状态"
-                    android:textSize="13sp"
+                    android:textSize="14sp"
                     android:textColor="@color/text" />
 
                 <Switch
@@ -209,7 +236,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="下发" />
@@ -219,7 +246,7 @@
                 style="@style/Status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="● 尚未校准" />
+                android:text="尚未校准" />
 
             <Button
                 android:id="@+id/btn_apply_area"
@@ -229,7 +256,7 @@
             <TextView
                 android:id="@+id/tv_area_detail"
                 style="@style/LogBox"
-                android:layout_height="180dp" />
+                android:layout_height="170dp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

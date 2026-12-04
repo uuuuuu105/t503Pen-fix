@@ -25,14 +25,14 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="输入设备" />
 
             <EditText
                 android:id="@+id/et_device"
-                style="@style/Field"
+                style="@style/FieldMono"
                 android:hint="/dev/input/event…"
                 android:inputType="text"
                 android:singleLine="true" />
@@ -48,13 +48,15 @@
                 android:layout_height="1dp"
                 android:layout_marginTop="16dp"
                 android:layout_marginBottom="14dp"
-                android:background="#1E242B" />
+                android:background="@color/border_soft" />
 
             <TextView
-                style="@style/CardLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="USB 外设" />
+                android:text="USB 外设"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_2" />
 
             <TextView
                 android:id="@+id/tv_usb"
@@ -79,7 +81,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="抬笔判定阈值" />
@@ -133,7 +135,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="悬浮窗" />
@@ -182,7 +184,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="运行日志" />

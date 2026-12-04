@@ -46,8 +46,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        getWindow().setStatusBarColor(0xFF0A0C0F);
-        getWindow().setNavigationBarColor(0xFF0F1216);
+        getWindow().setStatusBarColor(0xFF0A0C10);
+        getWindow().setNavigationBarColor(0xFF0F1318);
         sp = getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE);
 
         panelPenfix = findViewById(R.id.panel_penfix);
@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
 
     private void checkRoot() {
         tvNavRoot.setText("… 校验中");
-        tvNavRoot.setTextColor(0xFFD29922);
+        tvNavRoot.setTextColor(0xFFF2C94C);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -192,10 +192,10 @@ public class MainActivity extends Activity {
                     public void run() {
                         if (ok) {
                             tvNavRoot.setText("● su 可用");
-                            tvNavRoot.setTextColor(0xFF3FB950);
+                            tvNavRoot.setTextColor(0xFF5AE29A);
                         } else {
                             tvNavRoot.setText("● 无 su");
-                            tvNavRoot.setTextColor(0xFFF85149);
+                            tvNavRoot.setTextColor(0xFFFF7B7B);
                         }
                         Toast.makeText(MainActivity.this,
                                 ok ? "su 可用" : "su 不可用", Toast.LENGTH_SHORT).show();

@@ -640,11 +640,10 @@ public class FloatingService extends Service {
         boolean penfixOn = runner.isRunning();
         boolean kbOn = KbService.isRunning();
         boolean any = penfixOn || kbOn;
-        btn.setText(any ? "■" : "▶");
-        btn.setTextColor(any ? 0xFFD8FFE9 : 0xFFE6EDF3);
-        if (btn.getBackground() instanceof GradientDrawable) {
-            GradientDrawable g = (GradientDrawable) btn.getBackground().mutate();
-            g.setColor(any ? 0xCC11703C : 0xCC1F2933);
+        int want = any ? R.drawable.bg_float_btn_on : R.drawable.bg_float_btn;
+        if (btn.getTag() == null || ((Integer) btn.getTag()) != want) {
+            btn.setBackgroundResource(want);
+            btn.setTag(Integer.valueOf(want));
         }
     }
 

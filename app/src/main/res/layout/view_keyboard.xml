@@ -25,15 +25,14 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="源设备 · 独占" />
 
             <EditText
                 android:id="@+id/et_kdev"
-                style="@style/Field"
-                android:textSize="11sp"
+                style="@style/FieldMono"
                 android:hint="/dev/input/event16,/dev/input/event17"
                 android:inputType="text"
                 android:singleLine="true"
@@ -78,7 +77,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="映射槽位" />
@@ -108,7 +107,7 @@
                 android:id="@+id/btn_add_slot"
                 style="@style/Ghost"
                 android:layout_marginTop="8dp"
-                android:text="＋ 添加槽位" />
+                android:text="添加槽位" />
         </LinearLayout>
 
         <!-- 运行 -->
@@ -121,7 +120,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="运行状态" />
@@ -176,7 +175,7 @@
             android:padding="16dp">
 
             <TextView
-                style="@style/CardLabel"
+                style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="日志" />

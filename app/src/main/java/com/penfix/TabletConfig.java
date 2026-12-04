@@ -197,6 +197,37 @@ public final class TabletConfig {
         }
     }
 
+    /**
+     * 预览用：和 apply() 完全同一套算法，返回 {x,y,w,h}（0..4095）。
+     * null 表示整块感应区都在用（拉伸模式或参数无效）。
+     */
+    public static int[] previewRegion(int mode, String ratio, String model, android.util.DisplayMetrics dm) {
+        if (mode == MODE_STRETCH) return null;
+        double screenRatio = (double) Math.max(dm.widthPixels, dm.heightPixels)
+                / Math.min(dm.widthPixels, dm.heightPixels);
+        double target;
+        if (mode == MODE_MANUAL) {
+            target = parseRatio(ratio);
+            if (target <= 0) return null;
+        } else {
+            int[] mm = sizeOf(model);
+            if (mm == null) return null;
+            target = (double) Math.max(mm[0], mm[1]) / Math.min(mm[0], mm[1]);
+        }
+        int[] wh = fitRect(Math.max(target, 1e-6), Math.max(screenRatio, 1e-6));
+        int w = wh[0];
+        int h = wh[1];
+        return new int[]{(4095 - w) / 2, (4095 - h) / 2, w, h};
+    }
+
+    /** 区域占整块板的百分比，用于图上标注。 */
+    public static String regionPercent(int[] r) {
+        if (r == null) return "全部感应区";
+        int pw = Math.round(r[2] * 100f / 4095f);
+        int ph = Math.round(r[3] * 100f / 4095f);
+        return "取用 " + pw + "% × " + ph + "%";
+    }
+
     private static int[] fitRect(double tabletRatio, double screenRatio) {
         int w;
         int h;

@@ -127,7 +127,7 @@ public final class KeyboardSection {
 
         TextView arrow = new TextView(act);
         arrow.setText("→");
-        arrow.setTextColor(0xFF58A6FF);
+        arrow.setTextColor(0xFF7BF7C4);
         arrow.setTextSize(13f);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -148,12 +148,11 @@ public final class KeyboardSection {
             }
         });
 
-        Button del = new Button(act);
-        del.setText("×");
-        del.setTextSize(14f);
-        del.setTextColor(0xFF8B949E);
-        del.setBackgroundResource(R.drawable.bg_nav);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(32), dp(36));
+        android.widget.ImageButton del = new android.widget.ImageButton(act);
+        del.setImageResource(R.drawable.ic_close);
+        del.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        del.setBackgroundResource(R.drawable.bg_ghost);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(44), dp(48));
         dlp.leftMargin = dp(4);
         del.setLayoutParams(dlp);
         del.setOnClickListener(new View.OnClickListener() {
@@ -192,11 +191,11 @@ public final class KeyboardSection {
     private Button mkMini(String text, View.OnClickListener l) {
         Button b = new Button(act);
         b.setText(text);
-        b.setTextSize(10f);
-        b.setTextColor(0xFF58A6FF);
-        b.setBackgroundResource(R.drawable.bg_nav);
+        b.setTextSize(12f);
+        b.setTextColor(0xFF7BF7C4);
+        b.setBackgroundResource(R.drawable.bg_ghost);
         b.setPadding(0, 0, 0, 0);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(30), dp(36));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(48));
         lp.leftMargin = dp(3);
         b.setLayoutParams(lp);
         b.setOnClickListener(l);
@@ -206,15 +205,15 @@ public final class KeyboardSection {
     private EditText mkInput(String hint, boolean numberOnly, String typeHint) {
         EditText et = new EditText(act);
         et.setHint(hint);
-        et.setHintTextColor(0xFF3E4C5A);
-        et.setTextColor(0xFFE6EDF3);
+        et.setHintTextColor(0xFF8C96A4);
+        et.setTextColor(0xFFEDF2F7);
         et.setTextSize(12f);
         et.setTypeface(Typeface.MONOSPACE);
         et.setInputType(numberOnly ? InputType.TYPE_CLASS_NUMBER : InputType.TYPE_CLASS_TEXT);
         et.setSingleLine(true);
         et.setBackgroundResource(R.drawable.bg_input);
         et.setPadding(dp(8), dp(8), dp(8), dp(8));
-        et.setHeight(dp(42));
+        et.setHeight(dp(48));
         return et;
     }
 
@@ -454,7 +453,7 @@ public final class KeyboardSection {
         if (mr.map == null) {
             toast(mr.error);
             KbService.logLine("✗ 校验失败：" + mr.error);
-            setStatus("● 配置有误", 0xFFF85149);
+            setStatus("● 配置有误", 0xFFFF7B7B);
             return;
         }
 
@@ -466,7 +465,7 @@ public final class KeyboardSection {
 
         KbService.logLine("→ 请求常驻：设备 " + devs.size() + "，映射 " + mr.pairs + " 条，单源最多 "
                 + mr.maxTargets + " 目标");
-        setStatus("… 启动中", 0xFFD29922);
+        setStatus("… 启动中", 0xFFF2C94C);
         refreshStatus();
     }
 
@@ -496,13 +495,13 @@ public final class KeyboardSection {
         boolean run = KbService.isRunning();
         boolean want = KbConfig.wantRun(act);
         if (run) {
-            setStatus("● 运行中 · " + KbService.statusText(), 0xFF3FB950);
+            setStatus("● 运行中 · " + KbService.statusText(), 0xFF5AE29A);
             btnToggle.setText("停止映射");
         } else if (want) {
-            setStatus("… 常驻中 · " + KbService.statusText(), 0xFFD29922);
+            setStatus("… 常驻中 · " + KbService.statusText(), 0xFFF2C94C);
             btnToggle.setText("停止映射");
         } else {
-            setStatus("● 空闲（设备重连会自动恢复）", 0xFF8B949E);
+            setStatus("● 空闲（设备重连会自动恢复）", 0xFF8C96A4);
             btnToggle.setText("启动映射");
         }
         String log = KbService.logText();
