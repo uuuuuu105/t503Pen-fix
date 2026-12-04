@@ -87,8 +87,11 @@ export KS_PASS='签名口令'
 
 完整说明见 [Releases](https://github.com/uuuuuu105/t503Pen-fix/releases)，每个 tag 都有对应 APK。
 
+版本号约定：有新功能才进 `x.y`；只修 bug 的补丁版在版本号后追加 `.n`（`3.7.1`、`3.7.2`…），versionCode 照常递增。
+
 | 版本 | 变化 |
 |---|---|
+| [v3.7.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.1) | 修日夜切换后夜间残留白面板、日夜按钮配色 |
 | [v3.7](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7) | 悬浮窗启动改点按按钮；修背景图导入不生效；8 套主题 × 日间/夜间 |
 | [v3.6](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.6) | 设置页（配色/背景图/参数）、顶部滚动信息位、展开回收改高度内卷 |
 | [v3.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.5) | 悬浮窗按手绘重做：三行胶囊 + 圆钮 + 事件区 |

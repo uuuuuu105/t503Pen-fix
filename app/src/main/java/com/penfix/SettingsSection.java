@@ -284,16 +284,15 @@ public class SettingsSection {
         }
 
         final boolean dark = Theme.dark(act);
-        TextView bn = (TextView) root.findViewById(R.id.btn_night);
-        TextView bd = (TextView) root.findViewById(R.id.btn_day);
+        final TextView bn = (TextView) root.findViewById(R.id.btn_night);
+        final TextView bd = (TextView) root.findViewById(R.id.btn_day);
         if (bn != null && bd != null) {
-            bn.setBackgroundResource(dark ? R.drawable.bg_seg_on : 0);
-            bd.setBackgroundResource(dark ? 0 : R.drawable.bg_seg_on);
-            bn.setTextColor(dark ? 0xFF0A0C10 : act.getResources().getColor(R.color.text_3));
-            bd.setTextColor(dark ? act.getResources().getColor(R.color.text_3) : 0xFF0A0C10);
+            styleSeg(bn, dark);
+            styleSeg(bd, !dark);
             bn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (Theme.dark(act)) return;
                     sp.edit().putBoolean(Theme.P_DARK, true).apply();
                     act.recreate();
                 }
@@ -301,11 +300,28 @@ public class SettingsSection {
             bd.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (!Theme.dark(act)) return;
                     sp.edit().putBoolean(Theme.P_DARK, false).apply();
                     act.recreate();
                 }
             });
         }
+    }
+
+    /** 选中段填强调色、未选中透明；字色按底色亮度挑，日间夜间都不会白底白字。 */
+    private void styleSeg(TextView v, boolean on) {
+        int accent = Theme.accent(act);
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(8));
+        if (on) {
+            g.setColor(accent);
+            v.setTextColor(Theme.contrast(accent));
+        } else {
+            g.setColor(0x00000000);
+            v.setTextColor(Theme.dark(act) ? 0xFF8C96A4 : 0xFF6C7887);
+        }
+        v.setBackground(g);
+        v.setMinWidth(dp(72));
     }
 
     private boolean hasBg() {

@@ -59,6 +59,12 @@ public final class Theme {
         return c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE).getBoolean(P_DARK, true);
     }
 
+    /** 给任意底色挑一个能看清的字色。 */
+    public static int contrast(int c) {
+        double l = (0.2126 * Color.red(c) + 0.7152 * Color.green(c) + 0.0722 * Color.blue(c)) / 255.0;
+        return l > 0.55 ? 0xFF0A0C10 : 0xFFFFFFFF;
+    }
+
     public static int[] swatch(int i, boolean dark) {
         int[] s = (dark ? NIGHT : DAY)[Math.max(0, Math.min(NAMES.length - 1, i))];
         return new int[]{s[0], s[1]};
@@ -129,14 +135,21 @@ public final class Theme {
         }
         Drawable d = v.getBackground();
         if (d instanceof GradientDrawable) {
-            GradientDrawable g = (GradientDrawable) d;
+            int c = 0;
             try {
-                int c = g.getColor() != null ? g.getColor().getDefaultColor() : 0;
-                if (c != 0) {
-                    int m = map(c, dark, accent);
-                    if (m != c) g.setColor(m);
-                }
+                ColorStateList sc = ((GradientDrawable) d).getColor();
+                c = sc != null ? sc.getDefaultColor() : 0;
             } catch (Throwable ignored) {
+            }
+            if (c != 0) {
+                int m = map(c, dark, accent);
+                if (m != c) {
+                    // 同一张 shape 资源被多个 view 共用 ConstantState，
+                    // 直接 setColor 会把缓存里的原色一起改掉 —— 白天切回夜间就白一片。
+                    Drawable copy = d.mutate();
+                    ((GradientDrawable) copy).setColor(m);
+                    v.setBackground(copy);
+                }
             }
         } else if (d instanceof ColorDrawable) {
             int c = ((ColorDrawable) d).getColor();

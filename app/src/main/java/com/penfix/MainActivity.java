@@ -285,8 +285,17 @@ public class MainActivity extends Activity {
         if (btnFloat == null) return;
         boolean on = FloatingService.enabled(this);
         btnFloat.setText(on ? "关闭悬浮窗" : "启动悬浮窗");
-        btnFloat.setBackgroundResource(on ? R.drawable.bg_seg_on : R.drawable.bg_ghost);
-        btnFloat.setTextColor(on ? 0xFF0A0C10 : 0xFFA6B1BD);
+        if (on) {
+            int accent = Theme.accent(this);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setCornerRadius(dp(14));
+            g.setColor(accent);
+            btnFloat.setBackground(g);
+            btnFloat.setTextColor(Theme.contrast(accent));
+        } else {
+            btnFloat.setBackgroundResource(R.drawable.bg_ghost);
+            btnFloat.setTextColor(Theme.dark(this) ? 0xFFA6B1BD : 0xFF4C5866);
+        }
     }
 
     private void checkRoot() {
