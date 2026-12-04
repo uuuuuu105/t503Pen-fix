@@ -445,6 +445,21 @@
                 android:textColor="@color/mint"
                 android:textSize="13sp" />
 
+            <Button
+                android:id="@+id/btn_check_update"
+                style="@style/GlassAction"
+                android:layout_marginTop="14dp"
+                android:text="检查更新" />
+
+            <TextView
+                android:id="@+id/tv_update_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="未检查"
+                android:textColor="@color/text_3"
+                android:textSize="12sp" />
+
             <TextView
                 android:id="@+id/tv_changelog"
                 android:layout_width="match_parent"

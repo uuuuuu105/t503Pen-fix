@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.9", "设置页加检查更新：GitHub 读最新 Release，验签后 root 静默安装、非 root 走系统安装器");
         NOTES.put("3.8", "导航新增第五个「模块」空槽位，其余逻辑未动");
         NOTES.put("3.7.5", "悬浮窗预设换成可分辨的四色、背景图压暗层封顶 67%、状态色十六进制不再多一位");
         NOTES.put("3.7.4", "设置页输入区重排（不再挤压）、修配色预设 alpha=0 导致色块全透明、EditText 日间字色补漏");

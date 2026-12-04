@@ -1,0 +1,433 @@
+package com.penfix;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+/**
+ * 更新器：查 GitHub 最新 Release → 下载 APK → 验签 → 安装。
+ *
+ * 只有「整包自更新」这一条路：dex 热修在 ART 上不可靠，不做。
+ * root：su 拷贝到 /data/local/tmp 后 pm install -r，静默；
+ * 非 root：FileProvider 交系统安装器，需要用户点确认。
+ *
+ * 注意：GitHub 未认证接口是按 IP 限流的（60 次/小时），本机出口 IP 常常已经被别人用完，
+ * 所以 403/429 必须当成「检查失败」，绝不能当成「已是最新」。
+ */
+public final class UpdateChecker {
+
+    static final String API = "https://api.github.com/repos/uuuuuu105/t503Pen-fix/releases/latest";
+    /** APK 签名证书 SHA-256，改签名就必须同步改这里，否则更新会被自己拒掉。 */
+    static final String CERT_SHA256 = "3c73507b9ed0b325b4b4668c871cae91fb2a1fda8857abba83c6cc4715e4366";
+    static final String DIR = "updates";
+    static final String REPO = "https://github.com/uuuuuu105/t503Pen-fix";
+
+    private UpdateChecker() {
+    }
+
+    public static void check(final Activity act, final TextView status) {
+        state(act, status, "正在检查…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final Release r = fetch();
+                    if (r == null) {
+                        state(act, status, "检查失败：返回内容不完整");
+                        return;
+                    }
+                    final String cur = versionName(act);
+                    if (!newer(r.tag, cur)) {
+                        state(act, status, "已是最新（v" + cur + "）");
+                        return;
+                    }
+                    state(act, status, "发现 v" + strip(r.tag));
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            ask(act, status, r);
+                        }
+                    });
+                } catch (ApiException e) {
+                    state(act, status, e.getMessage());
+                } catch (Exception e) {
+                    state(act, status, "检查失败：" + shortMsg(e));
+                }
+            }
+        }, "penfix-update-check").start();
+    }
+
+    // ---------------- 网络 ----------------
+
+    private static final class Release {
+        String tag = "";
+        String body = "";
+        String html = "";
+        String apkUrl = "";
+        long size = 0;
+    }
+
+    private static final class ApiException extends Exception {
+        ApiException(String m) {
+            super(m);
+        }
+    }
+
+    private static Release fetch() throws Exception {
+        HttpURLConnection c = open(API);
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        int code;
+        try {
+            code = c.getResponseCode();
+        } catch (IOException e) {
+            c.disconnect();
+            throw new ApiException("检查失败：网络不可达");
+        }
+        if (code == 403 || code == 429) {
+            c.disconnect();
+            // 接口按 IP 限流（60 次/小时），分享出口 IP 的情况下经常直接 403。
+            // 退回抓 releases/latest 的跳转地址，不经过 API、不计额度。
+            return fetchByHtml();
+        }
+        if (code != 200) {
+            c.disconnect();
+            throw new ApiException("检查失败：HTTP " + code);
+        }
+        String body = readAll(c.getInputStream());
+        c.disconnect();
+
+        JSONObject o = new JSONObject(body);
+        Release r = new Release();
+        r.tag = o.optString("tag_name", "");
+        r.body = o.optString("body", "");
+        r.html = o.optString("html_url", "");
+        JSONArray assets = o.optJSONArray("assets");
+        if (assets != null) {
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.optJSONObject(i);
+                if (a == null) continue;
+                String name = a.optString("name", "");
+                if (name.endsWith(".apk")) {
+                    r.apkUrl = a.optString("browser_download_url", "");
+                    r.size = a.optLong("size", 0);
+                    break;
+                }
+            }
+        }
+        if (r.tag.length() == 0) return null;
+        return r;
+    }
+
+    /** 限流兜底：/releases/latest 会 302 到 /releases/tag/vX.Y，从最终地址取 tag。 */
+    private static Release fetchByHtml() throws Exception {
+        HttpURLConnection c = open(REPO + "/releases/latest");
+        int code;
+        try {
+            code = c.getResponseCode();
+        } catch (IOException e) {
+            c.disconnect();
+            throw new ApiException("检查失败：网络不可达");
+        }
+        String finalUrl = c.getURL().toString();
+        if (finalUrl.indexOf("/tag/") < 0) {
+            String loc = c.getHeaderField("Location");
+            if (loc != null && loc.length() > 0) {
+                finalUrl = loc.startsWith("http") ? loc : "https://github.com" + loc;
+            }
+        }
+        c.disconnect();
+        if (code != 200 && code != 302) throw new ApiException("检查失败：HTTP " + code);
+        int i = finalUrl.indexOf("/tag/");
+        if (i < 0) throw new ApiException("检查失败：取不到版本号（接口限流）");
+        String tag = finalUrl.substring(i + 5);
+        int q = tag.indexOf('?');
+        if (q > 0) tag = tag.substring(0, q);
+        if (tag.startsWith("v") || tag.startsWith("V")) tag = tag.substring(1);
+        if (tag.length() == 0) throw new ApiException("检查失败：取不到版本号（接口限流）");
+
+        Release r = new Release();
+        r.tag = "v" + tag;
+        // 附件名固定为 PenFix-<tag>.apk，由发版流程保证
+        r.apkUrl = REPO + "/releases/download/v" + tag + "/PenFix-v" + tag + ".apk";
+        r.html = REPO + "/releases/tag/v" + tag;
+        r.body = "GitHub 接口被限流，只拿到了版本号。\n完整更新说明点「浏览器打开」看 Release 页。";
+        return r;
+    }
+
+    private static HttpURLConnection open(String u) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        c.setConnectTimeout(12000);
+        c.setReadTimeout(20000);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "PenFix-Updater");
+        return c;
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        BufferedReader br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+        String line;
+        while ((line = br.readLine()) != null) sb.append(line).append('\n');
+        br.close();
+        return sb.toString();
+    }
+
+    // ---------------- 询问 ----------------
+
+    private static void ask(final Activity act, final TextView status, final Release r) {
+        String body = r.body == null ? "" : r.body.trim();
+        if (body.length() > 1500) body = body.substring(0, 1500) + "\n…";
+        new AlertDialog.Builder(act)
+                .setTitle("发现新版本 v" + strip(r.tag))
+                .setMessage(body.length() == 0 ? "（这个版本没写更新说明）" : body)
+                .setPositiveButton("下载并安装", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        if (r.apkUrl.length() == 0) {
+                            state(act, status, "该版本没有 APK 附件");
+                            return;
+                        }
+                        download(act, status, r);
+                    }
+                })
+                .setNeutralButton("浏览器打开", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        if (r.html.length() > 0) {
+                            try {
+                                act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(r.html)));
+                            } catch (Exception e) {
+                                toast(act, r.html);
+                            }
+                        }
+                    }
+                })
+                .setNegativeButton("以后", null)
+                .show();
+    }
+
+    // ---------------- 下载 ----------------
+
+    private static void download(final Activity act, final TextView status, final Release r) {
+        final File dir = new File(act.getCacheDir(), DIR);
+        if (!dir.exists()) dir.mkdirs();
+        // 清掉上一次的残留
+        File[] old = dir.listFiles();
+        if (old != null) {
+            for (File f : old) f.delete();
+        }
+        final File out = new File(dir, "PenFix-" + strip(r.tag) + ".apk");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection c = null;
+                try {
+                    c = open(r.apkUrl);
+                    c.setRequestProperty("Accept", "application/octet-stream");
+                    int code = c.getResponseCode();
+                    if (code != 200) {
+                        state(act, status, "下载失败：HTTP " + code);
+                        return;
+                    }
+                    long total = r.size > 0 ? r.size : c.getContentLength();
+                    InputStream in = c.getInputStream();
+                    FileOutputStream fos = new FileOutputStream(out);
+                    byte[] buf = new byte[8192];
+                    long got = 0;
+                    int n;
+                    int lastPct = -1;
+                    while ((n = in.read(buf)) > 0) {
+                        fos.write(buf, 0, n);
+                        got += n;
+                        if (total > 0) {
+                            int pct = (int) (got * 100 / total);
+                            if (pct / 5 != lastPct / 5) {
+                                lastPct = pct;
+                                state(act, status, "正在下载… " + pct + "%");
+                            }
+                        }
+                    }
+                    fos.flush();
+                    fos.close();
+                    in.close();
+                    c.disconnect();
+                    c = null;
+
+                    if (out.length() == 0) {
+                        state(act, status, "下载失败：文件为空");
+                        return;
+                    }
+                    String sha = apkCertSha256(act, out);
+                    if (!CERT_SHA256.equalsIgnoreCase(sha)) {
+                        out.delete();
+                        state(act, status, "签名不一致，已丢弃（" + (sha == null ? "读不出签名" : sha.substring(0, 12)) + "…）");
+                        return;
+                    }
+                    state(act, status, "校验通过，开始安装");
+                    install(act, status, out);
+                } catch (Exception e) {
+                    if (out.exists()) out.delete();
+                    state(act, status, "下载失败：" + shortMsg(e));
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+            }
+        }, "penfix-update-download").start();
+    }
+
+    // ---------------- 安装 ----------------
+
+    private static void install(final Activity act, final TextView status, final File apk) {
+        if (RootShell.hasRoot()) {
+            String tmp = "/data/local/tmp/penfix_update.apk";
+            RootShell.exec("cat '" + apk.getAbsolutePath() + "' > " + tmp + " && chmod 644 " + tmp, 30000);
+            RootShell.Result r = RootShell.exec("pm install -r " + tmp + "; rm -f " + tmp, 120000);
+            if (r.out.contains("Success")) {
+                state(act, status, "已静默安装，重启后生效");
+                apk.delete();
+                return;
+            }
+            state(act, status, "静默安装失败，转普通安装器");
+        }
+        act.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                openInstaller(act, status, apk);
+            }
+        });
+    }
+
+    private static void openInstaller(Activity act, TextView status, File apk) {
+        if (Build.VERSION.SDK_INT >= 26
+                && !act.getPackageManager().canRequestPackageInstalls()) {
+            state(act, status, "请允许「安装未知应用」，然后回来再点检查更新");
+            try {
+                act.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + act.getPackageName())));
+            } catch (Exception e) {
+                toast(act, "请在系统设置里允许本应用安装未知应用");
+            }
+            return;
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(UpdateFileProvider.uriFor(act, apk),
+                    "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(i);
+            state(act, status, "已交给系统安装器");
+        } catch (Exception e) {
+            state(act, status, "打不开安装器：" + shortMsg(e));
+        }
+    }
+
+    // ---------------- 工具 ----------------
+
+    /** 读 APK 的签名证书 SHA-256；包损坏或读不到返回 null。 */
+    static String apkCertSha256(Activity act, File apk) {
+        try {
+            PackageManager pm = act.getPackageManager();
+            PackageInfo pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+            if (pi == null || pi.signatures == null || pi.signatures.length == 0) return null;
+            Signature s = pi.signatures[0];
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(s.toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static String versionName(Activity act) {
+        try {
+            return act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
+    /** 远端 tag 是否比本地新；tag 允许带 v 前缀与后缀（v3.9 / 3.9）。 */
+    static boolean newer(String remote, String local) {
+        int[] a = nums(remote);
+        int[] b = nums(local);
+        int n = Math.max(a.length, b.length);
+        for (int i = 0; i < n; i++) {
+            int x = i < a.length ? a[i] : 0;
+            int y = i < b.length ? b[i] : 0;
+            if (x != y) return x > y;
+        }
+        return false;
+    }
+
+    private static int[] nums(String v) {
+        String s = v == null ? "" : v.trim();
+        if (s.startsWith("v") || s.startsWith("V")) s = s.substring(1);
+        String[] parts = s.split("\\.");
+        int[] out = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            int n = 0;
+            for (int j = 0; j < parts[i].length(); j++) {
+                char c = parts[i].charAt(j);
+                if (c < '0' || c > '9') break;
+                n = n * 10 + (c - '0');
+            }
+            out[i] = n;
+        }
+        return out;
+    }
+
+    static String strip(String tag) {
+        String s = tag == null ? "" : tag.trim();
+        return (s.startsWith("v") || s.startsWith("V")) ? s.substring(1) : s;
+    }
+
+    private static String shortMsg(Exception e) {
+        String m = e.getMessage();
+        if (m == null || m.length() == 0) m = e.getClass().getSimpleName();
+        return m.length() > 80 ? m.substring(0, 80) : m;
+    }
+
+    private static void state(final Activity act, final TextView tv, final String s) {
+        if (tv == null) return;
+        act.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                tv.setText(s);
+            }
+        });
+    }
+
+    private static void toast(final Activity act, final String s) {
+        act.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(act, s, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+}

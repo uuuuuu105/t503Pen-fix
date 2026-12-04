@@ -177,6 +177,13 @@ public class SettingsSection {
                 }
             }
         });
+        final TextView upState = (TextView) root.findViewById(R.id.tv_update_state);
+        root.findViewById(R.id.btn_check_update).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                UpdateChecker.check(act, upState);
+            }
+        });
         ((TextView) root.findViewById(R.id.tv_changelog)).setText(Changelog.all());
     }
 

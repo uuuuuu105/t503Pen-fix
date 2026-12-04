@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.9](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.9) | 检查更新：GitHub Release、下载验签、root 静默装 / 非 root 系统安装器 |
 | [v3.8](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.8) | 导航栏加第五个「模块」空槽位（占位，未接任何逻辑） |
 | [v3.7.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.5) | 悬浮窗预设换色、背景图压暗封顶、十六进制位数修正 |
 | [v3.7.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.4) | 设置页输入区重排、配色预设 alpha 修正、EditText 字色补漏 |
@@ -122,6 +123,8 @@ export KS_PASS='签名口令'
 - **必须 root**（投射除外）。没有 su 会直接报错，不静默失败。
 - penfix 是原型级实现：每秒 `1/阈值` 次 fork，压到单进程需要改成 `getevent -lt` 常驻 + 管道超时。
 - keyboardfix 只转发 `EV_KEY` / `EV_SYN`，拿触摸屏当源设备等于废掉它的坐标与压感。
+- 检查更新走 GitHub：未认证接口按出口 IP 限流（60 次/小时），403 时自动退回抓 `/releases/latest` 的跳转地址；两条路都要能连通 github.com。
+- 下载的 APK 会比对签名证书 SHA-256（`UpdateChecker.CERT_SHA256`），签名变了会直接丢弃。root 走 `pm install -r` 静默装，非 root 要允许「安装未知应用」。
 - 所有版本都只在编译与资源层校验（`apksigner verify`、`aapt2 dump badging/xmltree`），**真机行为未完整验证**。
 
 ## 风险声明
