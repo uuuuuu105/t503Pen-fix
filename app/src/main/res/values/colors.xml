@@ -20,4 +20,6 @@
     <color name="warn">#F2C94C</color>
     <color name="err">#FF7B7B</color>
     <color name="ok">#5AE29A</color>
+    <color name="state_on">#3DDC97</color>
+    <color name="state_off">#F08A5D</color>
 </resources>
