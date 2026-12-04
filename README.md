@@ -47,6 +47,21 @@
 
 改完设备或阈值后需要重新点一次「启动悬浮按钮」；若脚本已在跑，先点圆钮停掉再启动，因为脚本是启动那一刻读取文件的。
 
+## USB 设备联动（v2.2）
+
+插上数位板时，系统会弹出「允许"某应用"访问[设备]吗？」的授权框。PenFix 现在也会出现在这个流程里：
+
+1. 清单声明 `USB_DEVICE_ATTACHED` + `res/xml/usb_device_filter.xml`，安装后即参与系统的设备匹配
+2. 插上匹配的设备时选择 PenFix，可勾选「一律打开」让它自动启动
+3. 启动后自动对未授权设备调用 `UsbManager.requestPermission()`，弹出同款授权框
+4. penfix 面板新增「USB 外设」区块，列出 `VID:PID + 设备名 + 是否已授权`，可手动重新扫描申请
+
+过滤表默认包含 Wacom / Huion / XP-Pen·UGEE / Gaomon·Veikk / Waltop / UC-Logic / Samsung 的 vendor-id，
+外加 `class=3 subclass=0 protocol=0`（HID 无子类无协议），绝大多数绘图板都是这个描述符；键鼠是 subclass=1，不会被误命中。
+
+> 只申请访问权，不 `claimInterface` —— 抢走 HID 接口会让系统收不到笔事件，和 penfix 依赖 `/dev/input` 的工作方式冲突。
+> 若你的板子没被匹配到，把面板里显示的 `VID:PID` 发我，加一行 `<usb-device vendor-id="..." product-id="..." />` 即可。
+
 ## 构建
 
 工程是标准 Gradle 项目（AGP 8.1.4 / compileSdk 33 / Java 8 语法），Android Studio 可直接打开。

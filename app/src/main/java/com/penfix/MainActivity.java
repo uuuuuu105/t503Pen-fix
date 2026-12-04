@@ -1,6 +1,8 @@
 package com.penfix;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.hardware.usb.UsbManager;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -66,6 +68,23 @@ public class MainActivity extends Activity {
         });
 
         select(NONE);
+
+        // 由 USB 插入事件拉起时，直接展开 penfix 面板并申请访问权限
+        Intent it = getIntent();
+        if (it != null && UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(it.getAction())) {
+            select(PENFIX);
+        }
+        penfix.onUsbIntent(it);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())) {
+            select(PENFIX);
+        }
+        penfix.onUsbIntent(intent);
     }
 
     private void select(int which) {
@@ -105,11 +124,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         penfix.refreshOverlay();
+        penfix.onResume();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         keyboard.onPause();
+        penfix.onPause();
     }
 }

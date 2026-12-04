@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  USB 设备过滤：决定插上哪些设备时，PenFix 会出现在「允许访问 / 用哪个应用打开」对话框里。
+  数值必须写十进制。
+
+  已含常见的数位板厂商 ID（十进制）：
+    1386  = 0x056a  Wacom
+    9580  = 0x256c  Huion 绘王
+    10429 = 0x28bd  XP-Pen / UGEE
+    12267 = 0x2feb  Gaomon / Veikk 一类
+    5935  = 0x172f  Waltop
+    21827 = 0x5543  UC-Logic
+    1256  = 0x04e8  Samsung（部分平板自身会以该 VID 枚举外设口）
+
+  最后一条按「HID 接口、无子类无协议」匹配，绝大多数绘图板都是这个描述符；
+  键鼠分别是 subclass=1/protocol=1 与 subclass=1/protocol=2，不会被它命中。
+-->
+<resources>
+    <usb-device vendor-id="1386" />
+    <usb-device vendor-id="9580" />
+    <usb-device vendor-id="10429" />
+    <usb-device vendor-id="12267" />
+    <usb-device vendor-id="5935" />
+    <usb-device vendor-id="21827" />
+    <usb-device vendor-id="1256" />
+    <usb-device class="3" subclass="0" protocol="0" />
+</resources>

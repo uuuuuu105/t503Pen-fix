@@ -147,6 +147,30 @@
             style="@style/Action"
             android:text="关闭悬浮窗" />
 
+        <!-- USB 外设 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="USB 外设（可选）" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="插上数位板时出现在系统的「允许访问」对话框里，并自动发起授权。已声明 USB_DEVICE_ATTACHED 与设备过滤表。" />
+
+        <TextView
+            android:id="@+id/tv_usb"
+            style="@style/LogBox"
+            android:layout_height="96dp"
+            android:text="未检测" />
+
+        <Button
+            android:id="@+id/btn_usb"
+            style="@style/Action"
+            android:text="扫描并申请 USB 访问" />
+
         <!-- 日志 -->
         <TextView
             style="@style/Section"

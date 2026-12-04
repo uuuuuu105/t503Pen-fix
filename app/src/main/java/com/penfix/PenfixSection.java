@@ -31,6 +31,7 @@ public final class PenfixSection {
     private TextView tvLog;
     private EditText etDevice;
     private EditText etTimeout;
+    private UsbWatcher usb;
 
     public PenfixSection(Activity act) {
         this.act = act;
@@ -44,6 +45,9 @@ public final class PenfixSection {
         etDevice = (EditText) root.findViewById(R.id.et_device);
         etTimeout = (EditText) root.findViewById(R.id.et_timeout);
         tvLog.setMovementMethod(new ScrollingMovementMethod());
+
+        usb = new UsbWatcher(act, (TextView) root.findViewById(R.id.tv_usb));
+        usb.bind(root);
 
         etDevice.setText(prefs.getString(FloatingService.KEY_DEVICE, "/dev/input/event17"));
         etTimeout.setText(prefs.getString(FloatingService.KEY_TIMEOUT, ScriptRunner.DEFAULT_TIMEOUT));
@@ -97,6 +101,18 @@ public final class PenfixSection {
         });
 
         refreshOverlay();
+    }
+
+    public void onResume() {
+        if (usb != null) usb.onResume();
+    }
+
+    public void onPause() {
+        if (usb != null) usb.onPause();
+    }
+
+    public void onUsbIntent(Intent intent) {
+        if (usb != null) usb.onAttachIntent(intent);
     }
 
     public void refreshOverlay() {
