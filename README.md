@@ -193,6 +193,53 @@ T503 实测几何（算法复算，非真机）:
 - 全量资源 + Java 编译 0 error
 - **真机未验证**：`AreaMapView` 的自绘效果、Switch 的 tint 实际观感、rail 在 2160×2880 上的留白
 
+## v2.8 —— 液态玻璃（以及它做不到的那一半）
+
+### 先把物理说清楚
+
+真玻璃由四件事构成：背后景物被模糊、圆角处光线被弯折（折射/透镜）、一圈随光源走动的镜面高光、以及边缘的色散彩边。搬到 Android 上，能不能做取决于三个硬条件：
+
+| 条件 | 应用内窗口 | 悬浮窗（TYPE_APPLICATION_OVERLAY） |
+|---|---|---|
+| 读得到「背后」的像素 | 可以（父容器画进 Bitmap） | **不行，系统不给**。这是安全边界，不是权限 |
+| 逐像素位移做折射 | API 33+ 有 `RuntimeShader`(AGSL) | 同左，但没背景可采样，等于空转 |
+| 系统合成器代劳模糊 | API 31+ 的 `Window.setBackgroundBlurRadius` | `setBlurBehindRadius` + `FLAG_BLUR_BEHIND`，**多数 OEM 直接忽略** |
+
+结论：**悬浮窗上的"真·液态玻璃"物理上不可能**——读不到背后的像素，就没有可弯折的东西。能做的只有：镜面高光、色散边、边缘光带、液态形变，以及"如果系统肯替我们模糊"时的那一层真毛玻璃。
+
+### 实现
+
+`LiquidGlass`（Drawable，无第三方依赖，API 24+）逐层画：
+
+1. 本体：半透明底色（不是全透，文字要压得住）
+2. 边缘光带：`RadialGradient` 描边，模拟管壁被弯折的背景
+3. 顶部斜切：`LinearGradient`，玻璃厚度带来的亮面
+4. 边缘厚度：竖向渐变描边，上亮下暗——这一层是"读起来像玻璃"的关键
+5. 镜面光斑：`SweepGradient` 里一段很窄的弧，随 `phase` 旋转。均匀一圈亮边会变成白描边，真实玻璃只有一处反光
+6. 色散：同一位置再叠一道 0.8dp 的品红细线
+
+**不做常驻动画。** 悬浮窗是一直挂着的，高光自己转纯属耗电，用户盯久了只会觉得"这东西在抖"。只在展开时扫一次（900ms），并且检查 `ANIMATOR_DURATION_SCALE`，系统关了动画就直接定住。
+
+### 透明度必须跟着系统模糊能力走
+
+这是最容易翻车的地方。同一个 0x99 的玻璃：
+
+| 情况 | 结果 |
+|---|---|
+| 系统不支持模糊 + 0xE6 | 可读，但只是磨砂，不算玻璃 |
+| 系统支持模糊 + 0x99 | 真玻璃 |
+| **系统支持模糊 + 0x99，但 OEM 忽略了参数** | **文字直接叠在别人 App 的图标上，废** |
+
+所以代码里的顺序是：先 `isCrossWindowBlurEnabled()`，再设 `setBlurBehindRadius`，然后**按结果反过来决定底色**——`blurred ? 0x99 : 0xE6`。宁可保守，也不赌 OEM。
+
+### 校验
+
+- `aapt2 dump badging`：versionCode **11** / 2.8
+- `LiquidGlass` 在 dex 内，证书与历史一致
+- 编译 0 error；`canvas.save/restore` 已核对 1:1 平衡
+- 视觉：drawable 的图层栈用 Python 按同样公式离线栅格化过一遍（`preview/glass-compare.png`），**不是真机截图**
+- **真机未验证**：`SweepGradient` 在硬件层上的实际观感、`FLAG_BLUR_BEHIND` 在你这台机器上是否生效
+
 ## 构建
 
 工程是标准 Gradle 项目（AGP 8.1.4 / compileSdk 33 / Java 8 语法），Android Studio 可直接打开。
