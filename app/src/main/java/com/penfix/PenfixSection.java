@@ -11,7 +11,9 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.method.ScrollingMovementMethod;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -33,6 +35,17 @@ public final class PenfixSection {
     private EditText etTimeout;
     private UsbWatcher usb;
 
+    private RadioGroup rgArea;
+    private EditText etRatio;
+    private CheckBox cbAreaAuto;
+    private TextView tvArea;
+    private boolean applyingArea = false;
+    private static String lastAppliedKey = "";
+
+    private static final String PREF_TC_MODE = "tc_mode";
+    private static final String PREF_TC_RATIO = "tc_ratio";
+    private static final String PREF_TC_AUTO = "tc_auto";
+
     public PenfixSection(Activity act) {
         this.act = act;
         this.prefs = act.getSharedPreferences(FloatingService.PREFS, Activity.MODE_PRIVATE);
@@ -48,6 +61,51 @@ public final class PenfixSection {
 
         usb = new UsbWatcher(act, (TextView) root.findViewById(R.id.tv_usb));
         usb.bind(root);
+
+        rgArea = (RadioGroup) root.findViewById(R.id.rg_area);
+        etRatio = (EditText) root.findViewById(R.id.et_ratio);
+        cbAreaAuto = (CheckBox) root.findViewById(R.id.cb_area_auto);
+        tvArea = (TextView) root.findViewById(R.id.tv_area);
+
+        int savedMode = prefs.getInt(PREF_TC_MODE, TabletConfig.MODE_AUTO);
+        etRatio.setText(prefs.getString(PREF_TC_RATIO, "16:9"));
+        cbAreaAuto.setChecked(prefs.getBoolean(PREF_TC_AUTO, true));
+        if (savedMode == TabletConfig.MODE_MANUAL) {
+            rgArea.check(R.id.rb_area_manual);
+        } else if (savedMode == TabletConfig.MODE_STRETCH) {
+            rgArea.check(R.id.rb_area_stretch);
+        } else {
+            rgArea.check(R.id.rb_area_auto);
+        }
+        updateRatioEnabled();
+
+        rgArea.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                updateRatioEnabled();
+                prefs.edit().putInt(PREF_TC_MODE, currentMode()).apply();
+            }
+        });
+        cbAreaAuto.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
+                prefs.edit().putBoolean(PREF_TC_AUTO, checked).apply();
+            }
+        });
+        root.findViewById(R.id.btn_apply_area).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putString(PREF_TC_RATIO, etRatio.getText().toString().trim()).apply();
+                applyArea(false);
+            }
+        });
+
+        usb.setOnAttach(new Runnable() {
+            @Override
+            public void run() {
+                autoApplyIfNeeded();
+            }
+        });
 
         etDevice.setText(prefs.getString(FloatingService.KEY_DEVICE, "/dev/input/event17"));
         etTimeout.setText(prefs.getString(FloatingService.KEY_TIMEOUT, ScriptRunner.DEFAULT_TIMEOUT));
@@ -105,6 +163,70 @@ public final class PenfixSection {
 
     public void onResume() {
         if (usb != null) usb.onResume();
+        autoApplyIfNeeded();
+    }
+
+    // ---------------- 数位板区域 ----------------
+
+    private int currentMode() {
+        if (rgArea == null) return TabletConfig.MODE_AUTO;
+        int id = rgArea.getCheckedRadioButtonId();
+        if (id == R.id.rb_area_manual) return TabletConfig.MODE_MANUAL;
+        if (id == R.id.rb_area_stretch) return TabletConfig.MODE_STRETCH;
+        return TabletConfig.MODE_AUTO;
+    }
+
+    private void updateRatioEnabled() {
+        if (etRatio == null) return;
+        boolean manual = currentMode() == TabletConfig.MODE_MANUAL;
+        etRatio.setEnabled(manual);
+        etRatio.setAlpha(manual ? 1f : 0.45f);
+    }
+
+    /** 自动应用：只在模式/比率/分辨率/方向变化时下发，避免反复刷固件。 */
+    private void autoApplyIfNeeded() {
+        if (cbAreaAuto == null || !cbAreaAuto.isChecked()) return;
+        if (rgArea == null) return;
+        try {
+            android.util.DisplayMetrics dm = TabletConfig.metrics(act);
+            int mode = currentMode();
+            String key = mode + "|" + etRatio.getText().toString().trim()
+                    + "|" + dm.widthPixels + "x" + dm.heightPixels;
+            if (key.equals(lastAppliedKey)) return;
+            lastAppliedKey = key;
+            applyArea(true);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void applyArea(final boolean quiet) {
+        if (applyingArea) {
+            toast("正在下发，稍等");
+            return;
+        }
+        applyingArea = true;
+        final int mode = currentMode();
+        final String ratio = etRatio.getText().toString().trim();
+        if (!quiet && tvArea != null) tvArea.setText("下发中…（USB 控制传输）");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final TabletConfig.Result r = TabletConfig.apply(act, mode, ratio);
+                act.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        applyingArea = false;
+                        if (tvArea != null) {
+                            tvArea.setText((r.ok ? "✓ " : "✗ ") + r.msg);
+                        }
+                        if (!r.ok && !quiet) {
+                            toast(r.msg.split("\n")[0]);
+                        }
+                        if (!quiet) log("区域下发：" + (r.ok ? "成功" : "失败") + "，" + r.msg.split("\n")[0]);
+                    }
+                });
+            }
+        }).start();
     }
 
     public void onPause() {

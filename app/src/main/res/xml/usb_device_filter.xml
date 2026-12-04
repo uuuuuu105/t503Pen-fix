@@ -12,10 +12,16 @@
     21827 = 0x5543  UC-Logic
     1256  = 0x04e8  Samsung（部分平板自身会以该 VID 枚举外设口）
 
+  T503 的实际 ID 是 0x08F2:0x6811（十进制 2290:26641），单独精确列出。
+
   最后一条按「HID 接口、无子类无协议」匹配，绝大多数绘图板都是这个描述符；
   键鼠分别是 subclass=1/protocol=1 与 subclass=1/protocol=2，不会被它命中。
 -->
 <resources>
+    <!-- T503「Driver Inside Tablet」实测：VID 0x08F2(2290) / PID 0x6811(26641) -->
+    <usb-device vendor-id="2290" product-id="26641" />
+    <usb-device vendor-id="2290" />
+
     <usb-device vendor-id="1386" />
     <usb-device vendor-id="9580" />
     <usb-device vendor-id="10429" />

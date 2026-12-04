@@ -39,6 +39,7 @@ public final class UsbWatcher {
 
     private boolean registered = false;
     private String lastAttach = "";
+    private Runnable onAttach;
 
     private final BroadcastReceiver rx = new BroadcastReceiver() {
         @Override
@@ -54,6 +55,7 @@ public final class UsbWatcher {
                 String name = d == null ? "设备" : d.getDeviceName();
                 toast(granted ? "已授权：" + name : "拒绝了：" + name);
                 refresh();
+                if (granted) fireAttach();
             } else if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {
                 UsbDevice d = null;
                 try {
@@ -66,6 +68,7 @@ public final class UsbWatcher {
                 }
                 refresh();
                 requestMissing();
+                fireAttach();
             } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
                 refresh();
             }
@@ -126,6 +129,16 @@ public final class UsbWatcher {
         }
         refresh();
         requestMissing();
+        fireAttach();
+    }
+
+    /** 设备插入或授权成功时回调（用于自动下发区域设置）。 */
+    public void setOnAttach(Runnable r) {
+        this.onAttach = r;
+    }
+
+    private void fireAttach() {
+        if (onAttach != null) ui.post(onAttach);
     }
 
     // ---------------- 设备枚举 ----------------

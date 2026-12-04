@@ -171,6 +171,90 @@
             style="@style/Action"
             android:text="扫描并申请 USB 访问" />
 
+        <!-- 数位板区域 -->
+        <TextView
+            style="@style/Section"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="数位板区域映射" />
+
+        <TextView
+            style="@style/Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="按屏幕像素自动计算有效感应区，下发到数位板固件（HID 私有协议，同厂商「数位板设置」）。改完无需重启，拔插后按需重发。" />
+
+        <RadioGroup
+            android:id="@+id/rg_area"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rb_area_auto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="自适应（等比铺满，居中裁切）"
+                android:textColor="#C9D1D9"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/rb_area_manual"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="手动比率"
+                android:textColor="#C9D1D9"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/rb_area_stretch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="拉伸（整块感应区铺满）"
+                android:textColor="#C9D1D9"
+                android:textSize="13sp" />
+        </RadioGroup>
+
+        <EditText
+            android:id="@+id/et_ratio"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_input"
+            android:enabled="false"
+            android:fontFamily="monospace"
+            android:hint="16:9 或 1.78"
+            android:inputType="text"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:singleLine="true"
+            android:text="16:9"
+            android:textColor="#E6EDF3"
+            android:textColorHint="#4A5A6A"
+            android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/cb_area_auto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="插入设备 / 回到前台时自动应用"
+            android:textColor="#C9D1D9"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_apply_area"
+            style="@style/Action"
+            android:text="应用区域设置" />
+
+        <TextView
+            android:id="@+id/tv_area"
+            style="@style/LogBox"
+            android:layout_height="88dp"
+            android:text="未下发" />
+
         <!-- 日志 -->
         <TextView
             style="@style/Section"
