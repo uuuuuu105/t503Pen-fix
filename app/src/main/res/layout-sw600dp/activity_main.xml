@@ -203,10 +203,23 @@
                 android:textSize="13sp"
                 android:textColor="@color/text" />
 
+            <TextView
+                android:id="@+id/btn_ball_icon"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="@drawable/bg_ghost"
+                android:text="图标"
+                android:textColor="@color/text_2"
+                android:textSize="11sp" />
+
             <Switch
                 android:id="@+id/cb_float"
                 style="@style/Switch"
-                android:layout_marginStart="8dp" />
+                android:layout_marginStart="6dp" />
         </LinearLayout>
 
         <View
@@ -221,11 +234,17 @@
             android:paddingStart="28dp"
             android:paddingEnd="28dp">
 
-            <include layout="@layout/view_penfix" />
+            <include
+                android:id="@+id/panel_penfix"
+                layout="@layout/view_penfix" />
 
-            <include layout="@layout/view_keyboard" />
+            <include
+                android:id="@+id/panel_keyboard"
+                layout="@layout/view_keyboard" />
 
-            <include layout="@layout/view_area" />
+            <include
+                android:id="@+id/panel_area"
+                layout="@layout/view_area" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>

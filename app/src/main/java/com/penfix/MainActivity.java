@@ -60,37 +60,17 @@ public class MainActivity extends Activity {
         navArea = findViewById(R.id.btn_nav_area);
         cbFloat = (CompoundButton) findViewById(R.id.cb_float);
 
-        findViewById(R.id.btn_ball_icon).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("image/*");
-                try {
-                    startActivityForResult(i, REQ_BALL_IMG);
-                } catch (Exception e) {
-                    toast("没有可用的图片选择器");
-                }
-            }
-        });
-        findViewById(R.id.btn_ball_icon).setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View v) {
-                new java.io.File(getFilesDir(), BALL_FILE).delete();
-                sp.edit().putBoolean(FloatingService.P_BALL_IMG, false).apply();
-                toast("已恢复默认圆钮");
-                return true;
-            }
-        });
+        View iconBtn = findViewById(R.id.btn_ball_icon);
+        if (iconBtn != null) bindBallIcon(iconBtn);
 
         penfix = new PenfixSection(this);
-        penfix.bind(panelPenfix);
+        if (panelPenfix != null) penfix.bind(panelPenfix);
 
         keyboard = new KeyboardSection(this);
-        keyboard.bind(panelKeyboard);
+        if (panelKeyboard != null) keyboard.bind(panelKeyboard);
 
         area = new AreaSection(this);
-        area.bind(panelArea);
+        if (panelArea != null) area.bind(panelArea);
 
         navPenfix.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -167,6 +147,32 @@ public class MainActivity extends Activity {
     }
 
     static final String BALL_FILE = "ball_img.png";
+
+    /** 换图标：点按选图，长按恢复默认。布局缺这个按钮时整段跳过，不影响启动。 */
+    private void bindBallIcon(View v) {
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View x) {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try {
+                    startActivityForResult(i, REQ_BALL_IMG);
+                } catch (Exception e) {
+                    toast("没有可用的图片选择器");
+                }
+            }
+        });
+        v.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View x) {
+                new java.io.File(getFilesDir(), BALL_FILE).delete();
+                sp.edit().putBoolean(FloatingService.P_BALL_IMG, false).apply();
+                toast("已恢复默认图标");
+                return true;
+            }
+        });
+    }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
