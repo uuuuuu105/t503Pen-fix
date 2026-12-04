@@ -63,7 +63,7 @@ public class SettingsSection {
 
         final EditText etBase = (EditText) root.findViewById(R.id.et_base);
         int curBase = sp.getInt(FloatingService.P_WIN_BASE, 0);
-        if (curBase != 0) etBase.setText(String.format("#%06X", curBase));
+        if (curBase != 0) etBase.setText(String.format("#%06X", curBase & 0xFFFFFF));
         root.findViewById(R.id.btn_apply_base).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -78,6 +78,7 @@ public class SettingsSection {
                         return;
                     }
                     sp.edit().putInt(FloatingService.P_WIN_BASE, c).apply();
+                    etBase.setText(String.format("#%06X", c & 0xFFFFFF));
                     toast("底板色已应用");
                 }
                 paintSwatches();
@@ -93,8 +94,8 @@ public class SettingsSection {
 
         final EditText etOn = (EditText) root.findViewById(R.id.et_on);
         final EditText etOff = (EditText) root.findViewById(R.id.et_off);
-        etOn.setText(String.format("#%06X", sp.getInt(FloatingService.P_ON_COLOR, 0x3DDC97)));
-        etOff.setText(String.format("#%06X", sp.getInt(FloatingService.P_OFF_COLOR, 0xF08A5D)));
+        etOn.setText(String.format("#%06X", sp.getInt(FloatingService.P_ON_COLOR, 0x3DDC97) & 0xFFFFFF));
+        etOff.setText(String.format("#%06X", sp.getInt(FloatingService.P_OFF_COLOR, 0xF08A5D) & 0xFFFFFF));
         root.findViewById(R.id.btn_apply_color).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -106,6 +107,8 @@ public class SettingsSection {
                 }
                 sp.edit().putInt(FloatingService.P_ON_COLOR, on)
                         .putInt(FloatingService.P_OFF_COLOR, off).apply();
+                etOn.setText(String.format("#%06X", on & 0xFFFFFF));
+                etOff.setText(String.format("#%06X", off & 0xFFFFFF));
                 FloatingService.notifyStyle(act);
                 toast("状态色已应用");
             }

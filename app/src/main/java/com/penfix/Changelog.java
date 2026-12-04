@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.7.5", "悬浮窗预设换成可分辨的四色、背景图压暗层封顶 67%、状态色十六进制不再多一位");
         NOTES.put("3.7.4", "设置页输入区重排（不再挤压）、修配色预设 alpha=0 导致色块全透明、EditText 日间字色补漏");
         NOTES.put("3.7.3", "修日间动态控件未着色（槽位/启动按钮）、悬浮窗预设换成可分辨的四色并支持自定义底板色");
         NOTES.put("3.7.2", "修日间大面积黑按钮（ripple 子层没染色）、底板不透明度默认降为 55%、日夜分段改胶囊圆角、导航第四项文案");

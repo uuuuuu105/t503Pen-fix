@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.7.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.5) | 悬浮窗预设换色、背景图压暗封顶、十六进制位数修正 |
 | [v3.7.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.4) | 设置页输入区重排、配色预设 alpha 修正、EditText 字色补漏 |
 | [v3.7.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.3) | 修日间动态控件未着色、悬浮窗预设换色并支持自定义底板 |
 | [v3.7.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.2) | 修日间黑按钮、底板不透明度默认 55%、分段改胶囊、导航文案 |

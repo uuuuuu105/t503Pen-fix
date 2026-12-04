@@ -64,8 +64,8 @@ public class FloatingService extends Service {
         return Math.max(20, Math.min(100, a));
     }
 
-    static final int[] PRESETS = {0xFF18233A, 0xFF241A33, 0xFF143028, 0xFF2E1B14};
-    static final String[] PRESET_NAMES = {"深海蓝", "暮紫", "松绿", "暖褐"};
+    static final int[] PRESETS = {0xFF2B4A78, 0xFF4A2C6B, 0xFF1F5A49, 0xFF6B3226};
+    static final String[] PRESET_NAMES = {"靛蓝", "暮紫", "松绿", "砖褐"};
 
     public static void notifyStyle(Context c) {
         if (c == null) return;
@@ -405,7 +405,8 @@ public class FloatingService extends Service {
             }
         }
         if (bg != null) {
-            window.setBackground(new SkinDrawable(bg, dp(r), alpha << 24));
+            // 有背景图时压暗层封顶 67%：100% 会把图整块涂黑
+            window.setBackground(new SkinDrawable(bg, dp(r), Math.min(alpha, 170) << 24));
             window.invalidate();
         } else {
             glass = new FrostedGlass(getResources().getDisplayMetrics().density)
