@@ -87,12 +87,11 @@ public class FloatingService extends Service {
     private int panelWidth;
 
     private boolean expanded = false;
-    private LiquidGlass glass;
+    private FrostedGlass glass;
     private BallDrawable ball;
     private View grpPenfix, grpKb, grpArea;
     private View railPenfix, railKb, railArea;
     private int railSel = 0;
-    private android.animation.ValueAnimator glassAnim;
     private boolean animating = false;
     private boolean grewRight = true;       // 面板朝哪边长
     private int panelTopScreen = 0;
@@ -214,10 +213,8 @@ public class FloatingService extends Service {
         railKb = root.findViewById(R.id.rail_kb);
         railArea = root.findViewById(R.id.rail_area);
 
-        glass = new LiquidGlass(dens).setRadiusDp(16f, dens).setDepthDp(9f, dens)
-                .setBaseTint(0xE60E1319).setChromatic(true);
+        glass = new FrostedGlass(dens).setRadiusDp(16f, dens).setBaseTint(0xF20E1319);
         panel.setBackground(glass);
-        sweepGlass(0.06f, 0.94f, 900);
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -232,22 +229,8 @@ public class FloatingService extends Service {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
 
-        // 真·毛玻璃只有一个来源：系统合成器替我们模糊窗口背后的内容。
-        // API 31+ 且系统开了跨窗口模糊时才给；overlay 上很多 OEM 会直接忽略，
-        // 忽略就当没发生，退回高不透明度的实心玻璃，不会花屏。
-        boolean blurred = false;
-        if (Build.VERSION.SDK_INT >= 31) {
-            try {
-                if (wm.isCrossWindowBlurEnabled()) {
-                    lp.setBlurBehindRadius(Math.round(20 * dens));
-                    lp.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
-                    blurred = true;
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        glass.setBaseTint(blurred ? 0x990E1319 : 0xE60E1319);
-        glass.setBlurred(blurred);
+        // 不再申请 FLAG_BLUR_BEHIND：悬浮窗在平板上会让合成器把整屏都糊掉，
+        // 而且多数 OEM 对 overlay 直接忽略。改成自带磨砂纹理的实色底板。
 
         try {
             wm.addView(root, lp);
@@ -625,7 +608,6 @@ public class FloatingService extends Service {
                     })
                     .start();
             bounceBall();
-            sweepGlass(0.06f, 0.44f, 620);
         } else {
             applyPivot();
             panel.animate()
@@ -647,30 +629,6 @@ public class FloatingService extends Service {
                     })
                     .start();
         }
-    }
-
-    /**
-     * 让镜面高光沿边缘扫一小段。只在展开/交互时跑一次，不做常驻循环：
-     * 悬浮窗是一直挂着的，常驻动画纯耗电，而且用户盯着看会觉得"这玻璃在自己动"。
-     */
-    private void sweepGlass(float from, float to, long ms) {
-        if (glass == null) return;
-        if (glassAnim != null) glassAnim.cancel();
-        if (android.provider.Settings.Global.getFloat(getContentResolver(),
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) {
-            glass.setPhase(to);
-            return;
-        }
-        glassAnim = android.animation.ValueAnimator.ofFloat(from, to);
-        glassAnim.setDuration(ms);
-        glassAnim.setInterpolator(new DecelerateInterpolator());
-        glassAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
-            @Override
-            public void onAnimationUpdate(android.animation.ValueAnimator a) {
-                glass.setPhase((Float) a.getAnimatedValue());
-            }
-        });
-        glassAnim.start();
     }
 
     /** 缩放的锚点放在靠近圆钮的那条边，视觉上像是从球里长出来 */

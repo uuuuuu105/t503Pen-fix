@@ -3,7 +3,6 @@ package com.penfix;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -21,7 +20,6 @@ public final class BallDrawable extends Drawable {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shot = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint head = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path icon = new Path();
     private final RectF box = new RectF();
 
@@ -34,7 +32,6 @@ public final class BallDrawable extends Drawable {
         this.density = density;
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(1.2f * density);
-        head.setStyle(Paint.Style.FILL);
     }
 
     public BallDrawable setImage(Bitmap b) {
@@ -65,7 +62,7 @@ public final class BallDrawable extends Drawable {
         float cy = box.centerY();
         float r = Math.min(box.width(), box.height()) / 2f;
 
-        // 球体
+        // 球体：单色实心，不再做渐变与高光——全局扁平
         if (image != null) {
             BitmapShader bs = new BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             float scale = Math.max(2 * r / image.getWidth(), 2 * r / image.getHeight());
@@ -77,21 +74,10 @@ public final class BallDrawable extends Drawable {
             cv.drawCircle(cx, cy, r, fill);
             fill.setShader(null);
         } else {
-            fill.setShader(new LinearGradient(0, box.top, 0, box.bottom,
-                    running ? 0xFF1B5340 : 0xFF2A3541,
-                    running ? 0xFF0E2A21 : 0xFF141A21, Shader.TileMode.CLAMP));
-            cv.drawCircle(cx, cy, r, fill);
             fill.setShader(null);
+            fill.setColor(running ? 0xFF1B5340 : 0xFF2A3541);
+            cv.drawCircle(cx, cy, r, fill);
         }
-
-        // 顶部亮面：玻璃球的体积感
-        head.setShader(new LinearGradient(0, box.top + r * 0.18f, 0, cy,
-                running ? 0x40F3FFE9 : 0x33FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        cv.save();
-        cv.scale(0.78f, 0.62f, cx, cy);
-        cv.drawCircle(cx, cy - r * 0.28f, r * 0.92f, head);
-        cv.restore();
-        head.setShader(null);
 
         // 图标
         if (image == null && iconVisible) {

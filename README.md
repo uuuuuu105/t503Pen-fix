@@ -374,3 +374,20 @@ su -c "getevent -l /dev/input/eventX"       # 实时打印按下的是哪个键
 ## License
 
 MIT
+
+## v3.0 – v3.2：悬浮窗改成胶囊 + 去模糊 + 全局扁平
+
+**v3.0** 圆钮换成 44dp 长条胶囊（头像 + 状态文字 + 展开箭头），点按向下展开，面板左对齐胶囊、只做越界夹取，不再按屏幕半区翻面。拖拽时先收面板避免抖。
+
+**v3.1** 修平板启动闪退：`layout-sw600dp/activity_main.xml` 缺 `btn_ball_icon`，`onCreate` 里直接 `findViewById(...).setOnClickListener` 拿到 null 就 NPE。补齐并给图标按钮、三个面板都加了空值保护。
+
+**v3.2** 砍掉系统模糊 + 全局扁平：
+
+| 问题 | 处理 |
+| --- | --- |
+| `FLAG_BLUR_BEHIND` + `setBlurBehindRadius` 在平板上把整屏糊掉 | 整段删除，不再向合成器申请背景模糊 |
+| 需要"毛玻璃"观感 | `FrostedGlass`：半透明实色 + 64×64 随机噪点平铺（BitmapShader，2% 级）+ 一圈发丝描边。不读背后像素，物理上不可能传染整屏 |
+| 液态玻璃的渐变/高光/色散 | 删除 `LiquidGlass.java`；`BallDrawable` 去掉线性渐变与顶部亮面，改单色实心 |
+| 残留渐变 drawable | `bg_float_btn` / `bg_float_btn_on` 已无人引用，删除 |
+
+结论仍然是那条：overlay 读不到背后像素，真折射做不了；系统代劳的模糊在 OEM 上不可控，所以毛玻璃必须是自己画的哑光材质。
