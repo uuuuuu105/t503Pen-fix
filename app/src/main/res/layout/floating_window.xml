@@ -1,10 +1,127 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/float_root"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:layout_height="wrap_content">
+
+    <!-- 面板：滚动容器，高度会被限幅到屏幕内 -->
+    <ScrollView
+        android:id="@+id/panel"
+        android:layout_width="196dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_panel"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/panel_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <TextView
+                android:id="@+id/panel_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="数位板修复"
+                android:textColor="#E6EDF3"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/st_penfix"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="monospace"
+                android:text="抬笔 · 停止"
+                android:textColor="#8B949E"
+                android:textSize="10sp" />
+
+            <Button
+                android:id="@+id/btn_penfix"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_nav"
+                android:padding="0dp"
+                android:text="启动抬笔"
+                android:textAllCaps="false"
+                android:textColor="#C9D1D9"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/st_kb"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="monospace"
+                android:text="映射 · 停止"
+                android:textColor="#8B949E"
+                android:textSize="10sp" />
+
+            <Button
+                android:id="@+id/btn_kb"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_nav"
+                android:padding="0dp"
+                android:text="启动键映射"
+                android:textAllCaps="false"
+                android:textColor="#C9D1D9"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/st_area"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="monospace"
+                android:text="校准：—"
+                android:textColor="#8B949E"
+                android:textSize="10sp" />
+
+            <Button
+                android:id="@+id/btn_area"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_nav"
+                android:padding="0dp"
+                android:text="重新校准"
+                android:textAllCaps="false"
+                android:textColor="#C9D1D9"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btn_collapse"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_nav"
+                android:padding="0dp"
+                android:text="收起"
+                android:textAllCaps="false"
+                android:textColor="#6E7A88"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/bubble"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_bubble"
+        android:paddingLeft="10dp"
+        android:paddingTop="6dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="6dp"
+        android:text="已完成校准"
+        android:textColor="#C9F5DC"
+        android:textSize="11sp"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/btn"
@@ -16,117 +133,4 @@
         android:text="▶"
         android:textColor="#E6EDF3"
         android:textSize="18sp" />
-
-    <TextView
-        android:id="@+id/bubble"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:background="@drawable/bg_bubble"
-        android:paddingLeft="10dp"
-        android:paddingTop="6dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="6dp"
-        android:text="已完成校准"
-        android:textColor="#C9F5DC"
-        android:textSize="11sp"
-        android:visibility="gone" />
-
-    <LinearLayout
-        android:id="@+id/panel"
-        android:layout_width="188dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:background="@drawable/bg_panel"
-        android:orientation="vertical"
-        android:padding="10dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/panel_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="数位板修复"
-            android:textColor="#E6EDF3"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/st_penfix"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:text="抬笔 · 停止"
-            android:textColor="#8B949E"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/btn_penfix"
-            android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/bg_nav"
-            android:padding="0dp"
-            android:text="启动抬笔"
-            android:textAllCaps="false"
-            android:textColor="#C9D1D9"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/st_kb"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:text="映射 · 停止"
-            android:textColor="#8B949E"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/btn_kb"
-            android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/bg_nav"
-            android:padding="0dp"
-            android:text="启动键映射"
-            android:textAllCaps="false"
-            android:textColor="#C9D1D9"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/st_area"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:text="校准：—"
-            android:textColor="#8B949E"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/btn_area"
-            android:layout_width="match_parent"
-            android:layout_height="32dp"
-            android:layout_marginTop="4dp"
-            android:background="@drawable/bg_nav"
-            android:padding="0dp"
-            android:text="重新校准"
-            android:textAllCaps="false"
-            android:textColor="#C9D1D9"
-            android:textSize="11sp" />
-
-        <Button
-            android:id="@+id/btn_collapse"
-            android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_nav"
-            android:padding="0dp"
-            android:text="收起"
-            android:textAllCaps="false"
-            android:textColor="#6E7A88"
-            android:textSize="11sp" />
-    </LinearLayout>
-</LinearLayout>
+</FrameLayout>

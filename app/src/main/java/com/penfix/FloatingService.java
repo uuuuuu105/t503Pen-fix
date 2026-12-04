@@ -14,21 +14,25 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 /**
  * 悬浮窗 = 软件第二核心：一个可拖动的圆钮 + 展开式控制台。
  *
- * 单击圆钮展开/收起面板；面板展开时长按收起，未展开时长按关闭悬浮窗。
- * 面板里能直接启停 penfix / keyboardfix、重新校准；显示哪些条目由软件内开关决定。
- * 面板收起时，圆钮右侧可弹气泡（例如「已完成校准」）。
+ * 定位模型：圆钮的屏幕坐标 ballX/ballY 是唯一事实来源，面板与气泡都用绝对坐标排布，
+ * 展开/收起只改变窗口原点与子 view 的 margin，圆钮屏幕位置始终不变。
+ * 水平方向按屏幕中线翻转（靠左向右长、靠右向左长），垂直方向超屏时贴边并对齐球底。
  */
 public class FloatingService extends Service {
 
@@ -47,6 +51,8 @@ public class FloatingService extends Service {
     public static final String P_SHOW_PENFIX = "float_show_penfix";
     public static final String P_SHOW_KB = "float_show_kb";
     public static final String P_SHOW_AREA = "float_show_area";
+    public static final String P_BALL_X = "float_x";
+    public static final String P_BALL_Y = "float_y";
 
     private WindowManager wm;
     private View root;
@@ -65,7 +71,20 @@ public class FloatingService extends Service {
 
     private String device = "/dev/input/event17";
     private String timeoutSec = ScriptRunner.DEFAULT_TIMEOUT;
+
+    // 圆的屏幕坐标（左上角，px）—— 唯一事实来源
+    private int ballX = 0;
+    private int ballY = 0;
+    private int ballSize;
+    private int gap;
+    private int panelWidth;
+
     private boolean expanded = false;
+    private boolean animating = false;
+    private boolean grewRight = true;       // 面板朝哪边长
+    private int panelTopScreen = 0;
+    private int panelHeight = 0;
+
     private Runnable bubbleHide;
     private boolean ticking = false;
 
@@ -80,6 +99,13 @@ public class FloatingService extends Service {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         device = sp.getString(KEY_DEVICE, "/dev/input/event17");
         timeoutSec = sp.getString(KEY_TIMEOUT, ScriptRunner.DEFAULT_TIMEOUT);
+        ballSize = dp(54);
+        gap = dp(6);
+        panelWidth = dp(196);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        ballX = sp.getInt(P_BALL_X, dp(16));
+        ballY = sp.getInt(P_BALL_Y, Math.min(dp(220), dm.heightPixels / 3));
+        clampBall();
         startForegroundSafe();
         showOverlay();
         startTicker();
@@ -174,8 +200,6 @@ public class FloatingService extends Service {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
-        lp.x = 60;
-        lp.y = 260;
 
         try {
             wm.addView(root, lp);
@@ -186,6 +210,7 @@ public class FloatingService extends Service {
         }
         bindTouch();
         bindPanel();
+        relayout(false);
         refreshPanel();
     }
 
@@ -245,7 +270,7 @@ public class FloatingService extends Service {
         root.findViewById(R.id.btn_collapse).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                setExpanded(false);
+                setExpanded(false, true);
             }
         });
     }
@@ -254,7 +279,7 @@ public class FloatingService extends Service {
         final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         btn.setOnTouchListener(new View.OnTouchListener() {
             float downRawX, downRawY;
-            int startX, startY;
+            int startBallX, startBallY;
             boolean moved;
             boolean longPressed;
             Runnable longPress;
@@ -265,8 +290,8 @@ public class FloatingService extends Service {
                     case MotionEvent.ACTION_DOWN:
                         downRawX = e.getRawX();
                         downRawY = e.getRawY();
-                        startX = lp.x;
-                        startY = lp.y;
+                        startBallX = ballX;
+                        startBallY = ballY;
                         moved = false;
                         longPressed = false;
                         longPress = new Runnable() {
@@ -274,7 +299,7 @@ public class FloatingService extends Service {
                             public void run() {
                                 longPressed = true;
                                 if (expanded) {
-                                    setExpanded(false);
+                                    setExpanded(false, true);
                                 } else {
                                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                             .putBoolean(P_ENABLED, false).apply();
@@ -288,21 +313,20 @@ public class FloatingService extends Service {
                     case MotionEvent.ACTION_MOVE: {
                         int dx = (int) (e.getRawX() - downRawX);
                         int dy = (int) (e.getRawY() - downRawY);
-                        if (Math.abs(dx) > slop || Math.abs(dy) > slop) {
+                        if (!moved && (Math.abs(dx) > slop || Math.abs(dy) > slop)) {
                             moved = true;
                             if (longPress != null) {
                                 ui.removeCallbacks(longPress);
                                 longPress = null;
                             }
+                            // 拖动的瞬间收起面板，避免方向翻转时跟手抖动
+                            if (expanded) setExpanded(false, false);
                         }
                         if (moved) {
-                            lp.x = startX + dx;
-                            lp.y = startY + dy;
-                            clamp();
-                            try {
-                                wm.updateViewLayout(root, lp);
-                            } catch (Exception ignored) {
-                            }
+                            ballX = startBallX + dx;
+                            ballY = startBallY + dy;
+                            clampBall();
+                            relayout(false);
                         }
                         return true;
                     }
@@ -314,7 +338,10 @@ public class FloatingService extends Service {
                             longPress = null;
                         }
                         if (!moved && !longPressed) {
-                            setExpanded(!expanded);
+                            setExpanded(!expanded, true);
+                        } else if (moved) {
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                    .putInt(P_BALL_X, ballX).putInt(P_BALL_Y, ballY).apply();
                         }
                         return true;
                 }
@@ -323,31 +350,229 @@ public class FloatingService extends Service {
         });
     }
 
-    private void setExpanded(boolean on) {
-        expanded = on;
-        panel.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (on) {
-            hideBubble();
-            refreshPanel();
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        clampBall();
+        relayout(expanded);
+    }
+
+    private void clampBall() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int sw = dm.widthPixels;
+        int sh = dm.heightPixels;
+        if (ballX < 0) ballX = 0;
+        if (ballY < 0) ballY = 0;
+        if (ballX + ballSize > sw) ballX = Math.max(0, sw - ballSize);
+        if (ballY + ballSize > sh) ballY = Math.max(0, sh - ballSize);
+    }
+
+    /**
+     * 重新排布窗口：圆钮按屏幕绝对坐标摆，面板/气泡按方向摆，窗口原点取三者包围盒左上。
+     * 这样圆钮的屏幕位置永远等于 ballX/ballY。
+     */
+    private void relayout(boolean wantExpand) {
+        if (root == null || wm == null) return;
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int sw = dm.widthPixels;
+        int sh = dm.heightPixels;
+
+        int pw = panelWidth;
+        int ph = 0;
+        if (wantExpand) {
+            panel.measure(View.MeasureSpec.makeMeasureSpec(pw, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int want = panel.getMeasuredHeight();
+            int maxH = Math.max(ballSize * 2 + gap, sh - ballSize - dp(24));
+            ph = Math.min(want, maxH);
+            ViewGroup.LayoutParams plp = panel.getLayoutParams();
+            if (plp.width != pw || plp.height != ph) {
+                plp.width = pw;
+                plp.height = ph;
+                panel.setLayoutParams(plp);
+            }
         }
-        clamp();
+
+        int bubbleW = 0;
+        int bubbleH = 0;
+        if (!wantExpand && bubble != null && bubble.getVisibility() == View.VISIBLE) {
+            bubble.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            bubbleW = bubble.getMeasuredWidth();
+            bubbleH = bubble.getMeasuredHeight();
+        }
+
+        // 水平：小球在中线左侧就朝右长，右侧朝左长；放不下翻面
+        boolean right = ballX + ballSize / 2 <= sw / 2;
+        int panelLeft = 0;
+        if (wantExpand) {
+            if (right) {
+                panelLeft = ballX + ballSize + gap;
+                if (panelLeft + pw > sw) {
+                    right = false;
+                    panelLeft = ballX - gap - pw;
+                }
+            } else {
+                panelLeft = ballX - gap - pw;
+                if (panelLeft < 0) {
+                    right = true;
+                    panelLeft = ballX + ballSize + gap;
+                }
+            }
+            if (panelLeft < 0) panelLeft = 0;
+        }
+
+        // 垂直：默认与球顶对齐，超屏则底对齐球底，再夹进屏幕
+        int top = ballY;
+        if (wantExpand) {
+            if (top + ph > sh - dp(8)) top = ballY + ballSize - ph;
+            if (top < dp(8)) top = dp(8);
+        }
+
+        // 气泡：垂直居中贴球，横向优先跟随展开方向，放不下就翻面
+        int bx = 0;
+        int by = 0;
+        if (bubbleW > 0) {
+            bx = right ? ballX + ballSize + gap : ballX - gap - bubbleW;
+            if (bx + bubbleW > sw) bx = ballX - gap - bubbleW;
+            if (bx < 0) bx = ballX + ballSize + gap;
+            if (bx < 0) bx = 0;
+            by = ballY + (ballSize - bubbleH) / 2;
+            if (by < dp(4)) by = dp(4);
+            if (by + bubbleH > sh - dp(4)) by = Math.max(dp(4), sh - dp(4) - bubbleH);
+        }
+
+        // 窗口原点 = 包围盒左上
+        int winX = ballX;
+        int winY = ballY;
+        if (wantExpand) {
+            winX = Math.min(winX, panelLeft);
+            winY = Math.min(winY, top);
+        }
+        if (bubbleW > 0) {
+            winX = Math.min(winX, bx);
+            winY = Math.min(winY, by);
+        }
+        if (winX < 0) winX = 0;
+        if (winY < 0) winY = 0;
+
+        FrameLayout.LayoutParams blp = (FrameLayout.LayoutParams) btn.getLayoutParams();
+        blp.leftMargin = ballX - winX;
+        blp.topMargin = ballY - winY;
+        btn.setLayoutParams(blp);
+
+        if (wantExpand) {
+            FrameLayout.LayoutParams plp2 = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            plp2.leftMargin = panelLeft - winX;
+            plp2.topMargin = top - winY;
+            panel.setLayoutParams(plp2);
+        }
+
+        if (bubbleW > 0) {
+            FrameLayout.LayoutParams tlp = (FrameLayout.LayoutParams) bubble.getLayoutParams();
+            tlp.leftMargin = bx - winX;
+            tlp.topMargin = by - winY;
+            bubble.setLayoutParams(tlp);
+        }
+
+        grewRight = right;
+        panelTopScreen = top;
+        panelHeight = ph;
+
+        lp.x = winX;
+        lp.y = winY;
         try {
             wm.updateViewLayout(root, lp);
         } catch (Exception ignored) {
         }
     }
 
-    /** 面板展开后别飘出屏幕 */
-    private void clamp() {
-        try {
-            int sw = getResources().getDisplayMetrics().widthPixels;
-            root.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-            int w = root.getMeasuredWidth();
-            if (lp.x + w > sw) lp.x = Math.max(0, sw - w - 8);
-            if (lp.x < 0) lp.x = 0;
-            if (lp.y < 0) lp.y = 0;
-        } catch (Exception ignored) {
+    // ---------------- 展开 / 收起动画 ----------------
+
+    private void setExpanded(final boolean on, boolean animate) {
+        if (expanded == on && !animating) return;
+        expanded = on;
+        if (on) {
+            hideBubble();
+            refreshPanel();
         }
+
+        if (!animate) {
+            animating = false;
+            panel.animate().cancel();
+            panel.setAlpha(1f);
+            panel.setScaleX(1f);
+            panel.setScaleY(1f);
+            panel.setTranslationX(0f);
+            panel.setVisibility(on ? View.VISIBLE : View.GONE);
+            relayout(on);
+            return;
+        }
+
+        animating = true;
+        if (on) {
+            relayout(true);
+            panel.setVisibility(View.VISIBLE);
+            panel.setAlpha(0f);
+            panel.setScaleX(0.88f);
+            panel.setScaleY(0.88f);
+            panel.setTranslationX((grewRight ? -1 : 1) * dp(12));
+            applyPivot();
+            panel.animate()
+                    .alpha(1f).scaleX(1f).scaleY(1f).translationX(0f)
+                    .setDuration(240)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            animating = false;
+                        }
+                    })
+                    .start();
+            bounceBall();
+        } else {
+            applyPivot();
+            panel.animate()
+                    .alpha(0f).scaleX(0.9f).scaleY(0.9f)
+                    .translationX((grewRight ? -1 : 1) * dp(8))
+                    .setDuration(180)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            panel.setVisibility(View.GONE);
+                            panel.setAlpha(1f);
+                            panel.setScaleX(1f);
+                            panel.setScaleY(1f);
+                            panel.setTranslationX(0f);
+                            relayout(false);
+                            animating = false;
+                        }
+                    })
+                    .start();
+        }
+    }
+
+    /** 缩放的锚点放在靠近圆钮的那条边，视觉上像是从球里长出来 */
+    private void applyPivot() {
+        if (panelHeight <= 0) return;
+        float pivotY = ballY - panelTopScreen + ballSize / 2f;
+        if (pivotY < 0) pivotY = 0;
+        if (pivotY > panelHeight) pivotY = panelHeight;
+        panel.setPivotX(grewRight ? 0f : panelWidth);
+        panel.setPivotY(pivotY);
+    }
+
+    private void bounceBall() {
+        btn.animate().cancel();
+        btn.setScaleX(1f);
+        btn.setScaleY(1f);
+        btn.animate().scaleX(1.12f).scaleY(1.12f).setDuration(90).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                btn.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+            }
+        }).start();
     }
 
     // ---------------- 气泡 ----------------
@@ -357,20 +582,29 @@ public class FloatingService extends Service {
         if (expanded) return;
         bubble.setText(text == null ? "" : text);
         bubble.setVisibility(View.VISIBLE);
+        bubble.setAlpha(0f);
+        bubble.setTranslationX((grewRight ? 1 : -1) * dp(8));
+        relayout(false);
+        bubble.animate().alpha(1f).translationX(0f)
+                .setDuration(200).setInterpolator(new DecelerateInterpolator()).start();
         if (bubbleHide != null) ui.removeCallbacks(bubbleHide);
         bubbleHide = new Runnable() {
             @Override
             public void run() {
                 bubbleHide = null;
-                if (bubble != null) bubble.setVisibility(View.GONE);
+                if (bubble == null) return;
+                bubble.animate().alpha(0f).setDuration(160)
+                        .withEndAction(new Runnable() {
+                            @Override
+                            public void run() {
+                                bubble.setVisibility(View.GONE);
+                                bubble.setAlpha(1f);
+                                relayout(false);
+                            }
+                        }).start();
             }
         };
         ui.postDelayed(bubbleHide, durationMs > 0 ? durationMs : 2400);
-        clamp();
-        try {
-            wm.updateViewLayout(root, lp);
-        } catch (Exception ignored) {
-        }
     }
 
     private void hideBubble() {
@@ -378,7 +612,12 @@ public class FloatingService extends Service {
             ui.removeCallbacks(bubbleHide);
             bubbleHide = null;
         }
-        if (bubble != null) bubble.setVisibility(View.GONE);
+        if (bubble != null) {
+            bubble.animate().cancel();
+            bubble.setAlpha(1f);
+            bubble.setTranslationX(0f);
+            bubble.setVisibility(View.GONE);
+        }
     }
 
     // ---------------- 状态刷新 ----------------
@@ -512,6 +751,10 @@ public class FloatingService extends Service {
                 .setOngoing(true)
                 .build();
         startForeground(1001, n);
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private void toast(String s) {
