@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.7.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.3) | 修日间动态控件未着色、悬浮窗预设换色并支持自定义底板 |
 | [v3.7.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.2) | 修日间黑按钮、底板不透明度默认 55%、分段改胶囊、导航文案 |
 | [v3.7.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7.1) | 修日夜切换后夜间残留白面板、日夜按钮配色 |
 | [v3.7](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7) | 悬浮窗启动改点按按钮；修背景图导入不生效；8 套主题 × 日间/夜间 |

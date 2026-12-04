@@ -55,6 +55,7 @@ public class FloatingService extends Service {
     public static final String P_WIN_R = "win_r";
     public static final String P_WIN_ALPHA = "win_alpha";
     public static final String P_LAST_VERSION = "last_version";
+    public static final String P_WIN_BASE = "win_base";
 
     /** 旧版默认 95% 几乎把背景图全盖住，迁移成 60%；用户明确改过的不动。 */
     public static int winAlpha(Context c) {
@@ -63,7 +64,8 @@ public class FloatingService extends Service {
         return Math.max(20, Math.min(100, a));
     }
 
-    static final int[] PRESETS = {0x0E1319, 0x101826, 0x1A1410, 0x000000};
+    static final int[] PRESETS = {0x18233A, 0x241A33, 0x143028, 0x2E1B14};
+    static final String[] PRESET_NAMES = {"深海蓝", "暮紫", "松绿", "暖褐"};
 
     public static void notifyStyle(Context c) {
         if (c == null) return;
@@ -369,7 +371,8 @@ public class FloatingService extends Service {
         int r = Math.max(0, Math.min(40, sp.getInt(P_WIN_R, 24)));
         int a = Math.max(20, Math.min(100, winAlpha(this)));
         int preset = Math.max(0, Math.min(PRESETS.length - 1, sp.getInt(P_WIN_PRESET, 0)));
-        int tint = PRESETS[preset];
+        int customBase = sp.getInt(P_WIN_BASE, 0);
+        int tint = customBase != 0 ? customBase : PRESETS[preset];
         onHex = sp.getInt(P_ON_COLOR, 0x3DDC97);
         offHex = sp.getInt(P_OFF_COLOR, 0xF08A5D);
 

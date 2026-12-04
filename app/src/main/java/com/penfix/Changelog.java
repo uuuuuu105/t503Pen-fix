@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.7.3", "修日间动态控件未着色（槽位/启动按钮）、悬浮窗预设换成可分辨的四色并支持自定义底板色");
         NOTES.put("3.7.2", "修日间大面积黑按钮（ripple 子层没染色）、底板不透明度默认降为 55%、日夜分段改胶囊圆角、导航第四项文案");
         NOTES.put("3.7.1", "修日夜切换后夜间残留白面板（共享 ConstantState 被改）、日夜按钮配色");
         NOTES.put("3.7", "悬浮窗启动改点按按钮；修背景图导入不生效；8 套主题 × 日间/夜间");

@@ -51,7 +51,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        Theme.apply(this);
         sp = getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE);
 
         panelPenfix = findViewById(R.id.panel_penfix);
@@ -122,6 +121,8 @@ public class MainActivity extends Activity {
         });
 
         select(sp.getInt("nav_tab", PENFIX));
+        // 放在所有 bind 之后：动态创建的槽位、按钮才能一起被着色
+        Theme.apply(this);
         maybeShowChangelog();
 
         Intent it = getIntent();
@@ -293,7 +294,7 @@ public class MainActivity extends Activity {
             btnFloat.setBackground(g);
             btnFloat.setTextColor(Theme.contrast(accent));
         } else {
-            btnFloat.setBackgroundResource(R.drawable.bg_ghost);
+            btnFloat.setBackground(Theme.ghost(this, 14));
             btnFloat.setTextColor(Theme.dark(this) ? 0xFFA6B1BD : 0xFF4C5866);
         }
     }

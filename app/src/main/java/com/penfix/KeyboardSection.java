@@ -185,6 +185,7 @@ public final class KeyboardSection {
         row.addView(del);
 
         container.addView(row);
+        Theme.applyTo(row);
         rows.add(new View[]{row, etSrc, etDst});
     }
 

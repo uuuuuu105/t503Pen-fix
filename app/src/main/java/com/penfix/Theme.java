@@ -75,6 +75,23 @@ public final class Theme {
         return (dark(c) ? NIGHT : DAY)[id(c)][2];
     }
 
+    /** 给运行期新建的视图（动态槽位、按钮）补一次着色。 */
+    public static void applyTo(View v) {
+        if (v == null) return;
+        tint(v, dark(v.getContext()), accent(v.getContext()));
+    }
+
+    /** 幽灵按钮底：夜/日两套实色，避免 setBackgroundResource 把着色结果盖回去。 */
+    public static GradientDrawable ghost(Context c, int radiusDp) {
+        boolean dark = dark(c);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(dark ? 0xFF171C23 : 0xFFEDF1F6);
+        g.setStroke(Math.max(1, Math.round(c.getResources().getDisplayMetrics().density)),
+                dark ? 0xFF343F4A : 0xFFD6DEE8);
+        g.setCornerRadius(radiusDp * c.getResources().getDisplayMetrics().density);
+        return g;
+    }
+
     public static void apply(Activity a) {
         if (a == null) return;
         boolean dark = dark(a);

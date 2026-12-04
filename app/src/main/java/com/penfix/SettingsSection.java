@@ -26,8 +26,8 @@ public class SettingsSection {
     public static final int REQ_BG = 72;
     static final String BG_FILE = "win_bg.png";
 
-    private static final int[] PRESET = {0x0E1319, 0x101826, 0x1A1410, 0x000000};
-    private static final String[] PRESET_NAME = {"墨黑", "深蓝", "暖褐", "纯黑"};
+    private static final int[] PRESET = FloatingService.PRESETS;
+    private static final String[] PRESET_NAME = FloatingService.PRESET_NAMES;
 
     private final Activity act;
     private final SharedPreferences sp;
@@ -60,6 +60,30 @@ public class SettingsSection {
                     selected = idx;
                     sp.edit().putInt(FloatingService.P_WIN_PRESET, idx).apply();
                     paintSwatches();
+
+        final EditText etBase = (EditText) root.findViewById(R.id.et_base);
+        int curBase = sp.getInt(FloatingService.P_WIN_BASE, 0);
+        if (curBase != 0) etBase.setText(String.format("#%06X", curBase));
+        root.findViewById(R.id.btn_apply_base).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String raw = etBase.getText().toString().trim();
+                if (raw.length() == 0) {
+                    sp.edit().putInt(FloatingService.P_WIN_BASE, 0).apply();
+                    toast("已恢复预设底板");
+                } else {
+                    Integer c = parse(raw);
+                    if (c == null) {
+                        toast("颜色要写成 #RRGGBB");
+                        return;
+                    }
+                    sp.edit().putInt(FloatingService.P_WIN_BASE, c).apply();
+                    toast("底板色已应用");
+                }
+                paintSwatches();
+                FloatingService.notifyStyle(act);
+            }
+        });
                     FloatingService.notifyStyle(act);
                     toast("配色：" + PRESET_NAME[idx]);
                 }
@@ -154,16 +178,24 @@ public class SettingsSection {
     }
 
     private void paintSwatches() {
+        int customBase = sp.getInt(FloatingService.P_WIN_BASE, 0);
         for (int i = 0; i < swatches.length; i++) {
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
             g.setColor(PRESET[i]);
-            g.setStroke(dp(i == selected ? 2 : 1),
-                    act.getResources().getColor(i == selected ? R.color.mint : R.color.border));
+            boolean on = customBase == 0 && i == selected;
+            g.setStroke(dp(on ? 2 : 1),
+                    act.getResources().getColor(on ? R.color.mint : R.color.border));
             swatches[i].setBackground(g);
-            swatches[i].setSelected(i == selected);
+            swatches[i].setSelected(on);
         }
-        if (tvPalette != null) tvPalette.setText(PRESET_NAME[selected] + "（预设 " + (selected + 1) + "/4）");
+        if (tvPalette != null) {
+            if (customBase != 0) {
+                tvPalette.setText(String.format("自定义 %06X", customBase & 0xFFFFFF));
+            } else {
+                tvPalette.setText(PRESET_NAME[selected] + "（预设 " + (selected + 1) + "/4）");
+            }
+        }
     }
 
     private void pickBg() {
