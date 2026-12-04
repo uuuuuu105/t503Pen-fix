@@ -49,6 +49,12 @@ public class FloatingService extends Service {
     public static final String KEY_TIMEOUT = "timeout";
 
     public static final String P_ENABLED = "float_enabled";
+
+    /** 悬浮窗总开关：插设备时用它决定要不要把主界面拉到前台。 */
+    public static boolean enabled(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(P_ENABLED, false);
+    }
     public static final String P_BALL_IMG = "ball_img";
     public static final String P_SHOW_PENFIX = "float_show_penfix";
     public static final String P_SHOW_KB = "float_show_kb";

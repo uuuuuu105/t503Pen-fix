@@ -98,7 +98,9 @@ public class UsbAttachActivity extends Activity {
                 } catch (Throwable ignored) {
                 }
                 final boolean ok = r != null && r.ok;
-                final boolean open = AreaConfig.openUi(UsbAttachActivity.this);
+                // 悬浮窗已经开着就别再把主界面拽到前台——状态它自己会在胶囊上写。
+                final boolean open = AreaConfig.openUi(UsbAttachActivity.this)
+                        && !FloatingService.enabled(UsbAttachActivity.this);
                 ui.post(new Runnable() {
                     @Override
                     public void run() {

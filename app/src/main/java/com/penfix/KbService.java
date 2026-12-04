@@ -31,6 +31,8 @@ public class KbService extends Service {
     public static final String ACTION_STOP = "com.penfix.kb.STOP";
 
     private static volatile boolean running = false;
+    /** 抓键期间挂起巡检，否则 2.5s 后守护进程又起来把设备独占回去。 */
+    private static volatile boolean paused = false;
     private static volatile String status = "空闲";
     private static final StringBuilder LOG = new StringBuilder();
 
@@ -40,11 +42,36 @@ public class KbService extends Service {
     private long nextAllowed = 0;
     private int failCount = 0;
     private long startAt = 0;
+    private long lastStartAt = 0;
+    private long lastAttachAt = 0;
     private volatile boolean starting = false;
     private BroadcastReceiver usbRx;
 
     public static boolean isRunning() {
         return running;
+    }
+
+    /** 抓键前调用：停掉守护进程并挂起巡检，让 /dev/input 重新可读。 */
+    public static void pauseForCapture(Context c) {
+        paused = true;
+        try {
+            new KeyboardFixRunner().stop(c);
+        } catch (Throwable ignored) {
+        }
+        running = false;
+        status = "抓键中（映射已暂停）";
+        appendLog("→ 抓键：暂停映射，释放设备独占");
+    }
+
+    /** 抓键后调用：恢复巡检，想要的映射会在下一轮 tick 自动回来。 */
+    public static void resumeAfterCapture() {
+        paused = false;
+        status = "已恢复";
+        appendLog("→ 抓键结束，恢复映射");
+    }
+
+    public static boolean isPaused() {
+        return paused;
     }
 
     public static String statusText() {
@@ -90,6 +117,10 @@ public class KbService extends Service {
             public void onReceive(Context c, Intent i) {
                 String a = i.getAction();
                 if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(a)) {
+                    // 有的板子一次插入会连发好几条 attach，防抖一下，别把映射反复重启
+                    long now = System.currentTimeMillis();
+                    if (now - lastAttachAt < 1500) return;
+                    lastAttachAt = now;
                     status = "设备接入，重新加载";
                     appendLog("USB attach → 重新加载");
                     failCount = 0;
@@ -161,12 +192,23 @@ public class KbService extends Service {
 
     private void tick() {
         if (!KbConfig.wantRun(this)) return;
+        if (paused) return;
         if (runner.isRunning()) {
             running = true;
             return;
         }
-        running = false;
         long now = System.currentTimeMillis();
+        // 服务被系统回收后重启时，守护进程往往还活着。
+        // 这时直接接管，不要再杀一次——那一下就是用户看到的"映射突然重启"。
+        if (KeyboardFixRunner.daemonAlive(this)) {
+            running = true;
+            status = "运行中（已接管现有进程）";
+            appendLog("接管已在运行的 fixkey，未重启");
+            return;
+        }
+        running = false;
+        // 刚起过就别立刻再起，避免 pump 提前 EOF 造成的抖动风暴
+        if (lastStartAt > 0 && now - lastStartAt < 3000) return;
         if (startAt > 0 && now - startAt < 4000) {
             failCount++;
             startAt = 0;
@@ -253,6 +295,7 @@ public class KbService extends Service {
             });
             running = true;
             startAt = System.currentTimeMillis();
+            lastStartAt = System.currentTimeMillis();
             status = "运行中：" + devs.size() + " 设备 / " + mr.pairs + " 条映射";
             appendLog("启动 " + devs + " 映射 " + mr.pairs + " 条（最多 " + mr.maxTargets + " 目标）");
             failCount = 0;

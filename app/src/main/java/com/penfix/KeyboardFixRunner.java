@@ -112,6 +112,11 @@ public final class KeyboardFixRunner {
         killNow();
     }
 
+    /**
+     * 只按进程名精确杀，不用 pkill -f：
+     * -f 会匹配整条命令行，把抓键那个 `fixkey -c all` 也一起带走，
+     * 而且可能误伤正在执行的 su 外壳。
+     */
     private void killNow() {
         if (proc != null) {
             try {
@@ -121,8 +126,14 @@ public final class KeyboardFixRunner {
             proc = null;
         }
         try {
-            RootShell.exec("pkill -f " + BIN, 2000);
+            RootShell.exec("for p in $(pidof fixkey); do kill -9 $p 2>/dev/null; done", 2000);
         } catch (Exception ignored) {
+        }
+        if (daemonAlive(null)) {
+            try {
+                RootShell.exec("pkill -f " + BIN, 1500);
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -183,6 +194,38 @@ public final class KeyboardFixRunner {
             }
         }
         return ret;
+    }
+
+    /**
+     * 守护进程是否还活着。用来在服务被系统重启后"接管"已有进程，
+     * 而不是把还跑得好好的 fixkey 杀掉重开（那就是用户看到的"映射突然重启"）。
+     *
+     * 用 pidof 按进程名匹配，不用 pgrep -f：后者会匹配到这条检查命令自己。
+     */
+    public static boolean daemonAlive(Context c) {
+        try {
+            RootShell.Result r = RootShell.exec(
+                    "pidof fixkey 2>/dev/null || ps -A -o NAME 2>/dev/null | grep -x fixkey", 1500);
+            return r != null && r.out != null && r.out.trim().length() > 0;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /**
+     * 等守护进程真正退出（内核释放 EVIOCGRAB 是异步的）。
+     */
+    public static boolean waitDead(Context c, long ms) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (!daemonAlive(c)) return true;
+            try {
+                Thread.sleep(80);
+            } catch (InterruptedException ignored) {
+                return false;
+            }
+        }
+        return !daemonAlive(c);
     }
 
     /**

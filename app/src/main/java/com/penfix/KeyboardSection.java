@@ -393,30 +393,38 @@ public final class KeyboardSection {
      * append=true 时把码追加成多目标（逗号分隔）。
      */
     private void capture(final EditText target, final boolean append) {
-        if (KbService.isRunning() || KbConfig.wantRun(act)) {
-            toast("先停止映射再抓键，否则按键会被独占吞掉");
-            return;
-        }
-        toast("请按下要抓取的按键，15 秒内");
+        // 以前这里直接拒绝"映射正在跑"，结果就是用户点了抓键什么也抓不到。
+        // 现在改成：先挂起映射并等内核释放 EVIOCGRAB，抓完再自动恢复。
+        final boolean wasOn = KbService.isRunning() || KbConfig.wantRun(act);
+        KbService.pauseForCapture(act);
+        toast(wasOn ? "已暂停映射，请按下要抓取的按键（15 秒）" : "请按下要抓取的按键，15 秒内");
         log("等待按键…（笔侧键就是 BTN_STYLUS 331/332）");
         new Thread(new Runnable() {
             @Override
             public void run() {
                 final String[] dev = new String[1];
-                final int code = KeyboardFixRunner.captureKey(act, "all", 15000, dev);
+                int code = -1;
+                try {
+                    // 杀掉到内核放行之间有个时间差，等它真的死了再开监听
+                    KeyboardFixRunner.waitDead(act, 900);
+                    code = KeyboardFixRunner.captureKey(act, "all", 15000, dev);
+                } finally {
+                    KbService.resumeAfterCapture();
+                }
+                final int got = code;
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (code > 0) {
+                        if (got > 0) {
                             String cur = target.getText().toString().trim();
                             if (append && cur.length() > 0) {
-                                if (!cur.contains(String.valueOf(code))) {
-                                    target.setText(cur + "," + code);
+                                if (!cur.contains(String.valueOf(got))) {
+                                    target.setText(cur + "," + got);
                                 }
                             } else {
-                                target.setText(String.valueOf(code));
+                                target.setText(String.valueOf(got));
                             }
-                            log("捕获到键码 " + code + (dev[0] != null ? "，来自 " + dev[0] : ""));
+                            log("捕获到键码 " + got + (dev[0] != null ? "，来自 " + dev[0] : ""));
                             if (dev[0] != null && !devices().contains(dev[0])) {
                                 log("提示：该键不属于当前设备列表，如需要请把它加入设备");
                             }
@@ -424,6 +432,8 @@ public final class KeyboardSection {
                             toast("没抓到按键");
                             log("捕获超时。BTN_TOOL_ 与 BTN_TOUCH 被有意忽略，请按侧键或其它实体键");
                         }
+                        if (wasOn) log("映射将在 2 秒内自动恢复");
+                        refreshStatus();
                     }
                 });
             }
