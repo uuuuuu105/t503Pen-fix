@@ -27,17 +27,20 @@ public class MainActivity extends Activity {
     private static final int KEYBOARD = 2;
     private static final int AREA = 3;
     private static final int SETTINGS = 4;
+    private static final int MODULE = 5;
 
     private int selected = NONE;
     private View panelPenfix;
     private View panelKeyboard;
     private View panelArea;
     private View panelSettings;
+    private View panelModule;
     private TextView tvNavRoot;
     private View navPenfix;
     private View navKeyboard;
     private View navArea;
     private View navSettings;
+    private View navModule;
     private android.widget.Button btnFloat;
     private static final int REQ_BALL_IMG = 71;
 
@@ -57,11 +60,13 @@ public class MainActivity extends Activity {
         panelKeyboard = findViewById(R.id.panel_keyboard);
         panelArea = findViewById(R.id.panel_area);
         panelSettings = findViewById(R.id.panel_settings);
+        panelModule = findViewById(R.id.panel_module);
         tvNavRoot = (TextView) findViewById(R.id.tv_nav_root);
         navPenfix = findViewById(R.id.btn_nav_penfix);
         navKeyboard = findViewById(R.id.btn_nav_keyboard);
         navArea = findViewById(R.id.btn_nav_area);
         navSettings = findViewById(R.id.btn_nav_settings);
+        navModule = findViewById(R.id.btn_nav_module);
         btnFloat = (android.widget.Button) findViewById(R.id.btn_float);
         if (btnFloat != null) {
             btnFloat.setOnClickListener(new View.OnClickListener() {
@@ -105,6 +110,14 @@ public class MainActivity extends Activity {
                 select(AREA);
             }
         });
+        if (navModule != null) {
+            navModule.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    select(MODULE);
+                }
+            });
+        }
         if (navSettings != null) {
             navSettings.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -170,10 +183,12 @@ public class MainActivity extends Activity {
         panelKeyboard.setVisibility(which == KEYBOARD ? View.VISIBLE : View.GONE);
         panelArea.setVisibility(which == AREA ? View.VISIBLE : View.GONE);
         if (panelSettings != null) panelSettings.setVisibility(which == SETTINGS ? View.VISIBLE : View.GONE);
+        if (panelModule != null) panelModule.setVisibility(which == MODULE ? View.VISIBLE : View.GONE);
         navPenfix.setSelected(which == PENFIX);
         navKeyboard.setSelected(which == KEYBOARD);
         navArea.setSelected(which == AREA);
         if (navSettings != null) navSettings.setSelected(which == SETTINGS);
+        if (navModule != null) navModule.setSelected(which == MODULE);
         Theme.refreshNav(this);
         if (which == AREA) {
             area.refreshInfo();
@@ -182,7 +197,8 @@ public class MainActivity extends Activity {
         View shown = which == PENFIX ? panelPenfix
                 : which == KEYBOARD ? panelKeyboard
                 : which == AREA ? panelArea
-                : which == SETTINGS ? panelSettings : null;
+                : which == SETTINGS ? panelSettings
+                : which == MODULE ? panelModule : null;
         if (shown != null) {
             shown.setAlpha(0f);
             shown.setTranslationY(dp(10));

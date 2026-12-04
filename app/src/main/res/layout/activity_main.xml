@@ -142,6 +142,8 @@
 
         <include layout="@layout/view_area" />
 
+        <include layout="@layout/view_module" />
+
         <include layout="@layout/view_settings" />
     </FrameLayout>
 
@@ -257,6 +259,42 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
                 android:text="投射"
+                android:textSize="11sp"
+                android:textColor="@color/nav_label"
+                android:duplicateParentState="true" />
+
+            <View
+                android:layout_width="16dp"
+                android:layout_height="2dp"
+                android:layout_marginTop="5dp"
+                android:background="@drawable/bg_nav_bar_ind"
+                android:duplicateParentState="true" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/btn_nav_module"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingTop="6dp"
+            android:paddingBottom="4dp">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_module"
+                android:tint="@color/nav_tint"
+                android:duplicateParentState="true" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="模块"
                 android:textSize="11sp"
                 android:textColor="@color/nav_label"
                 android:duplicateParentState="true" />
