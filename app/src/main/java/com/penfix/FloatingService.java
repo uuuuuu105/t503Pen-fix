@@ -379,19 +379,31 @@ public class FloatingService extends Service {
 
         File f = new File(getFilesDir(), "win_bg.png");
         Bitmap bg = null;
-        if (sp.getBoolean(P_WIN_BG, false) && f.exists()) {
+        boolean wantBg = sp.getBoolean(P_WIN_BG, false) && f.exists();
+        if (wantBg) {
             try {
-                bg = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath());
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+                int sample = 1;
+                while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= dp(w)) sample *= 2;
+                android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
+                o2.inSampleSize = sample;
+                o2.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                bg = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o2);
             } catch (Throwable ignored) {
             }
         }
         if (bg != null) {
             window.setBackground(new SkinDrawable(bg, dp(r), base));
+            window.invalidate();
         } else {
             glass = new FrostedGlass(getResources().getDisplayMetrics().density)
                     .setRadiusDp(r, getResources().getDisplayMetrics().density)
                     .setBaseTint(base);
             window.setBackground(glass);
+            window.invalidate();
+            if (wantBg) addEvent("背景图读取失败，已回退纯色");
         }
         updateHud();
     }

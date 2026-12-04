@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private View navKeyboard;
     private View navArea;
     private View navSettings;
-    private CompoundButton cbFloat;
+    private android.widget.Button btnFloat;
     private static final int REQ_BALL_IMG = 71;
 
     private PenfixSection penfix;
@@ -51,8 +51,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        getWindow().setStatusBarColor(0xFF0A0C10);
-        getWindow().setNavigationBarColor(0xFF0F1318);
+        Theme.apply(this);
         sp = getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE);
 
         panelPenfix = findViewById(R.id.panel_penfix);
@@ -64,7 +63,15 @@ public class MainActivity extends Activity {
         navKeyboard = findViewById(R.id.btn_nav_keyboard);
         navArea = findViewById(R.id.btn_nav_area);
         navSettings = findViewById(R.id.btn_nav_settings);
-        cbFloat = (CompoundButton) findViewById(R.id.cb_float);
+        btnFloat = (android.widget.Button) findViewById(R.id.btn_float);
+        if (btnFloat != null) {
+            btnFloat.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    setFloatEnabled(!FloatingService.enabled(MainActivity.this));
+                }
+            });
+        }
 
         View iconBtn = findViewById(R.id.btn_ball_icon);
         if (iconBtn != null) bindBallIcon(iconBtn);
@@ -114,14 +121,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        cbFloat.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
-                setFloatEnabled(checked);
-            }
-        });
-
-        select(PENFIX);
+        select(sp.getInt("nav_tab", PENFIX));
         maybeShowChangelog();
 
         Intent it = getIntent();
@@ -164,6 +164,7 @@ public class MainActivity extends Activity {
 
     private void select(int which) {
         selected = which;
+        sp.edit().putInt("nav_tab", which).apply();
         panelPenfix.setVisibility(which == PENFIX ? View.VISIBLE : View.GONE);
         panelKeyboard.setVisibility(which == KEYBOARD ? View.VISIBLE : View.GONE);
         panelArea.setVisibility(which == AREA ? View.VISIBLE : View.GONE);
@@ -172,6 +173,7 @@ public class MainActivity extends Activity {
         navKeyboard.setSelected(which == KEYBOARD);
         navArea.setSelected(which == AREA);
         if (navSettings != null) navSettings.setSelected(which == SETTINGS);
+        Theme.refreshNav(this);
         if (which == AREA) {
             area.refreshInfo();
             area.refreshStatus();
@@ -257,7 +259,7 @@ public class MainActivity extends Activity {
                             Uri.parse("package:" + getPackageName())));
                 } catch (Exception ignored) {
                 }
-                cbFloat.setChecked(false);
+                syncFloatButton();
                 return;
             }
             sp.edit().putBoolean(FloatingService.P_ENABLED, true).apply();
@@ -269,11 +271,22 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
             else startService(i);
             toast("悬浮窗已启用");
+            syncFloatButton();
         } else {
             sp.edit().putBoolean(FloatingService.P_ENABLED, false).apply();
             stopService(new Intent(this, FloatingService.class));
             toast("悬浮窗已关闭");
+            syncFloatButton();
         }
+    }
+
+    /** 「启动悬浮窗」是点按按钮，文案与底色跟着运行状态走。 */
+    private void syncFloatButton() {
+        if (btnFloat == null) return;
+        boolean on = FloatingService.enabled(this);
+        btnFloat.setText(on ? "关闭悬浮窗" : "启动悬浮窗");
+        btnFloat.setBackgroundResource(on ? R.drawable.bg_seg_on : R.drawable.bg_ghost);
+        btnFloat.setTextColor(on ? 0xFF0A0C10 : 0xFFA6B1BD);
     }
 
     private void checkRoot() {
@@ -307,14 +320,7 @@ public class MainActivity extends Activity {
         penfix.refreshOverlay();
         penfix.onResume();
         area.refreshInfo();
-        cbFloat.setOnCheckedChangeListener(null);
-        cbFloat.setChecked(sp.getBoolean(FloatingService.P_ENABLED, false));
-        cbFloat.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton b, boolean checked) {
-                setFloatEnabled(checked);
-            }
-        });
+        syncFloatButton();
     }
 
     @Override

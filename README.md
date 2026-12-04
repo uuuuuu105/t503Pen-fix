@@ -89,6 +89,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.7](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.7) | 悬浮窗启动改点按按钮；修背景图导入不生效；8 套主题 × 日间/夜间 |
 | [v3.6](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.6) | 设置页（配色/背景图/参数）、顶部滚动信息位、展开回收改高度内卷 |
 | [v3.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.5) | 悬浮窗按手绘重做：三行胶囊 + 圆钮 + 事件区 |
 | [v3.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.4) | 悬浮窗事件驱动、键映射巡检自适应、通知静音 |

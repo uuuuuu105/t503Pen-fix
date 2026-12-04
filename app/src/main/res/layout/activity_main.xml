@@ -110,10 +110,19 @@
             android:textColor="@color/text_2"
             android:textSize="11sp" />
 
-        <Switch
-            android:id="@+id/cb_float"
-            android:layout_marginStart="6dp"
-            style="@style/Switch" />
+        <Button
+        android:id="@+id/btn_float"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_ghost"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:stateListAnimator="@null"
+        android:text="启动悬浮窗"
+        android:textAllCaps="false"
+        android:textColor="@color/text"
+        android:textSize="12sp" />
     </LinearLayout>
 
     <View

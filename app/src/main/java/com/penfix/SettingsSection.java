@@ -3,7 +3,11 @@ package com.penfix;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.GradientDrawable;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
@@ -29,6 +33,8 @@ public class SettingsSection {
     private final SharedPreferences sp;
     private View[] swatches = new View[0];
     private TextView tvPalette;
+    private TextView tvBgState;
+    private ImageView ivPreview;
     private int selected = 0;
 
     public SettingsSection(Activity a) {
@@ -81,8 +87,9 @@ public class SettingsSection {
             }
         });
 
-        final TextView bgState = (TextView) root.findViewById(R.id.tv_bg_state);
-        bgState.setText(hasBg() ? "当前：自定义背景图" : "当前：无背景图，使用纯色底板");
+        tvBgState = (TextView) root.findViewById(R.id.tv_bg_state);
+        ivPreview = (ImageView) root.findViewById(R.id.iv_bg_preview);
+        refreshBgState();
         root.findViewById(R.id.btn_bg_pick).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -94,7 +101,7 @@ public class SettingsSection {
             public void onClick(View v) {
                 new File(act.getFilesDir(), BG_FILE).delete();
                 sp.edit().putBoolean(FloatingService.P_WIN_BG, false).apply();
-                bgState.setText("当前：无背景图，使用纯色底板");
+                refreshBgState();
                 FloatingService.notifyStyle(act);
                 toast("已清除背景图");
             }
@@ -122,6 +129,8 @@ public class SettingsSection {
                 toast("参数已应用");
             }
         });
+
+        bindTheme(root);
 
         TextView ver = (TextView) root.findViewById(R.id.tv_version);
         String vn = "—";
@@ -172,18 +181,130 @@ public class SettingsSection {
     public void onActivityResult(int req, int res, Intent data) {
         if (req != REQ_BG || res != Activity.RESULT_OK || data == null || data.getData() == null) return;
         try {
-            InputStream in = act.getContentResolver().openInputStream(data.getData());
-            FileOutputStream out = new FileOutputStream(new File(act.getFilesDir(), BG_FILE));
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            out.close();
-            in.close();
+            java.io.File dst = new java.io.File(act.getFilesDir(), BG_FILE);
+            saveScaled(data.getData(), dst, 1600);
+            if (!dst.exists() || dst.length() == 0) throw new Exception("写入为空");
             sp.edit().putBoolean(FloatingService.P_WIN_BG, true).apply();
+            refreshBgState();
             FloatingService.notifyStyle(act);
-            toast("背景图已更新");
+            toast("背景图已更新，悬浮窗立即生效");
         } catch (Exception e) {
+            sp.edit().putBoolean(FloatingService.P_WIN_BG, false).apply();
+            refreshBgState();
             toast("读取图片失败：" + e.getMessage());
+        }
+    }
+
+    /** 大图先按 2 的幂次降采样再存，避免 decodeFile 直接 OOM 后静默回退成纯色。 */
+    private void saveScaled(Uri uri, File dst, int max) throws Exception {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        InputStream in0 = act.getContentResolver().openInputStream(uri);
+        BitmapFactory.decodeStream(in0, null, o);
+        if (in0 != null) in0.close();
+        int sample = 1;
+        while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= max) sample *= 2;
+
+        BitmapFactory.Options o2 = new BitmapFactory.Options();
+        o2.inSampleSize = sample;
+        o2.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        InputStream in = act.getContentResolver().openInputStream(uri);
+        Bitmap bmp = BitmapFactory.decodeStream(in, null, o2);
+        if (in != null) in.close();
+        if (bmp == null) throw new Exception("解码失败");
+
+        FileOutputStream out = new FileOutputStream(dst);
+        bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+        out.close();
+        bmp.recycle();
+    }
+
+    private void refreshBgState() {
+        if (tvBgState == null) return;
+        boolean on = hasBg();
+        tvBgState.setText(on ? "当前：自定义背景图（已生效）" : "当前：无背景图，使用纯色底板");
+        if (ivPreview != null) {
+            if (on) {
+                File f = new File(act.getFilesDir(), BG_FILE);
+                Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
+                if (b != null) {
+                    ivPreview.setImageBitmap(b);
+                    ivPreview.setVisibility(View.VISIBLE);
+                } else {
+                    ivPreview.setVisibility(View.GONE);
+                }
+            } else {
+                ivPreview.setImageDrawable(null);
+                ivPreview.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    // ---------------- 主题 ----------------
+
+    private void bindTheme(View root) {
+        LinearLayout row = (LinearLayout) root.findViewById(R.id.theme_row);
+        final int cur = Theme.id(act);
+        if (row != null) {
+            row.removeAllViews();
+            for (int i = 0; i < Theme.NAMES.length; i++) {
+                final int idx = i;
+                LinearLayout item = new LinearLayout(act);
+                item.setOrientation(LinearLayout.VERTICAL);
+                item.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+                item.setPadding(dp(4), dp(2), dp(4), dp(2));
+
+                View sw = new View(act);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(42), dp(42));
+                sw.setLayoutParams(slp);
+                GradientDrawable g = new GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM, Theme.swatch(idx, Theme.dark(act)));
+                g.setCornerRadius(dp(12));
+                g.setStroke(dp(idx == cur ? 2 : 1),
+                        act.getResources().getColor(idx == cur ? R.color.mint : R.color.border));
+                sw.setBackground(g);
+
+                TextView name = new TextView(act);
+                name.setText(Theme.NAMES[i]);
+                name.setTextSize(10);
+                name.setPadding(0, dp(5), 0, 0);
+                name.setTextColor(act.getResources().getColor(idx == cur ? R.color.mint : R.color.text_3));
+
+                item.addView(sw);
+                item.addView(name);
+                item.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        sp.edit().putInt(Theme.P_ID, idx).apply();
+                        act.recreate();
+                    }
+                });
+                row.addView(item);
+            }
+        }
+
+        final boolean dark = Theme.dark(act);
+        TextView bn = (TextView) root.findViewById(R.id.btn_night);
+        TextView bd = (TextView) root.findViewById(R.id.btn_day);
+        if (bn != null && bd != null) {
+            bn.setBackgroundResource(dark ? R.drawable.bg_seg_on : 0);
+            bd.setBackgroundResource(dark ? 0 : R.drawable.bg_seg_on);
+            bn.setTextColor(dark ? 0xFF0A0C10 : act.getResources().getColor(R.color.text_3));
+            bd.setTextColor(dark ? act.getResources().getColor(R.color.text_3) : 0xFF0A0C10);
+            bn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    sp.edit().putBoolean(Theme.P_DARK, true).apply();
+                    act.recreate();
+                }
+            });
+            bd.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    sp.edit().putBoolean(Theme.P_DARK, false).apply();
+                    act.recreate();
+                }
+            });
         }
     }
 

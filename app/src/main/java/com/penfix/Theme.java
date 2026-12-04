@@ -1,0 +1,180 @@
+package com.penfix;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+/**
+ * 运行时主题：8 套底色（4 渐变 + 4 纯色）× 日间/夜间。
+ * 布局里写的还是夜间色值，apply() 把窗前这棵树按 token 逐个换成目标色；
+ * 所以新增界面只要继续用 @color/text、@color/tone_0 这些 token，主题就自动跟着走。
+ */
+public final class Theme {
+
+    public static final String P_ID = "theme_id";
+    public static final String P_DARK = "theme_dark";
+
+    public static final String[] NAMES = {
+            "极夜蓝", "暮色", "深海", "樱花", "墨黑", "纯黑", "石板", "暖褐"};
+
+    /** {顶部色, 底部色, 强调色}，0–3 渐变，4–7 纯色。 */
+    private static final int[][] NIGHT = {
+            {0xFF0B1220, 0xFF101C33, 0xFF6EA8FE},
+            {0xFF1A1020, 0xFF241229, 0xFFC792EA},
+            {0xFF061A1C, 0xFF0B2A25, 0xFF4FD1C5},
+            {0xFF241018, 0xFF2E1420, 0xFFFF8FB1},
+            {0xFF0A0C10, 0xFF0A0C10, 0xFF7BF7C4},
+            {0xFF000000, 0xFF000000, 0xFFFFFFFF},
+            {0xFF14181D, 0xFF14181D, 0xFF9AB0C4},
+            {0xFF17100B, 0xFF17100B, 0xFFE8A87C},
+    };
+
+    private static final int[][] DAY = {
+            {0xFFE8F0FB, 0xFFD6E4F7, 0xFF2C5FA8},
+            {0xFFF3E9F9, 0xFFE9DAF3, 0xFF7A3FA8},
+            {0xFFE3F6F4, 0xFFD2EFEA, 0xFF0F7F72},
+            {0xFFFDEBF1, 0xFFF8DCE6, 0xFFB03A5B},
+            {0xFFF2F5F9, 0xFFE9EEF5, 0xFF0E9F6E},
+            {0xFFFFFFFF, 0xFFF4F6F9, 0xFF111111},
+            {0xFFEEF1F5, 0xFFE3E8EF, 0xFF46617A},
+            {0xFFFBF2EC, 0xFFF3E4D7, 0xFF9C5B2E},
+    };
+
+    private Theme() {
+    }
+
+    public static int id(Context c) {
+        int i = c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE).getInt(P_ID, 0);
+        return (i < 0 || i >= NAMES.length) ? 0 : i;
+    }
+
+    public static boolean dark(Context c) {
+        return c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE).getBoolean(P_DARK, true);
+    }
+
+    public static int[] swatch(int i, boolean dark) {
+        int[] s = (dark ? NIGHT : DAY)[Math.max(0, Math.min(NAMES.length - 1, i))];
+        return new int[]{s[0], s[1]};
+    }
+
+    public static int accent(Context c) {
+        return (dark(c) ? NIGHT : DAY)[id(c)][2];
+    }
+
+    public static void apply(Activity a) {
+        if (a == null) return;
+        boolean dark = dark(a);
+        int i = id(a);
+        int[] set = (dark ? NIGHT : DAY)[i];
+        View root = ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
+        if (root == null) return;
+
+        GradientDrawable bg = new GradientDrawable(
+                set[0] == set[1] ? GradientDrawable.Orientation.LEFT_RIGHT : GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{set[0], set[1]});
+        root.setBackground(bg);
+
+        a.getWindow().setStatusBarColor(set[0]);
+        a.getWindow().setNavigationBarColor(set[0]);
+
+        tint(root, dark, set[2]);
+        navColors(a, dark);
+    }
+
+    /** 切完主题重设导航文字，选中态用强调色，未选中用次级文字色。 */
+    public static void navColors(Activity a, boolean dark) {
+        int on = accent(a);
+        int off = dark ? 0xFF8C96A4 : 0xFF6C7887;
+        int[] ids = {R.id.btn_nav_penfix, R.id.btn_nav_keyboard, R.id.btn_nav_area, R.id.btn_nav_settings};
+        for (int id : ids) {
+            View item = a.findViewById(id);
+            if (item == null) continue;
+            colorize(item, on, off);
+        }
+    }
+
+    public static void refreshNav(Activity a) {
+        navColors(a, dark(a));
+    }
+
+    private static void colorize(View v, int on, int off) {
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            if (t.getId() == R.id.tv_nav_root) return;
+            int[][] st = {{android.R.attr.state_selected}, {}};
+            t.setTextColor(new ColorStateList(st, new int[]{on, off}));
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) colorize(g.getChildAt(i), on, off);
+        }
+    }
+
+    private static void tint(View v, boolean dark, int accent) {
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            ColorStateList csl = t.getTextColors();
+            if (csl != null && !csl.isStateful()) {
+                int c = csl.getDefaultColor();
+                int m = map(c, dark, accent);
+                if (m != c) t.setTextColor(m);
+            }
+        }
+        Drawable d = v.getBackground();
+        if (d instanceof GradientDrawable) {
+            GradientDrawable g = (GradientDrawable) d;
+            try {
+                int c = g.getColor() != null ? g.getColor().getDefaultColor() : 0;
+                if (c != 0) {
+                    int m = map(c, dark, accent);
+                    if (m != c) g.setColor(m);
+                }
+            } catch (Throwable ignored) {
+            }
+        } else if (d instanceof ColorDrawable) {
+            int c = ((ColorDrawable) d).getColor();
+            int m = map(c, dark, accent);
+            if (m != c) v.setBackgroundColor(m);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) tint(g.getChildAt(i), dark, accent);
+        }
+    }
+
+    private static int map(int c, boolean dark, int accent) {
+        if (c == 0xFF7BF7C4) return accent;          // mint → 强调色
+        if (dark) return c;
+        switch (c) {
+            case 0xFF0A0C10: return 0xFFF2F5F9;      // ink
+            case 0xFF0F1318: return 0xFFFFFFFF;      // tone_0
+            case 0xFF12161C: return 0xFFF7F9FC;      // tone_1
+            case 0xFF171C23: return 0xFFEDF1F6;      // tone_2
+            case 0xFF0B0E12: return 0xFFE8EDF3;      // recess
+            case 0xFF343F4A: return 0xFFD6DEE8;      // border
+            case 0xFF232C35: return 0xFFE3E9F0;      // border_soft
+            case 0xFFEDF2F7: return 0xFF131A22;      // text
+            case 0xFFA6B1BD: return 0xFF4C5866;      // text_2
+            case 0xFF8C96A4: return 0xFF6C7887;      // text_3
+            case 0xFF17322A: return blend(accent, 0xFFFFFFFF, 0.88f); // mint_tint
+            case 0xFF3DDC97: return blend(accent, 0xFF000000, 0.15f);
+            default: return c;
+        }
+    }
+
+    private static int blend(int a, int b, float t) {
+        int ar = Color.red(a), ag = Color.green(a), ab = Color.blue(a);
+        int br = Color.red(b), bg = Color.green(b), bb = Color.blue(b);
+        return Color.rgb(
+                Math.round(ar + (br - ar) * t),
+                Math.round(ag + (bg - ag) * t),
+                Math.round(ab + (bb - ab) * t));
+    }
+}

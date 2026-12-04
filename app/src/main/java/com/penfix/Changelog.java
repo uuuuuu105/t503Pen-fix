@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.7", "悬浮窗启动改点按按钮；修背景图导入不生效；8 套主题 × 日间/夜间");
         NOTES.put("3.6", "设置页（配色/背景图/参数）、顶部滚动消息、展开回收改为高度内卷、圆钮不再被裁");
         NOTES.put("3.5", "悬浮窗按手绘重做：三行胶囊 + 圆钮 + 事件区");
         NOTES.put("3.4", "悬浮窗事件驱动刷新、键映射巡检自适应、通知静音，降低常驻功耗");
