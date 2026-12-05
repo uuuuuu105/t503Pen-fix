@@ -89,6 +89,10 @@ public class UsbAttachActivity extends Activity {
     private void applyAndGo() {
         if (done) return;
         done = true;
+        // 映射服务没开时由这里补一条接入提示；映射开着时 KbService 自己会提示，避免重复。
+        if (!KbService.isRunning()) {
+            FloatingService.bubble(this, "设备已接入");
+        }
         new Thread(new Runnable() {
             @Override
             public void run() {

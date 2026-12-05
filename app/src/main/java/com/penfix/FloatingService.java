@@ -262,6 +262,11 @@ public class FloatingService extends Service {
 
     private Runnable bubbleHide;
     private android.animation.ValueAnimator bubbleAnim;
+    /** 灵动岛模式下气泡单独开一层 overlay，避免被 40dp 的岛高裁掉。 */
+    private TextView islandBubble;
+    private WindowManager.LayoutParams islandBubbleLp;
+    private Runnable islandBubbleHide;
+    private boolean islandBubbleWanted;
     private BroadcastReceiver stateRx;
     private boolean ticking = false;
 
@@ -353,6 +358,19 @@ public class FloatingService extends Service {
             bubbleAnim.cancel();
             bubbleAnim = null;
         }
+        if (islandBubbleHide != null) {
+            ui.removeCallbacks(islandBubbleHide);
+            islandBubbleHide = null;
+        }
+        if (islandBubble != null && wm != null) {
+            try {
+                islandBubble.animate().cancel();
+                wm.removeView(islandBubble);
+            } catch (Throwable ignored) {
+            }
+        }
+        islandBubble = null;
+        islandBubbleLp = null;
         ui.removeCallbacksAndMessages(null);
         closeAllModuleWindows();
         if (overlayMod != null) {
@@ -1143,6 +1161,7 @@ public class FloatingService extends Service {
             islandAnim.cancel();
             islandAnim = null;
         }
+        hideIslandBubble(false);
         islandMode = false;
         expanded = false;
         applyModeBackgrounds();
@@ -1315,6 +1334,7 @@ public class FloatingService extends Service {
             wm.updateViewLayout(root, lp);
         } catch (Exception ignored) {
         }
+        if (islandMode && islandBubble != null) positionIslandBubble();
         if (window != null) window.invalidateOutline();
     }
 
@@ -1400,6 +1420,11 @@ public class FloatingService extends Service {
 
     private void pushMessage(String text) {
         if (text == null || text.length() == 0) return;
+        // 灵动岛没有顶部滚动信息位，事件也要走岛下方气泡，否则设备插入/校准提示会静默丢失。
+        if (islandMode) {
+            showBubble(text, 2600);
+            return;
+        }
         msgQueue.addLast(text);
         if (!msgShowing) {
             msgShowing = true;
@@ -1464,6 +1489,136 @@ public class FloatingService extends Service {
     }
 
     // ---------------- 气泡 ----------------
+
+    /**
+     * 灵动岛只有 40dp 高，气泡塞在 window 里会被裁掉。这里单独加一层
+     * 不可触摸的 overlay，挂在岛正下方，宽度跟普通悬浮窗一致。
+     */
+    private void ensureIslandBubble() {
+        if (islandBubble != null || wm == null) return;
+        int[] ss = ScreenSize.get(this, wm);
+        int width = Math.min(dp(winWidthDp), Math.max(dp(160), ss[0] - dp(16)));
+        TextView tv = new TextView(this);
+        tv.setTextSize(11);
+        tv.setTextColor(0xFFB9F5D8);
+        tv.setGravity(Gravity.CENTER);
+        tv.setBackgroundResource(R.drawable.bg_toast);
+        tv.setPadding(dp(14), dp(8), dp(14), dp(8));
+        tv.setMaxLines(2);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tv.setAlpha(0f);
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        islandBubbleLp = new WindowManager.LayoutParams(
+                width,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        islandBubbleLp.gravity = Gravity.TOP | Gravity.START;
+        try {
+            wm.addView(tv, islandBubbleLp);
+            islandBubble = tv;
+        } catch (Throwable ignored) {
+            islandBubble = null;
+            islandBubbleLp = null;
+        }
+    }
+
+    private void positionIslandBubble() {
+        if (islandBubble == null || islandBubbleLp == null || wm == null) return;
+        int[] ss = ScreenSize.get(this, wm);
+        int x = Math.max(dp(2), (ss[0] - islandBubbleLp.width) / 2);
+        int y = Math.max(dp(2), ballY + dp(ISLAND_H_DP) + dp(8));
+        islandBubbleLp.x = x;
+        islandBubbleLp.y = y;
+        try {
+            wm.updateViewLayout(islandBubble, islandBubbleLp);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showIslandBubble(String text, long durationMs) {
+        if (!islandMode || wm == null) return;
+        ensureIslandBubble();
+        if (islandBubble == null) {
+            toast(text == null ? "" : text);
+            return;
+        }
+        if (islandBubbleHide != null) {
+            ui.removeCallbacks(islandBubbleHide);
+            islandBubbleHide = null;
+        }
+        boolean wasShowing = islandBubbleWanted
+                && islandBubble.getVisibility() == View.VISIBLE
+                && islandBubble.getAlpha() > 0.5f;
+        islandBubbleWanted = true;
+        islandBubble.animate().cancel();
+        islandBubble.setText(text == null ? "" : text);
+        islandBubble.setVisibility(View.VISIBLE);
+        positionIslandBubble();
+        if (wasShowing) {
+            islandBubble.setAlpha(1f);
+            islandBubble.setTranslationY(0f);
+        } else {
+            islandBubble.setAlpha(0f);
+            islandBubble.setTranslationY(-dp(4));
+            islandBubble.animate().alpha(1f).translationY(0f).setDuration(160).start();
+        }
+        scheduleIslandBubbleHide(durationMs);
+    }
+
+    private void scheduleIslandBubbleHide(long durationMs) {
+        if (islandBubbleHide != null) ui.removeCallbacks(islandBubbleHide);
+        islandBubbleHide = new Runnable() {
+            @Override
+            public void run() {
+                islandBubbleHide = null;
+                hideIslandBubble(true);
+            }
+        };
+        ui.postDelayed(islandBubbleHide, durationMs > 0 ? durationMs : 2600);
+    }
+
+    private void hideIslandBubble(boolean animate) {
+        islandBubbleWanted = false;
+        if (islandBubbleHide != null) {
+            ui.removeCallbacks(islandBubbleHide);
+            islandBubbleHide = null;
+        }
+        if (islandBubble == null) return;
+        final TextView tv = islandBubble;
+        tv.animate().cancel();
+        if (!animate) {
+            removeIslandBubble(tv);
+            return;
+        }
+        tv.animate().alpha(0f).translationY(-dp(4)).setDuration(140)
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (islandBubble == tv && !islandBubbleWanted) removeIslandBubble(tv);
+                    }
+                }).start();
+    }
+
+    private void removeIslandBubble(TextView tv) {
+        if (tv == null) return;
+        tv.animate().cancel();
+        if (wm != null) {
+            try {
+                wm.removeView(tv);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (islandBubble == tv) {
+            islandBubble = null;
+            islandBubbleLp = null;
+        }
+    }
 
     /** 气泡条的设计高度：只在动画里临时改 lp.height，结束时一定还原到它。 */
     private int bubbleTargetH() {
@@ -1540,6 +1695,10 @@ public class FloatingService extends Service {
     }
 
     private void showBubble(String text, long durationMs) {
+        if (islandMode) {
+            showIslandBubble(text, durationMs);
+            return;
+        }
         if (bubble == null) return;
         final String t = text == null ? "" : text;
         if (bubbleHide != null) {
@@ -1577,6 +1736,7 @@ public class FloatingService extends Service {
     }
 
     private void hideBubble() {
+        if (islandBubble != null) hideIslandBubble(false);
         if (bubbleHide != null) {
             ui.removeCallbacks(bubbleHide);
             bubbleHide = null;

@@ -128,10 +128,12 @@ public class KbService extends Service {
                     appendLog("USB attach → 重新加载");
                     failCount = 0;
                     nextAllowed = 0;
+                    FloatingService.bubble(KbService.this, "设备接入，重新加载");
                     restartFix();
                 } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(a)) {
                     status = "设备断开，等待重连";
                     appendLog("USB detach → 释放设备，等待重连");
+                    FloatingService.bubble(KbService.this, "设备断开，等待重连");
                     stopFix();
                 }
             }
