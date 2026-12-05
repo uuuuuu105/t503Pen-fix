@@ -65,6 +65,12 @@ public class DesignCanvas extends View {
     public void setDesign(int w, int h) {
         dw = Math.max(120, w);
         dh = Math.max(80, h);
+        for (DesignNode n : nodes) {
+            n.w = Math.min(n.w, dw);
+            n.h = Math.min(n.h, dh);
+            n.x = Math.max(0, Math.min(n.x, dw - n.w));
+            n.y = Math.max(0, Math.min(n.y, dh - n.h));
+        }
         selected = null;
         invalidate();
     }
@@ -384,15 +390,17 @@ public class DesignCanvas extends View {
         c.drawRoundRect(r, n.radius + 1, n.radius + 1, stroke);
         stroke.setPathEffect(null);
 
-        p.setColor(0xFFFFFFFF);
         p.setStyle(Paint.Style.FILL);
-        float hs = 4.2f;
+        float hs = 4.6f;
+        p.setColor(accent);
         c.drawCircle(n.x, n.y, hs, p);
         c.drawCircle(n.x + n.w, n.y, hs, p);
         c.drawCircle(n.x, n.y + n.h, hs, p);
-        p.setColor(accent);
-        c.drawCircle(n.x + n.w, n.y + n.h, 6.2f, p);
+        c.drawCircle(n.x + n.w, n.y + n.h, 6.4f, p);
         p.setColor(0xFFFFFFFF);
+        c.drawCircle(n.x, n.y, 1.8f, p);
+        c.drawCircle(n.x + n.w, n.y, 1.8f, p);
+        c.drawCircle(n.x, n.y + n.h, 1.8f, p);
         c.drawCircle(n.x + n.w, n.y + n.h, 2.4f, p);
     }
 

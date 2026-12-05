@@ -443,6 +443,12 @@ public class UiDesignActivity extends Activity {
                 }
             }));
         }
+        propRow2.addView(action("位置", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                editBounds();
+            }
+        }));
         propRow2.addView(action("全宽", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -500,6 +506,47 @@ public class UiDesignActivity extends Activity {
                 scheduleSave();
             }
         }));
+    }
+
+    /** 精确改 x,y,w,h，格式 x,y,w,h。 */
+    private void editBounds() {
+        final DesignNode n = canvas.selected();
+        if (n == null) return;
+        final EditText et = field(Math.round(n.x) + "," + Math.round(n.y) + ","
+                + Math.round(n.w) + "," + Math.round(n.h));
+        et.setHint("x,y,w,h");
+        et.setInputType(InputType.TYPE_CLASS_TEXT);
+        final AlertDialog d = dialog("位置与尺寸 x,y,w,h").setView(pad(et))
+                .setPositiveButton("确定", null).setNegativeButton("取消", null).create();
+        d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(android.content.DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        try {
+                            String[] p = et.getText().toString().split(",");
+                            float x = Float.parseFloat(p[0].trim());
+                            float y = Float.parseFloat(p[1].trim());
+                            float w = Float.parseFloat(p[2].trim());
+                            float h = Float.parseFloat(p[3].trim());
+                            pushUndo();
+                            n.w = Math.max(8, Math.min(canvas.designW(), w));
+                            n.h = Math.max(6, Math.min(canvas.designH(), h));
+                            n.x = Math.max(0, Math.min(canvas.designW() - n.w, x));
+                            n.y = Math.max(0, Math.min(canvas.designH() - n.h, y));
+                            canvas.invalidate();
+                            scheduleSave();
+                            refreshProps();
+                        } catch (Exception ignored) {
+                        }
+                        d.dismiss();
+                    }
+                });
+            }
+        });
+        style(d);
+        d.show();
     }
 
     private String typeName(int t) {
@@ -688,19 +735,53 @@ public class UiDesignActivity extends Activity {
     private void showAssetDialog() {
         final String[] glyphs = {"▶", "⏸", "⏮", "⏭", "⏹", "♪", "♫", "⚙", "✕", "✓",
                 "＋", "－", "☰", "⌂", "⌨", "▣", "◉", "☆", "♡", "⚡", "🔍", "↻", "⤢", "●"};
-        listDialog("内置素材", glyphs, new Pick() {
-            @Override
-            public void onPick(int i) {
-                pushUndo();
-                DesignNode n = new DesignNode(DesignNode.ICON,
-                        canvas.designW() / 2f - 16, canvas.designH() / 2f - 16, 32, 32);
-                n.text = glyphs[i];
-                n.textSize = 22;
-                n.color = Theme.accent(UiDesignActivity.this);
-                canvas.add(n);
-                refreshProps();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(4), dp(18), dp(10));
+
+        TextView tip = new TextView(this);
+        tip.setText("点图标加入画布，之后可在属性栏改颜色/大小");
+        tip.setTextSize(10);
+        tip.setTextColor(Theme.sub(this));
+        box.addView(tip);
+
+        LinearLayout row = null;
+        for (int i = 0; i < glyphs.length; i++) {
+            if (i % 5 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                box.addView(row);
             }
-        });
+            final String g = glyphs[i];
+            TextView t = new TextView(this);
+            t.setText(g);
+            t.setTextSize(20);
+            t.setTextColor(Theme.text(this));
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(Theme.ghost(this, 10));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    pushUndo();
+                    DesignNode n = new DesignNode(DesignNode.ICON,
+                            canvas.designW() / 2f - 16, canvas.designH() / 2f - 16, 32, 32);
+                    n.text = g;
+                    n.textSize = 22;
+                    n.color = Theme.accent(UiDesignActivity.this);
+                    canvas.add(n);
+                    refreshProps();
+                    if (dismissList != null) dismissList.dismiss();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(44));
+            lp.rightMargin = dp(7);
+            lp.topMargin = dp(7);
+            row.addView(t, lp);
+        }
+
+        dismissList = dialog("内置素材").setView(box).setNegativeButton("关闭", null).create();
+        style(dismissList);
+        dismissList.show();
     }
 
     private void showTemplateDialog() {
