@@ -261,7 +261,7 @@ public class UiDesignActivity extends Activity {
         propPanel = new LinearLayout(this);
         propPanel.setOrientation(LinearLayout.VERTICAL);
         propPanel.setPadding(dp(10), dp(4), dp(10), 0);
-        propPanel.setVisibility(View.GONE);
+        propPanel.setVisibility(View.INVISIBLE);
         root.addView(propPanel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         propRow1 = new LinearLayout(this);
@@ -324,7 +324,7 @@ public class UiDesignActivity extends Activity {
         propRow1.removeAllViews();
         propRow2.removeAllViews();
         if (n == null) {
-            propPanel.setVisibility(View.GONE);
+            propPanel.setVisibility(View.INVISIBLE);
             hintView.setText("拖动移动 · 右下角圆点缩放 · 属性栏改样式");
             return;
         }

@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.22", "修开发者模式 UI 编辑器选中控件后属性条顶起画布、控件跳位的问题：属性条固定占位，不再从 GONE 切 VISIBLE");
         NOTES.put("3.16.21", "补全 3.16.13–3.16.20 的更新说明；构建时检查 Changelog 是否缺当前版本");
         NOTES.put("3.16.20", "修三星 DeX 桌面模式下悬浮窗只能在上左区拖动：坐标边界改用整屏/桌面屏尺寸，不再用 Service 的应用窗口尺寸");
         NOTES.put("3.16.19", "修键映射「扫描设备」为空：增加 getevent -pl 与 /sys/class/input 兜底，失败时日志打印每条命令的返回码和输出");
