@@ -98,7 +98,6 @@ public class MainActivity extends Activity {
 
         modules = new ModuleSection(this);
         if (panelModule != null) modules.bind(panelModule);
-        ensureBuiltinModules();
 
         navPenfix.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -492,24 +491,6 @@ public class MainActivity extends Activity {
         if (modules != null) modules.refreshInstalled();
         Toast.makeText(this, "开发者模式已开启", Toast.LENGTH_SHORT).show();
         installDevModule();
-    }
-
-    /** 应用生成 / 构建排障 / 网易云登录这三个模块随 APK 分发，启动后在后台装进模块页。 */
-    private void ensureBuiltinModules() {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                final int n = com.penfix.BuiltinModules.ensure(MainActivity.this);
-                if (n > 0) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (modules != null) modules.refreshInstalled();
-                        }
-                    });
-                }
-            }
-        }, "penfix-builtin-modules").start();
     }
 
     /** 开发者模块内置在 APK assets 里，本地安装，不走公开仓库。 */
