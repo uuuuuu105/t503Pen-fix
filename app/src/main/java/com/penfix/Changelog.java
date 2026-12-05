@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.11.4", "灯带改角度累加：改速度不再跳变、不再在 6 秒边界复位，动画持续循环");
         NOTES.put("3.11.3", "灯带改成内环填充（外圈减内圈），不再靠裁剪，四边与圆角完整");
         NOTES.put("3.11.2", "灯带改成贴边画：描边中心线压在外沿，外侧半圈裁掉，不再露出底板");
         NOTES.put("3.11.1", "修 RGB 灯带比悬浮窗大一圈：灯带不再参与根容器测量");

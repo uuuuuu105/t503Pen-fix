@@ -39,6 +39,9 @@ public class RgbBorderView extends View {
     private float speed = 1f;
     private boolean running;
     private long lastFrame;
+    /** 连续累加的旋转角，和绝对时间解耦：改速度不会跳变，也不会在 6 秒边界复位。 */
+    private float angle;
+    private long lastTick;
 
     public RgbBorderView(Context c) {
         this(c, null);
@@ -64,13 +67,22 @@ public class RgbBorderView extends View {
         if (changed) {
             if (running) {
                 lastFrame = 0;
+                lastTick = 0;
                 postInvalidateOnAnimation();
             } else {
                 invalidate();
             }
         } else if (running) {
-            invalidate();
+            // 已经在跑：也必须重新踢一脚，否则改了速度但当前这帧没排上就停了
+            postInvalidateOnAnimation();
         }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        lastTick = 0;
+        if (running) postInvalidateOnAnimation();
     }
 
     @Override
@@ -88,8 +100,14 @@ public class RgbBorderView extends View {
         if (!running || widthPx <= 0 || shader == null || getWidth() == 0) return;
 
         long now = SystemClock.uptimeMillis();
-        float phase = (now % 6000L) / 6000f * 360f * speed;
-        matrix.setRotate(phase, getWidth() / 2f, getHeight() / 2f);
+        if (lastTick == 0) lastTick = now;
+        float dt = (now - lastTick) / 1000f;
+        if (dt < 0) dt = 0;
+        if (dt > 0.1f) dt = 0.1f;      // 息屏/卡顿回来别一下跳半圈
+        lastTick = now;
+        // 基础速度 60°/s，speed=1 时 6 秒一圈；角度取模保证永远在同一方向连续转
+        angle = (angle + dt * 60f * speed) % 360f;
+        matrix.setRotate(angle, getWidth() / 2f, getHeight() / 2f);
         shader.setLocalMatrix(matrix);
 
         // 用「外圈减内圈」的环，整条带子都在 View 里面，不靠裁剪。
