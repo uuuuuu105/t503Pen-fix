@@ -567,9 +567,14 @@ public class FloatingService extends Service {
             window.invalidate();
             if (wantBg) addEvent("背景图读取失败，已回退纯色");
         }
-        // 悬浮窗按钮只留图标，透明底；按压反馈仍走 bindWindow 里的 scale 动画。
+        // 悬浮窗按钮：透明底但保留描边，只留图标；按压反馈仍走 scale 动画。
         if (dial != null) {
-            dial.setBackground(null);
+            int edge = blendRgb(tint, 0x000000, 0.42f);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            g.setColor(0x00000000);
+            g.setStroke(dp(1), (Math.max(alpha, 150) << 24) | (edge & 0x00FFFFFF));
+            dial.setBackground(g);
             if (dialChev != null) dialChev.setColorFilter(Theme.contrast(tint));
         }
         updateHud();
