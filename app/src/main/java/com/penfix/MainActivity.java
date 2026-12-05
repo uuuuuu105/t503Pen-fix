@@ -368,13 +368,22 @@ public class MainActivity extends Activity {
         penfix.onPause();
     }
 
+    @Override
+    protected void onDestroy() {
+        // 真正退出（返回键/划掉任务）就关掉开发者模式；只是切到编辑器或分享面板不算。
+        if (isFinishing() && sp != null) {
+            sp.edit().putBoolean("dev_mode", false).apply();
+        }
+        super.onDestroy();
+    }
+
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
     // ---------------- 开发者模式 ----------------
 
-    /** 左上角品牌字是隐藏入口：点一下弹密钥框，空密钥直接进。 */
+    /** 左上角品牌字是隐藏入口：点一下弹密钥框，密钥正确才进。 */
     private void bindDevEntry() {
         View.OnClickListener l = new View.OnClickListener() {
             @Override
@@ -399,6 +408,15 @@ public class MainActivity extends Activity {
         }
         TextView brand = (TextView) findViewById(R.id.tv_nav_brand);
         if (brand != null) brand.setTextColor(Theme.accent(this));
+    }
+
+    /** 密钥按字节异或存放，避免明文出现在源码和 dex 字符串里。 */
+    private static final byte[] DEV_KEY_X = {0x69,0x6F,0x6C,0x6B,0x62,0x6D,0x6B,0x68,0x6D,0x69};
+
+    private static String devKey() {
+        char[] c = new char[DEV_KEY_X.length];
+        for (int i = 0; i < DEV_KEY_X.length; i++) c[i] = (char) (DEV_KEY_X[i] ^ 0x5A);
+        return new String(c);
     }
 
     private void showDevDialog() {
@@ -439,8 +457,7 @@ public class MainActivity extends Activity {
         ok.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String expect = sp.getString("dev_key", "");
-                if (!et.getText().toString().equals(expect)) {
+                if (!et.getText().toString().equals(devKey())) {
                     Toast.makeText(MainActivity.this, "密钥不对", Toast.LENGTH_SHORT).show();
                     return;
                 }
