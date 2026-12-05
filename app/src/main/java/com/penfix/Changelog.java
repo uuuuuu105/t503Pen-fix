@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.7", "仓库索引改走 GitHub contents API（绕过 raw 的 5 分钟缓存），失败回落 raw + no-cache");
         NOTES.put("3.16.6", "模块页动态卡片/按钮跟随主题（不再白字深卡）；字号 13sp medium 对齐其它页；SeekBar 跟强调色");
         NOTES.put("3.16.5", "底部导航图标/指示条跟随主题强调色（不再固定薄荷绿）");
         NOTES.put("3.16.4", "按钮/开关/滑杆/选色环全部跟主题强调色；模块输入框日间字色");

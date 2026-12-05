@@ -261,20 +261,20 @@ public final class ModuleManager {
     public static List<ModuleInfo> fetchIndex(Context c, String repo) throws Exception {
         String base = repo == null || repo.length() == 0 ? repo(c) : repo;
         while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-        String url = base + "/index.json?t=" + System.currentTimeMillis();
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setConnectTimeout(12000);
-        conn.setReadTimeout(15000);
-        conn.setInstanceFollowRedirects(true);
-        conn.setRequestProperty("User-Agent", "PenFix-Module");
-        conn.setRequestProperty("Cache-Control", "no-cache");
-        int code = conn.getResponseCode();
-        if (code != 200) {
-            conn.disconnect();
-            throw new Exception("仓库 HTTP " + code);
+        String body = null;
+        if (isGitHubRepo(base)) {
+            // raw.githubusercontent 走 Fastly，index.json 同文件名会缓存 max-age=300，
+            // 刚推的模块版本手机上要等最多 5 分钟。contents API 不经过那层缓存。
+            try {
+                body = httpText("https://api.github.com/repos/uuuu105/t503Pen-fix/contents/index.json?ref=modules",
+                        "application/vnd.github.raw");
+            } catch (Throwable ignored) {
+            }
         }
-        String body = readAll(conn.getInputStream(), 512 * 1024);
-        conn.disconnect();
+        if (body == null) {
+            String url = base + "/index.json?t=" + System.currentTimeMillis();
+            body = httpText(url, null);
+        }
         JSONObject root = new JSONObject(body);
         JSONArray arr = root.optJSONArray("modules");
         List<ModuleInfo> out = new ArrayList<ModuleInfo>();
@@ -295,6 +295,33 @@ public final class ModuleManager {
             }
         }
         return out;
+    }
+
+    private static boolean isGitHubRepo(String base) {
+        return base.startsWith("https://github.com/uuuu105/t503Pen-fix/raw/modules")
+                || base.startsWith("https://raw.githubusercontent.com/uuuu105/t503Pen-fix/modules")
+                || base.startsWith("http://raw.githubusercontent.com/uuuu105/t503Pen-fix/modules");
+    }
+
+    private static String httpText(String url, String accept) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(15000);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", "PenFix-Module");
+        conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+        conn.setRequestProperty("Pragma", "no-cache");
+        if (accept != null) conn.setRequestProperty("Accept", accept);
+        int code = conn.getResponseCode();
+        if (code != 200) {
+            conn.disconnect();
+            throw new Exception("HTTP " + code);
+        }
+        String body = readAll(conn.getInputStream(), 512 * 1024);
+        conn.disconnect();
+        if (body == null || body.trim().length() == 0) throw new Exception("空响应");
+        if (body.trim().startsWith("{\"message\"")) throw new Exception("API 限流");
+        return body;
     }
 
     /** 下载并安装；进度回调在子线程。 */
