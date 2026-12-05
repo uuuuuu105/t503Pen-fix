@@ -24,8 +24,9 @@ public class ModuleImportActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Uri uri = getIntent() == null ? null : getIntent().getData();
+        Uri uri = pickUri(getIntent());
         if (uri == null) {
+            Toast.makeText(this, "没有拿到文件（打开方式没带 data）", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -41,6 +42,18 @@ public class ModuleImportActivity extends Activity {
         } catch (Throwable ignored) {
         }
         finish();
+    }
+
+    /** 文件管理器有的给 data，有的只塞 ClipData，还有走分享的 EXTRA_STREAM。 */
+    private Uri pickUri(Intent i) {
+        if (i == null) return null;
+        Uri u = i.getData();
+        if (u != null) return u;
+        android.content.ClipData cd = i.getClipData();
+        if (cd != null && cd.getItemCount() > 0) return cd.getItemAt(0).getUri();
+        Object extra = i.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (extra instanceof Uri) return (Uri) extra;
+        return null;
     }
 
     private String importFrom(Uri uri) throws Exception {

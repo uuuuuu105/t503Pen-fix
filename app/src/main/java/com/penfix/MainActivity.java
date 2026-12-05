@@ -352,6 +352,8 @@ public class MainActivity extends Activity {
         penfix.refreshOverlay();
         penfix.onResume();
         area.refreshInfo();
+        // 外部 .jar 导入后回到前台，模块列表必须重读，否则看不到刚装的模块
+        if (modules != null) modules.refreshInstalled();
         syncFloatButton();
     }
 
