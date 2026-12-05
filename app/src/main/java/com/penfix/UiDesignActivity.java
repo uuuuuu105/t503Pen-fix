@@ -267,7 +267,9 @@ public class UiDesignActivity extends Activity {
         propPanel.setPadding(dp(10), dp(4), dp(10), 0);
         propPanel.setBackground(ghostSquircle(16));
         propPanel.setVisibility(View.INVISIBLE);
-        root.addView(propPanel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // 固定高度：选中/取消选中、开始双指缩放时属性条不能改变画布高度，
+        // 否则画布会先跳一下再缩放，看起来像“抽搐”。
+        root.addView(propPanel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(84)));
 
         propRow1 = new LinearLayout(this);
         propRow1.setOrientation(LinearLayout.HORIZONTAL);

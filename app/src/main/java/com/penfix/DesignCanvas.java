@@ -14,6 +14,7 @@ import android.net.Uri;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -65,10 +66,16 @@ public class DesignCanvas extends View {
     private float lastFocusX, lastFocusY;
     private boolean lastFocusValid;
     private boolean moved, undoPushed, transforming, scaleApplied;
+    /** 本次双指手势的起始跨度/缩放/锚点：按总跨度算，避免逐帧累乘漂移。 */
+    private float gestureStartSpan = 1f;
+    private float gestureStartZoom = 1f;
+    private float gestureStartDesignX, gestureStartDesignY;
+    private final int touchSlop;
 
     public DesignCanvas(Context c) {
         super(c);
         density = c.getResources().getDisplayMetrics().density;
+        touchSlop = ViewConfiguration.get(c).getScaledTouchSlop();
         stroke.setStyle(Paint.Style.STROKE);
         scaler = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
@@ -76,29 +83,32 @@ public class DesignCanvas extends View {
                 transforming = true;
                 mode = MODE_NONE;
                 moved = false;
-                return fitK > 0;
+                if (fitK <= 0) return false;
+                gestureStartSpan = Math.max(1f, d.getCurrentSpan());
+                gestureStartZoom = zoom;
+                float fx = d.getFocusX();
+                float fy = d.getFocusY();
+                float k0 = fitK * zoom;
+                gestureStartDesignX = (fx - (fitOx + panX)) / k0;
+                gestureStartDesignY = (fy - (fitOy + panY)) / k0;
+                return true;
             }
 
             @Override
             public boolean onScale(ScaleGestureDetector d) {
-                if (fitK <= 0) return true;
+                if (fitK <= 0 || gestureStartSpan <= 0f) return true;
+                float span = d.getCurrentSpan();
+                if (span <= 0f) return true;
                 scaleApplied = true;
-                float oldK = fitK * zoom;
+                // 用“总跨度 / 手势起始跨度”算缩放，而不是每帧乘 getScaleFactor()：
+                // 后者会把手势中的微小抖动一帧帧累乘，放大到 8x 时看起来像抽搐。
+                float ratio = span / gestureStartSpan;
+                float z = clamp(gestureStartZoom * ratio, 1f, 8f);
                 float fx = d.getFocusX();
                 float fy = d.getFocusY();
-                // 以“上一帧焦点下的设计点”为锚：新的平移 = 新焦点 - 该设计点 * 新比例。
-                // 这样指距变化（缩放）和双指整体移动（平移）在同一帧里一次算对，
-                // 不会和 ACTION_MOVE 里补的纯平移重复。
-                float anchorX = lastFocusValid ? lastFocusX : fx;
-                float anchorY = lastFocusValid ? lastFocusY : fy;
-                float dx = (anchorX - (fitOx + panX)) / oldK;
-                float dy = (anchorY - (fitOy + panY)) / oldK;
-                zoom = clamp(zoom * d.getScaleFactor(), 1f, 8f);
-                panX = fx - fitOx - dx * fitK * zoom;
-                panY = fy - fitOy - dy * fitK * zoom;
-                lastFocusX = fx;
-                lastFocusY = fy;
-                lastFocusValid = true;
+                zoom = z;
+                panX = fx - fitOx - gestureStartDesignX * fitK * z;
+                panY = fy - fitOy - gestureStartDesignY * fitK * z;
                 invalidate();
                 return true;
             }
@@ -493,25 +503,28 @@ public class DesignCanvas extends View {
         if (n.rotation != 0f) {
             c.rotate(n.rotation, n.x + n.w / 2f, n.y + n.h / 2f);
         }
-        stroke.setStrokeWidth(1.1f);
+        // 选择框/手柄按 1/zoom 画，屏幕上的粗细和半径不随画布放大而膨胀。
+        float inv = 1f / Math.max(zoom, 1f);
+        stroke.setStrokeWidth(1.1f * inv);
         stroke.setColor(accent);
-        stroke.setPathEffect(new DashPathEffect(new float[]{4, 3}, 0));
-        RectF r = new RectF(n.x - 1, n.y - 1, n.x + n.w + 1, n.y + n.h + 1);
-        drawRound(c, r, n.radius + 1, stroke);
+        stroke.setPathEffect(new DashPathEffect(new float[]{4 * inv, 3 * inv}, 0));
+        RectF r = new RectF(n.x - inv, n.y - inv,
+                n.x + n.w + inv, n.y + n.h + inv);
+        drawRound(c, r, n.radius + inv, stroke);
         stroke.setPathEffect(null);
 
         p.setStyle(Paint.Style.FILL);
-        float hs = 4.6f;
+        float hs = 4.6f * inv;
         p.setColor(accent);
         c.drawCircle(n.x, n.y, hs, p);
         c.drawCircle(n.x + n.w, n.y, hs, p);
         c.drawCircle(n.x, n.y + n.h, hs, p);
-        c.drawCircle(n.x + n.w, n.y + n.h, 6.4f, p);
+        c.drawCircle(n.x + n.w, n.y + n.h, 6.4f * inv, p);
         p.setColor(0xFFFFFFFF);
-        c.drawCircle(n.x, n.y, 1.8f, p);
-        c.drawCircle(n.x + n.w, n.y, 1.8f, p);
-        c.drawCircle(n.x, n.y + n.h, 1.8f, p);
-        c.drawCircle(n.x + n.w, n.y + n.h, 2.4f, p);
+        c.drawCircle(n.x, n.y, 1.8f * inv, p);
+        c.drawCircle(n.x + n.w, n.y, 1.8f * inv, p);
+        c.drawCircle(n.x, n.y + n.h, 1.8f * inv, p);
+        c.drawCircle(n.x + n.w, n.y + n.h, 2.4f * inv, p);
         c.restore();
     }
 
@@ -576,7 +589,7 @@ public class DesignCanvas extends View {
                 if (selected != null) {
                     float[] lp = localPoint(selected, dx, dy);
                     if (near(lp[0], lp[1], selected.x + selected.w,
-                            selected.y + selected.h, 16)) {
+                            selected.y + selected.h, dpToDesign(12f))) {
                         mode = MODE_RESIZE;
                         downX = dx;
                         downY = dy;
@@ -618,7 +631,7 @@ public class DesignCanvas extends View {
                 if (mode == MODE_PAN) {
                     float sx = e.getX() - downScreenX;
                     float sy = e.getY() - downScreenY;
-                    if (!moved && Math.abs(sx) + Math.abs(sy) < 2) return true;
+                    if (!moved && Math.abs(sx) + Math.abs(sy) < touchSlop) return true;
                     moved = true;
                     panX = startPanX + sx;
                     panY = startPanY + sy;
@@ -627,7 +640,7 @@ public class DesignCanvas extends View {
                 }
                 if (mode == MODE_NONE || selected == null) return true;
                 float ax = dx - downX, ay = dy - downY;
-                if (!moved && Math.abs(ax) + Math.abs(ay) < 2) return true;
+                if (!moved && Math.abs(ax) + Math.abs(ay) < dpToDesign(4f)) return true;
                 if (!moved) {
                     moved = true;
                     if (!undoPushed) {
@@ -714,7 +727,14 @@ public class DesignCanvas extends View {
     }
 
     private static boolean near(float x, float y, float px, float py, float r) {
-        return Math.abs(x - px) <= r && Math.abs(y - py) <= r;
+        float dx = x - px, dy = y - py;
+        return dx * dx + dy * dy <= r * r;
+    }
+
+    /** 屏幕上的 dp 换算成设计坐标；缩放后触摸容差仍保持屏幕绝对值。 */
+    private float dpToDesign(float dp) {
+        float scale = fitK * zoom;
+        return scale <= 0.0001f ? dp : dp * density / scale;
     }
 
     private static float clamp(float v) {
