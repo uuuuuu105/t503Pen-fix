@@ -29,6 +29,7 @@ public class PlayerService extends Service {
 
     private MediaPlayer mp;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final java.util.Random random = new java.util.Random();
     private int fails;
     private PowerManager.WakeLock wake;
     private AudioManager am;
@@ -156,8 +157,56 @@ public class PlayerService extends Service {
             fail("队列是空的");
             return;
         }
-        Player.index = ((Player.index + delta) % n + n) % n;
+        int order = Player.order(this);
+        if (order == Player.ORDER_SHUFFLE) {
+            if (delta > 0) {
+                if (n <= 1) {
+                    startCurrent();
+                    return;
+                }
+                int old = Player.index;
+                int next;
+                do {
+                    next = random.nextInt(n);
+                } while (next == old);
+                Player.shuffleHistory.add(old);
+                while (Player.shuffleHistory.size() > 100) {
+                    Player.shuffleHistory.remove(0);
+                }
+                Player.index = next;
+            } else {
+                if (!Player.shuffleHistory.isEmpty()) {
+                    Player.index = Player.shuffleHistory.remove(
+                            Player.shuffleHistory.size() - 1);
+                } else {
+                    int next;
+                    do {
+                        next = random.nextInt(n);
+                    } while (next == Player.index && n > 1);
+                    Player.index = next;
+                }
+            }
+        } else if (order == Player.ORDER_SEQUENTIAL) {
+            int next = Player.index + delta;
+            if (next >= n) {
+                stopAtEnd();
+                return;
+            }
+            if (next < 0) next = 0;
+            Player.index = next;
+        } else {
+            Player.index = ((Player.index + delta) % n + n) % n;
+        }
         startCurrent();
+    }
+
+    /** 顺序播放走到歌单末尾：保留最后一首的显示，停止播放服务。 */
+    private void stopAtEnd() {
+        Player.playing = false;
+        Player.preparing = false;
+        Player.poke(this);
+        notifyNow();
+        stopSelf();
     }
 
     private void startCurrent() {

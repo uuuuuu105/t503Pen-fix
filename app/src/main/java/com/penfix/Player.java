@@ -25,6 +25,11 @@ public final class Player {
     public static final String A_STOP = "com.penfix.player.STOP";
     public static final String A_VOLUME = "com.penfix.player.VOLUME";
     public static final String P_VOL = "player_vol";
+    public static final String P_ORDER = "player_order";
+    public static final int ORDER_SHUFFLE = 0;
+    public static final int ORDER_SEQUENTIAL = 1;
+    public static final int ORDER_REPEAT = 2;
+    public static final String[] ORDER_NAME = {"乱序", "顺序", "循环"};
 
     public static final List<NetEase.Song> queue = new ArrayList<NetEase.Song>();
     public static volatile int index = -1;
@@ -37,6 +42,9 @@ public final class Player {
     public static volatile Bitmap art;
     /** 模块自己的音量（0–1），只作用在 Player 的 MediaPlayer 上，不碰系统媒体音量。 */
     public static volatile float volume = -1f;
+    /** 乱序模式下的已播索引，上一首按原路退回，避免随机到刚听过的那首。 */
+    public static final java.util.List<Integer> shuffleHistory =
+            new java.util.ArrayList<Integer>();
 
     /** 封面小缓存：来回切上一首/下一首不至于每次都重新下。 */
     static final HashMap<Long, Bitmap> artCache = new HashMap<Long, Bitmap>();
@@ -75,8 +83,45 @@ public final class Player {
         queue.clear();
         queue.addAll(q);
         index = Math.max(0, Math.min(i, queue.size() - 1));
+        shuffleHistory.clear();
+        shuffleHistory.add(index);
         error = "";
         send(c, A_PLAY);
+    }
+
+    /** 0=乱序，1=顺序，2=循环；默认保持旧版的列表循环。 */
+    public static int order(Context c) {
+        try {
+            int v = c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE)
+                    .getInt(P_ORDER, ORDER_REPEAT);
+            return v < 0 || v > 2 ? ORDER_REPEAT : v;
+        } catch (Throwable t) {
+            return ORDER_REPEAT;
+        }
+    }
+
+    public static String orderLabel(Context c) {
+        return ORDER_NAME[order(c)];
+    }
+
+    public static void setOrder(Context c, int o) {
+        if (o < 0 || o > 2) o = ORDER_REPEAT;
+        try {
+            c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE)
+                    .edit().putInt(P_ORDER, o).apply();
+        } catch (Throwable ignored) {
+        }
+        if (o == ORDER_SHUFFLE) {
+            shuffleHistory.clear();
+            if (active()) shuffleHistory.add(index);
+        }
+    }
+
+    /** 顺序点一下：乱序 → 顺序 → 循环 → 乱序。 */
+    public static int cycleOrder(Context c) {
+        int o = (order(c) + 1) % 3;
+        setOrder(c, o);
+        return o;
     }
 
     public static void toggle(Context c) {
