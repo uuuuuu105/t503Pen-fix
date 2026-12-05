@@ -75,9 +75,12 @@ public class FloatingService extends Service {
     public static final String P_ISL_W = "win_isl_w";
     public static final String P_ISL_R = "win_isl_r";
     public static final String P_ISL_A = "win_isl_a";
-    /** 拖到顶部中间松手后，等待多久再收进灵动岛；默认 800ms。 */
+    /** 拖到顶部中间后静默多久收进灵动岛；默认 800ms。 */
     public static final String P_SNAP_DELAY = "snap_delay_ms";
     public static final int DEFAULT_SNAP_DELAY_MS = 800;
+    /** 只点击、位置没变时，在移动等待上追加的时间；默认 1800ms。 */
+    public static final String P_SNAP_CLICK_EXTRA = "snap_click_extra_ms";
+    public static final int DEFAULT_SNAP_CLICK_EXTRA_MS = 1800;
     public static final String P_LAST_VERSION = "last_version";
     public static final String P_WIN_BASE = "win_base";
 
@@ -102,11 +105,18 @@ public class FloatingService extends Service {
                 .getBoolean(P_SPLIT, false);
     }
 
-    /** 顶部中间吸附等待时间：0 表示立即；上限 2s，避免设置后像卡住。 */
+    /** 顶部中间静默吸附等待时间：0 表示立即；上限 2s，避免设置后像卡住。 */
     public static int snapDelayMs(Context c) {
         int v = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getInt(P_SNAP_DELAY, DEFAULT_SNAP_DELAY_MS);
         return Math.max(0, Math.min(2000, v));
+    }
+
+    /** 只点击不移动时额外追加的等待：默认 1.8s，上限 3s。 */
+    public static int snapClickExtraMs(Context c) {
+        int v = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt(P_SNAP_CLICK_EXTRA, DEFAULT_SNAP_CLICK_EXTRA_MS);
+        return Math.max(0, Math.min(3000, v));
     }
 
     static int clampInt(int v, int min, int max) {
@@ -841,14 +851,17 @@ public class FloatingService extends Service {
         dial.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (islandAnim != null) return;
                 cancelPendingSnap();
-                if (islandAnim == null) setExpanded(!expanded, true);
+                setExpanded(!expanded, true);
+                scheduleClickSnap(null);
             }
         });
         dial.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent e) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    cancelPendingSnap();
                     v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(120).start();
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP
                         || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
@@ -888,10 +901,12 @@ public class FloatingService extends Service {
             public boolean onTouch(View view, MotionEvent e) {
                 int a = e.getActionMasked();
                 if (a == MotionEvent.ACTION_DOWN) {
+                    cancelPendingSnap();
                     view.animate().scaleX(0.9f).scaleY(0.9f).setDuration(110).start();
                 } else if (a == MotionEvent.ACTION_UP) {
                     view.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
                     if (onTap != null) onTap.run();
+                    scheduleClickSnap(view);
                 } else if (a == MotionEvent.ACTION_CANCEL) {
                     view.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
                 }
@@ -947,6 +962,9 @@ public class FloatingService extends Service {
                         view.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
                         if (!moved && up && onTap != null) {
                             onTap.run();
+                            // 点击没改变位置也要能把顶部状态收成岛，但给它更长的静默时间。
+                            persistPosition();
+                            scheduleClickSnap(view);
                         } else if (moved) {
                             persistPosition();
                             boolean nearTop = ballY + winShiftY <= dp(SNAP_TOP_DP);
@@ -964,12 +982,23 @@ public class FloatingService extends Service {
         });
     }
 
+    /** 单次点击后：只有窗口已经在顶部中间才起“点击追加”计时。 */
+    private void scheduleClickSnap(View view) {
+        if (islandMode) return;
+        if (ballY + winShiftY > dp(SNAP_TOP_DP) || !isTopCenter()) return;
+        scheduleSnap(view, snapClickExtraMs(this));
+    }
+
     /** 顶部中间延迟吸附；期间再次触摸或拖走会取消。 */
     private void scheduleSnap(final View view) {
+        scheduleSnap(view, 0);
+    }
+
+    private void scheduleSnap(final View view, int extraMs) {
         cancelPendingSnap();
         final int fromX = ballX;
         final int fromY = ballY;
-        int delay = snapDelayMs(this);
+        int delay = snapDelayMs(this) + Math.max(0, extraMs);
         if (delay <= 0) {
             snapToTop(view);
             return;

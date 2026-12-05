@@ -243,11 +243,25 @@ public class SettingsSection {
         addSnapDelaySlider(box);
     }
 
-    /** 吸附等待用 0.1s 步长，0 表示立即收岛。 */
+    /** 两个等待都用 0.1s 步长，0 表示立即收岛。 */
     private void addSnapDelaySlider(LinearLayout box) {
-        int ms = FloatingService.snapDelayMs(act);
+        addDelaySlider(box, "移动后等待", FloatingService.P_SNAP_DELAY,
+                FloatingService.snapDelayMs(act), 2000);
+        addDelaySlider(box, "点击追加", FloatingService.P_SNAP_CLICK_EXTRA,
+                FloatingService.snapClickExtraMs(act), 3000);
+
+        TextView note = new TextView(act);
+        note.setText("拖到顶部中间静默「移动后等待」后吸附；只点击、位置没变时再追加「点击追加」。0 为立即。");
+        note.setTextSize(11);
+        note.setTextColor(act.getResources().getColor(R.color.text_2));
+        note.setPadding(0, 0, 0, dp(4));
+        box.addView(note);
+    }
+
+    private void addDelaySlider(LinearLayout box, String label, final String key,
+                                int ms, int maxMs) {
         final int step = 100;
-        final int maxStep = 20;
+        final int maxStep = Math.max(0, maxMs / step);
         int progress = Math.max(0, Math.min(maxStep, Math.round(ms / (float) step)));
 
         LinearLayout row = new LinearLayout(act);
@@ -257,7 +271,7 @@ public class SettingsSection {
         LinearLayout top = new LinearLayout(act);
         top.setOrientation(LinearLayout.HORIZONTAL);
         TextView name = new TextView(act);
-        name.setText("吸附等待");
+        name.setText(label);
         name.setTextSize(12);
         name.setTextColor(act.getResources().getColor(R.color.text_2));
         top.addView(name, new LinearLayout.LayoutParams(
@@ -282,7 +296,7 @@ public class SettingsSection {
             public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
                 int delay = p * step;
                 val.setText(delayLabel(delay));
-                sp.edit().putInt(FloatingService.P_SNAP_DELAY, delay).apply();
+                sp.edit().putInt(key, delay).apply();
             }
             @Override
             public void onStartTrackingTouch(SeekBar seekBar) {
@@ -294,13 +308,6 @@ public class SettingsSection {
         row.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(34)));
         box.addView(row);
-
-        TextView note = new TextView(act);
-        note.setText("拖到顶部中间松手后，等待这段时间再收进灵动岛；0 为立即。");
-        note.setTextSize(11);
-        note.setTextColor(act.getResources().getColor(R.color.text_2));
-        note.setPadding(0, 0, 0, dp(4));
-        box.addView(note);
     }
 
     private String delayLabel(int ms) {
