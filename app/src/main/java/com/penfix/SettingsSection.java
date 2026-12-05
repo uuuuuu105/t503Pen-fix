@@ -213,32 +213,99 @@ public class SettingsSection {
                     masterR, 0, 150);
             addSlider(box, "不透明度", "%", FloatingService.P_WIN_ALPHA,
                     masterA, 20, 100);
-            return;
+        } else {
+            addParamGroup(box, "悬浮窗 · 收起");
+            addSlider(box, "宽度", "dp", FloatingService.P_WIN_W,
+                    masterW, 180, 340);
+            addSlider(box, "圆角", "dp", FloatingService.P_WIN_R,
+                    masterR, 0, 150);
+            addSlider(box, "不透明度", "%", FloatingService.P_WIN_ALPHA,
+                    masterA, 20, 100);
+
+            addParamGroup(box, "悬浮窗 · 展开");
+            addSlider(box, "宽度", "dp", FloatingService.P_EXP_W,
+                    sp.getInt(FloatingService.P_EXP_W, masterW), 180, 340);
+            addSlider(box, "圆角", "dp", FloatingService.P_EXP_R,
+                    sp.getInt(FloatingService.P_EXP_R, masterR), 0, 150);
+            addSlider(box, "不透明度", "%", FloatingService.P_EXP_A,
+                    sp.getInt(FloatingService.P_EXP_A, masterA), 20, 100);
+
+            addParamGroup(box, "灵动岛");
+            addSlider(box, "宽度", "dp", FloatingService.P_ISL_W,
+                    sp.getInt(FloatingService.P_ISL_W, FloatingService.ISLAND_W_DP), 120, 340);
+            addSlider(box, "圆角", "dp", FloatingService.P_ISL_R,
+                    sp.getInt(FloatingService.P_ISL_R, masterR), 0, 150);
+            addSlider(box, "不透明度", "%", FloatingService.P_ISL_A,
+                    sp.getInt(FloatingService.P_ISL_A, masterA), 20, 100);
         }
 
-        addParamGroup(box, "悬浮窗 · 收起");
-        addSlider(box, "宽度", "dp", FloatingService.P_WIN_W,
-                masterW, 180, 340);
-        addSlider(box, "圆角", "dp", FloatingService.P_WIN_R,
-                masterR, 0, 150);
-        addSlider(box, "不透明度", "%", FloatingService.P_WIN_ALPHA,
-                masterA, 20, 100);
+        addParamGroup(box, "顶部吸附");
+        addSnapDelaySlider(box);
+    }
 
-        addParamGroup(box, "悬浮窗 · 展开");
-        addSlider(box, "宽度", "dp", FloatingService.P_EXP_W,
-                sp.getInt(FloatingService.P_EXP_W, masterW), 180, 340);
-        addSlider(box, "圆角", "dp", FloatingService.P_EXP_R,
-                sp.getInt(FloatingService.P_EXP_R, masterR), 0, 150);
-        addSlider(box, "不透明度", "%", FloatingService.P_EXP_A,
-                sp.getInt(FloatingService.P_EXP_A, masterA), 20, 100);
+    /** 吸附等待用 0.1s 步长，0 表示立即收岛。 */
+    private void addSnapDelaySlider(LinearLayout box) {
+        int ms = FloatingService.snapDelayMs(act);
+        final int step = 100;
+        final int maxStep = 20;
+        int progress = Math.max(0, Math.min(maxStep, Math.round(ms / (float) step)));
 
-        addParamGroup(box, "灵动岛");
-        addSlider(box, "宽度", "dp", FloatingService.P_ISL_W,
-                sp.getInt(FloatingService.P_ISL_W, FloatingService.ISLAND_W_DP), 120, 340);
-        addSlider(box, "圆角", "dp", FloatingService.P_ISL_R,
-                sp.getInt(FloatingService.P_ISL_R, masterR), 0, 150);
-        addSlider(box, "不透明度", "%", FloatingService.P_ISL_A,
-                sp.getInt(FloatingService.P_ISL_A, masterA), 20, 100);
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(4), 0, dp(2));
+
+        LinearLayout top = new LinearLayout(act);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        TextView name = new TextView(act);
+        name.setText("吸附等待");
+        name.setTextSize(12);
+        name.setTextColor(act.getResources().getColor(R.color.text_2));
+        top.addView(name, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final TextView val = new TextView(act);
+        val.setText(delayLabel(progress * step));
+        val.setTextSize(12);
+        val.setTextColor(Theme.accent(act));
+        top.addView(val);
+        row.addView(top);
+
+        SeekBar bar = new SeekBar(act);
+        bar.setMax(maxStep);
+        bar.setProgress(progress);
+        bar.setPadding(0, dp(2), 0, dp(2));
+        int accent = Theme.accent(act);
+        bar.setProgressTintList(ColorStateList.valueOf(accent));
+        bar.setThumbTintList(ColorStateList.valueOf(accent));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
+                int delay = p * step;
+                val.setText(delayLabel(delay));
+                sp.edit().putInt(FloatingService.P_SNAP_DELAY, delay).apply();
+            }
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        row.addView(bar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(34)));
+        box.addView(row);
+
+        TextView note = new TextView(act);
+        note.setText("拖到顶部中间松手后，等待这段时间再收进灵动岛；0 为立即。");
+        note.setTextSize(11);
+        note.setTextColor(act.getResources().getColor(R.color.text_2));
+        note.setPadding(0, 0, 0, dp(4));
+        box.addView(note);
+    }
+
+    private String delayLabel(int ms) {
+        if (ms <= 0) return "立即";
+        return String.format(java.util.Locale.US, "%.1fs", ms / 1000f);
     }
 
     private void addParamGroup(LinearLayout box, String title) {

@@ -75,6 +75,9 @@ public class FloatingService extends Service {
     public static final String P_ISL_W = "win_isl_w";
     public static final String P_ISL_R = "win_isl_r";
     public static final String P_ISL_A = "win_isl_a";
+    /** 拖到顶部中间松手后，等待多久再收进灵动岛；默认 800ms。 */
+    public static final String P_SNAP_DELAY = "snap_delay_ms";
+    public static final int DEFAULT_SNAP_DELAY_MS = 800;
     public static final String P_LAST_VERSION = "last_version";
     public static final String P_WIN_BASE = "win_base";
 
@@ -97,6 +100,13 @@ public class FloatingService extends Service {
     public static boolean splitOn(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getBoolean(P_SPLIT, false);
+    }
+
+    /** 顶部中间吸附等待时间：0 表示立即；上限 2s，避免设置后像卡住。 */
+    public static int snapDelayMs(Context c) {
+        int v = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt(P_SNAP_DELAY, DEFAULT_SNAP_DELAY_MS);
+        return Math.max(0, Math.min(2000, v));
     }
 
     static int clampInt(int v, int min, int max) {
@@ -220,6 +230,8 @@ public class FloatingService extends Service {
     /** 顶部中间触发带：以屏幕中线为中心的 32% 宽度。 */
     private static final float ISLAND_TRIGGER_FRAC = 0.16f;
     private android.animation.ValueAnimator snapAnim;
+    /** 松手后等待吸附的挂起任务；新触摸/离开顶部会取消。 */
+    private Runnable pendingSnap;
     private int ballSize;
     private int gap;
     private int panelWidth;
@@ -829,6 +841,7 @@ public class FloatingService extends Service {
         dial.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                cancelPendingSnap();
                 if (islandAnim == null) setExpanded(!expanded, true);
             }
         });
@@ -905,6 +918,7 @@ public class FloatingService extends Service {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         if (islandAnim != null) return true;
+                        cancelPendingSnap();
                         if (snapAnim != null) snapAnim.cancel();
                         view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(120).start();
                         downRawX = e.getRawX();
@@ -929,14 +943,18 @@ public class FloatingService extends Service {
                     }
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
+                        boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
                         view.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
-                        if (!moved && onTap != null) {
+                        if (!moved && up && onTap != null) {
                             onTap.run();
                         } else if (moved) {
-                            if (ballY + winShiftY <= dp(SNAP_TOP_DP)) {
+                            persistPosition();
+                            boolean nearTop = ballY + winShiftY <= dp(SNAP_TOP_DP);
+                            if (up && nearTop && isTopCenter()) {
+                                // 不要立刻收岛：先让按压缩放回到 1，再等用户设定的时间。
+                                scheduleSnap(view);
+                            } else if (up && nearTop) {
                                 snapToTop(view);
-                            } else {
-                                persistPosition();
                             }
                         }
                         return true;
@@ -944,6 +962,54 @@ public class FloatingService extends Service {
                 return false;
             }
         });
+    }
+
+    /** 顶部中间延迟吸附；期间再次触摸或拖走会取消。 */
+    private void scheduleSnap(final View view) {
+        cancelPendingSnap();
+        final int fromX = ballX;
+        final int fromY = ballY;
+        int delay = snapDelayMs(this);
+        if (delay <= 0) {
+            snapToTop(view);
+            return;
+        }
+        pendingSnap = new Runnable() {
+            @Override
+            public void run() {
+                pendingSnap = null;
+                if (islandMode || islandAnim != null || root == null) return;
+                // 等待期间位置被改过（再次拖动、布局重新贴边）就不抢吸附。
+                if (ballX != fromX || ballY != fromY) return;
+                if (ballY + winShiftY > dp(SNAP_TOP_DP) || !isTopCenter()) return;
+                snapToTop(view);
+            }
+        };
+        ui.postDelayed(pendingSnap, delay);
+    }
+
+    private void cancelPendingSnap() {
+        if (pendingSnap != null) {
+            ui.removeCallbacks(pendingSnap);
+            pendingSnap = null;
+        }
+    }
+
+    /** 收岛会把 header 隐藏，若按压缩放动画没跑完，会停在 0.97；统一复位。 */
+    private void resetPressedScale() {
+        resetScale(header);
+        resetScale(rowPenfix);
+        resetScale(rowKb);
+        resetScale(dial);
+        resetScale(islandBox);
+    }
+
+    private void resetScale(View v) {
+        if (v == null) return;
+        v.animate().cancel();
+        v.setPressed(false);
+        v.setScaleX(1f);
+        v.setScaleY(1f);
     }
 
     /** 靠近屏幕上沿松手：只有落在顶部中间才进灵动岛，两侧只贴边。 */
@@ -999,6 +1065,8 @@ public class FloatingService extends Service {
     /** 拖到顶部中间后变成居中灵动岛；开始时先收回 body。 */
     private void enterIsland() {
         if (root == null || wm == null || islandMode) return;
+        cancelPendingSnap();
+        resetPressedScale();
         if (snapAnim != null) {
             snapAnim.cancel();
             snapAnim = null;
@@ -1040,6 +1108,8 @@ public class FloatingService extends Service {
     /** 灵动岛点一下：回到普通悬浮窗收起态，绝不直接展开 body。 */
     private void exitIslandToWindow() {
         if (root == null || wm == null || !islandMode) return;
+        cancelPendingSnap();
+        resetPressedScale();
         if (islandAnim != null) {
             islandAnim.cancel();
             islandAnim = null;
@@ -1223,6 +1293,7 @@ public class FloatingService extends Service {
 
     private void setExpanded(final boolean on, boolean animate) {
         if (islandMode) return;
+        if (on) cancelPendingSnap();
         if (expanded == on && !animating) return;
         expanded = on;
         applyMusicFold(!on);

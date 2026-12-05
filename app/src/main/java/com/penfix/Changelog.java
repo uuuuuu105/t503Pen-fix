@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.49", "修复拖回灵动岛偶尔卡在按压缩放状态：顶部中间松手后不再立即收岛，先等按压缩放回弹，默认 0.8 秒后再吸附；等待时间可在设置页「顶部吸附 → 吸附等待」按 0.1 秒调节，0 为立即；收岛/出岛时统一复位 header、抬笔行、映射行、圆钮和岛底板的缩放");
         NOTES.put("3.16.48", "灵动岛视觉修补：岛底板进入岛态时去掉 FrostedGlass 发丝线，RGB 灯带在岛态关闭向内辉光，避免灯带与底色之间出现浅色缝；普通悬浮窗仍保留描边与辉光");
         NOTES.put("3.16.47", "悬浮窗参数改为滑块，圆角上限提到 150dp；新增测试开关「浮岛分离」：开启后收起/展开/灵动岛分别保存宽度、圆角、不透明度，关闭时展开与灵动岛跟随悬浮窗；window 增加圆角轮廓裁剪，修复大圆角时通知气泡跑出卡片");
         NOTES.put("3.16.46", "修复音乐模块图标错乱：新增的灵动岛圆点 drawable 排在 ic_* 前面，把 music-13.jar 编译时绑定的 ic_next/ic_play/ic_prev 资源 ID 整体挤后一位，播放键变成模块网格图标；现重排资源并固定 4 个模块图标 ID");
