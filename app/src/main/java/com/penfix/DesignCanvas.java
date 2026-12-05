@@ -53,10 +53,18 @@ public class DesignCanvas extends View {
     private final float density;
     private final ScaleGestureDetector scaler;
 
-    private int mode; // 0 无 1 移动 2 缩放
-    private float downX, downY, startX, startY, startW, startH, nodeX, nodeY;
+    private static final int MODE_NONE = 0;
+    private static final int MODE_MOVE = 1;
+    private static final int MODE_RESIZE = 2;
+    private static final int MODE_PAN = 3;
+
+    private int mode;
+    private float downX, downY, startW, startH, nodeX, nodeY;
     private float resizeX, resizeY;
-    private boolean moved, undoPushed, transforming;
+    private float downScreenX, downScreenY, startPanX, startPanY;
+    private float lastFocusX, lastFocusY;
+    private boolean lastFocusValid;
+    private boolean moved, undoPushed, transforming, scaleApplied;
 
     public DesignCanvas(Context c) {
         super(c);
@@ -66,7 +74,7 @@ public class DesignCanvas extends View {
             @Override
             public boolean onScaleBegin(ScaleGestureDetector d) {
                 transforming = true;
-                mode = 0;
+                mode = MODE_NONE;
                 moved = false;
                 return fitK > 0;
             }
@@ -74,15 +82,23 @@ public class DesignCanvas extends View {
             @Override
             public boolean onScale(ScaleGestureDetector d) {
                 if (fitK <= 0) return true;
+                scaleApplied = true;
                 float oldK = fitK * zoom;
                 float fx = d.getFocusX();
                 float fy = d.getFocusY();
-                // 焦点下的设计坐标在缩放前后保持不动，同时把双指平移带进来
-                float dx = (fx - (fitOx + panX)) / oldK;
-                float dy = (fy - (fitOy + panY)) / oldK;
+                // 以“上一帧焦点下的设计点”为锚：新的平移 = 新焦点 - 该设计点 * 新比例。
+                // 这样指距变化（缩放）和双指整体移动（平移）在同一帧里一次算对，
+                // 不会和 ACTION_MOVE 里补的纯平移重复。
+                float anchorX = lastFocusValid ? lastFocusX : fx;
+                float anchorY = lastFocusValid ? lastFocusY : fy;
+                float dx = (anchorX - (fitOx + panX)) / oldK;
+                float dy = (anchorY - (fitOy + panY)) / oldK;
                 zoom = clamp(zoom * d.getScaleFactor(), 1f, 8f);
                 panX = fx - fitOx - dx * fitK * zoom;
                 panY = fy - fitOy - dy * fitK * zoom;
+                lastFocusX = fx;
+                lastFocusY = fy;
+                lastFocusValid = true;
                 clampPan();
                 invalidate();
                 return true;
@@ -91,6 +107,7 @@ public class DesignCanvas extends View {
             @Override
             public void onScaleEnd(ScaleGestureDetector d) {
                 transforming = false;
+                lastFocusValid = false;
             }
         });
         scaler.setQuickScaleEnabled(false);
@@ -256,13 +273,14 @@ public class DesignCanvas extends View {
 
     private void drawScene(Canvas c, boolean withSelection) {
         card.set(0, 0, dw, dh);
+        Path cardPath = Squircle.path(card, 18);
         p.setStyle(Paint.Style.FILL);
         p.setColor(Theme.dark(getContext()) ? 0xFF0E1319 : 0xFFFFFFFF);
-        c.drawRoundRect(card, 18, 18, p);
+        c.drawPath(cardPath, p);
 
         c.save();
         Path clip = new Path();
-        clip.addRoundRect(card, 18, 18, Path.Direction.CW);
+        clip.addPath(cardPath);
         c.clipPath(clip);
 
         if (grid) {
@@ -280,7 +298,7 @@ public class DesignCanvas extends View {
 
         stroke.setStrokeWidth(1);
         stroke.setColor(Theme.dark(getContext()) ? 0xFF2C3540 : 0xFFD8E0EA);
-        c.drawRoundRect(card, 18, 18, stroke);
+        c.drawPath(cardPath, stroke);
 
         if (withSelection && selected != null) drawSelection(c, selected);
     }
@@ -295,11 +313,11 @@ public class DesignCanvas extends View {
             case DesignNode.RECT: {
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(n.fill);
-                c.drawRoundRect(r, n.radius, n.radius, p);
+                drawRound(c, r, n.radius, p);
                 if (n.stroke > 0) {
                     stroke.setStrokeWidth(n.stroke);
                     stroke.setColor(n.color);
-                    c.drawRoundRect(r, n.radius, n.radius, stroke);
+                    drawRound(c, r, n.radius, stroke);
                 }
                 if (n.text != null && n.text.length() > 0) {
                     p.setColor(n.color);
@@ -313,18 +331,19 @@ public class DesignCanvas extends View {
             case DesignNode.TEXT: {
                 if (Color.alpha(n.fill) != 0) {
                     p.setColor(n.fill);
-                    c.drawRoundRect(r, n.radius, n.radius, p);
+                    drawRound(c, r, n.radius, p);
                 }
                 drawText(c, n, r);
                 break;
             }
             case DesignNode.BUTTON: {
                 p.setColor(n.fill);
-                c.drawRoundRect(r, Math.max(n.radius, n.h / 2f), Math.max(n.radius, n.h / 2f), p);
+                float br = Math.max(n.radius, r.height() / 2f);
+                drawRound(c, r, br, p);
                 if (n.stroke > 0) {
                     stroke.setStrokeWidth(n.stroke);
                     stroke.setColor(n.color);
-                    c.drawRoundRect(r, Math.max(n.radius, n.h / 2f), Math.max(n.radius, n.h / 2f), stroke);
+                    drawRound(c, r, br, stroke);
                 }
                 Paint.Align a = align(n.align);
                 p.setTextAlign(a);
@@ -337,10 +356,11 @@ public class DesignCanvas extends View {
             }
             case DesignNode.INPUT: {
                 p.setColor(Color.alpha(n.fill) == 0 ? (Theme.dark(getContext()) ? 0x22141A22 : 0x0A101820) : n.fill);
-                c.drawRoundRect(r, Math.max(8, n.radius), Math.max(8, n.radius), p);
+                float ir = Math.max(8, n.radius);
+                drawRound(c, r, ir, p);
                 stroke.setStrokeWidth(Math.max(1, n.stroke));
                 stroke.setColor(n.color);
-                c.drawRoundRect(r, Math.max(8, n.radius), Math.max(8, n.radius), stroke);
+                drawRound(c, r, ir, stroke);
                 p.setTextAlign(Paint.Align.LEFT);
                 p.setTextSize(n.textSize);
                 p.setColor(n.color);
@@ -349,7 +369,7 @@ public class DesignCanvas extends View {
             }
             case DesignNode.TOGGLE: {
                 p.setColor(n.fill);
-                c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, p);
+                drawRound(c, r, r.height() / 2f, p);
                 float kr = r.height() / 2f - 3;
                 float kx = n.on ? r.right - kr - 3 : r.left + kr + 3;
                 p.setColor(n.color);
@@ -358,10 +378,10 @@ public class DesignCanvas extends View {
             }
             case DesignNode.PROGRESS: {
                 p.setColor(n.fill);
-                c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, p);
+                drawRound(c, r, r.height() / 2f, p);
                 RectF bar = new RectF(r.left, r.top, r.left + r.width() * clamp(n.progress), r.bottom);
                 p.setColor(n.color);
-                c.drawRoundRect(bar, r.height() / 2f, r.height() / 2f, p);
+                drawRound(c, bar, bar.height() / 2f, p);
                 break;
             }
             case DesignNode.LINE: {
@@ -372,7 +392,7 @@ public class DesignCanvas extends View {
             }
             case DesignNode.CHIP: {
                 p.setColor(n.fill);
-                c.drawRoundRect(r, Math.max(n.radius, r.height() / 2f), Math.max(n.radius, r.height() / 2f), p);
+                drawRound(c, r, Math.max(n.radius, r.height() / 2f), p);
                 p.setTextAlign(Paint.Align.CENTER);
                 p.setTextSize(n.textSize);
                 p.setTypeface(n.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
@@ -392,7 +412,7 @@ public class DesignCanvas extends View {
                 Bitmap b = bitmap(n.imageUri);
                 c.save();
                 Path cp = new Path();
-                cp.addRoundRect(r, n.radius, n.radius, Path.Direction.CW);
+                addRound(cp, r, n.radius);
                 c.clipPath(cp);
                 if (b != null) {
                     drawCenterCrop(c, b, r);
@@ -412,6 +432,29 @@ public class DesignCanvas extends View {
                 break;
         }
         c.restore();
+    }
+
+    /** 普通圆角用超椭圆路径；半径到短边一半时仍用系统圆角，保持胶囊/圆形。 */
+    private void drawRound(Canvas c, RectF r, float radius, Paint paint) {
+        float max = Math.min(r.width(), r.height()) / 2f;
+        if (radius <= 0.01f) {
+            c.drawRect(r, paint);
+        } else if (radius >= max - 0.01f) {
+            c.drawRoundRect(r, max, max, paint);
+        } else {
+            c.drawPath(Squircle.path(r, radius), paint);
+        }
+    }
+
+    private void addRound(Path path, RectF r, float radius) {
+        float max = Math.min(r.width(), r.height()) / 2f;
+        if (radius <= 0.01f) {
+            path.addRect(r, Path.Direction.CW);
+        } else if (radius >= max - 0.01f) {
+            path.addRoundRect(r, max, max, Path.Direction.CW);
+        } else {
+            path.addPath(Squircle.path(r, radius));
+        }
     }
 
     private float ty(float cy) {
@@ -456,7 +499,7 @@ public class DesignCanvas extends View {
         stroke.setColor(accent);
         stroke.setPathEffect(new DashPathEffect(new float[]{4, 3}, 0));
         RectF r = new RectF(n.x - 1, n.y - 1, n.x + n.w + 1, n.y + n.h + 1);
-        c.drawRoundRect(r, n.radius + 1, n.radius + 1, stroke);
+        drawRound(c, r, n.radius + 1, stroke);
         stroke.setPathEffect(null);
 
         p.setStyle(Paint.Style.FILL);
@@ -478,38 +521,66 @@ public class DesignCanvas extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        int action = e.getActionMasked();
+        // 必须在 ScaleGestureDetector 之前提交：onScaleBegin 会把 mode/moved 清掉，
+        // 晚一步就不知道刚才单指拖过节点，最后一段位移会丢保存。
+        if (action == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() > 1
+                && moved && (mode == MODE_MOVE || mode == MODE_RESIZE)) {
+            changed();
+            mode = MODE_NONE;
+            moved = false;
+        }
+        scaleApplied = false;
         scaler.onTouchEvent(e);
 
-        // 双指期间不进入单指选中/拖动；等所有手指抬起后重新按下再操作。
-        int action = e.getActionMasked();
+        // 双指/多指：缩放 + 平移。ScaleGestureDetector 只在指距变化时回调，
+        // 两指同步平移时它不会触发 onScale，所以这里单独用质心位移补平移。
         if (transforming || e.getPointerCount() > 1) {
             if (action == MotionEvent.ACTION_POINTER_DOWN
                     || action == MotionEvent.ACTION_POINTER_UP) {
-                // 单指拖到一半又落下第二根手指：先提交这段位移，再清掉单指状态，
-                // 否则抬起一指后残留的 mode 会让节点跳一下或丢保存。
-                if (moved && (mode == 1 || mode == 2)) changed();
-                mode = 0;
+                // 单指拖到一半又落下第二根手指的情况已在上方 scaler 之前提交。
+                mode = MODE_NONE;
                 moved = false;
+                if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                    lastFocusX = focusX(e);
+                    lastFocusY = focusY(e);
+                    lastFocusValid = true;
+                } else {
+                    lastFocusValid = false;
+                }
+            } else if (action == MotionEvent.ACTION_MOVE && e.getPointerCount() >= 2) {
+                float fx = focusX(e);
+                float fy = focusY(e);
+                if (!scaleApplied && lastFocusValid) {
+                    panX += fx - lastFocusX;
+                    panY += fy - lastFocusY;
+                    clampPan();
+                    invalidate();
+                }
+                lastFocusX = fx;
+                lastFocusY = fy;
+                lastFocusValid = true;
             }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 transforming = false;
-                mode = 0;
+                mode = MODE_NONE;
+                lastFocusValid = false;
             }
             return true;
         }
 
         float dx = (e.getX() - ox) / k;
         float dy = (e.getY() - oy) / k;
-        switch (e.getActionMasked()) {
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
-                mode = 0;
+                mode = MODE_NONE;
                 moved = false;
                 undoPushed = false;
                 if (selected != null) {
                     float[] lp = localPoint(selected, dx, dy);
                     if (near(lp[0], lp[1], selected.x + selected.w,
                             selected.y + selected.h, 16)) {
-                        mode = 2;
+                        mode = MODE_RESIZE;
                         downX = dx;
                         downY = dy;
                         startW = selected.w;
@@ -522,7 +593,7 @@ public class DesignCanvas extends View {
                 DesignNode hit = hitTest(dx, dy);
                 if (hit != null) {
                     select(hit);
-                    mode = 1;
+                    mode = MODE_MOVE;
                     downX = dx;
                     downY = dy;
                     nodeX = hit.x;
@@ -530,18 +601,37 @@ public class DesignCanvas extends View {
                     return true;
                 }
                 select(null);
-                mode = 0;
+                // 放大后单指拖空白 = 平移画布；未放大时空白只负责取消选中。
+                if (zoom > 1.001f) {
+                    mode = MODE_PAN;
+                    downScreenX = e.getX();
+                    downScreenY = e.getY();
+                    startPanX = panX;
+                    startPanY = panY;
+                }
                 return true;
 
             case MotionEvent.ACTION_POINTER_DOWN:
             case MotionEvent.ACTION_POINTER_UP:
-                // 第二根手指落下/抬起时，丢掉单指拖动状态，避免抬指后跳一下。
-                mode = 0;
+                // 正常路径下多指事件在上面已处理；这里只兜底清状态。
+                mode = MODE_NONE;
                 moved = false;
+                lastFocusValid = false;
                 return true;
 
             case MotionEvent.ACTION_MOVE:
-                if (mode == 0 || selected == null) return true;
+                if (mode == MODE_PAN) {
+                    float sx = e.getX() - downScreenX;
+                    float sy = e.getY() - downScreenY;
+                    if (!moved && Math.abs(sx) + Math.abs(sy) < 2) return true;
+                    moved = true;
+                    panX = startPanX + sx;
+                    panY = startPanY + sy;
+                    clampPan();
+                    invalidate();
+                    return true;
+                }
+                if (mode == MODE_NONE || selected == null) return true;
                 float ax = dx - downX, ay = dy - downY;
                 if (!moved && Math.abs(ax) + Math.abs(ay) < 2) return true;
                 if (!moved) {
@@ -551,7 +641,7 @@ public class DesignCanvas extends View {
                         if (listener != null) listener.onEditStart();
                     }
                 }
-                if (mode == 1) {
+                if (mode == MODE_MOVE) {
                     selected.x = clamp(nodeX + ax, 0, dw - selected.w);
                     selected.y = clamp(nodeY + ay, 0, dh - selected.h);
                 } else if (selected.rotation == 0f) {
@@ -584,11 +674,25 @@ public class DesignCanvas extends View {
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                if (moved) changed();
-                mode = 0;
+                if (mode != MODE_PAN && moved) changed();
+                mode = MODE_NONE;
+                moved = false;
+                lastFocusValid = false;
                 return true;
         }
         return super.onTouchEvent(e);
+    }
+
+    private static float focusX(MotionEvent e) {
+        float sum = 0f;
+        for (int i = 0; i < e.getPointerCount(); i++) sum += e.getX(i);
+        return e.getPointerCount() == 0 ? e.getX() : sum / e.getPointerCount();
+    }
+
+    private static float focusY(MotionEvent e) {
+        float sum = 0f;
+        for (int i = 0; i < e.getPointerCount(); i++) sum += e.getY(i);
+        return e.getPointerCount() == 0 ? e.getY() : sum / e.getPointerCount();
     }
 
     private void clampPan() {

@@ -50,6 +50,11 @@ public final class UpdateChecker {
     }
 
     public static void check(final Activity act, final TextView status) {
+        if (act.getSharedPreferences(FloatingService.PREFS, Activity.MODE_PRIVATE)
+                .getBoolean("dev_mode", false)) {
+            state(act, status, "开发者模式：更新检查已屏蔽");
+            return;
+        }
         state(act, status, "正在检查…");
         final String base = base(act);
         new Thread(new Runnable() {

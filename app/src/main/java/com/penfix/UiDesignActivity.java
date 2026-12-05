@@ -157,10 +157,7 @@ public class UiDesignActivity extends Activity {
         export.setText("导出");
         export.setTextSize(12);
         export.setTextColor(Theme.contrast(Theme.accent(this)));
-        GradientDrawable eg = new GradientDrawable();
-        eg.setColor(Theme.accent(this));
-        eg.setCornerRadius(dp(12));
-        export.setBackground(eg);
+        export.setBackground(new SquircleDrawable(Theme.accent(this), 0, 0, dp(12)));
         export.setGravity(Gravity.CENTER);
         export.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -268,6 +265,7 @@ public class UiDesignActivity extends Activity {
         propPanel = new LinearLayout(this);
         propPanel.setOrientation(LinearLayout.VERTICAL);
         propPanel.setPadding(dp(10), dp(4), dp(10), 0);
+        propPanel.setBackground(ghostSquircle(16));
         propPanel.setVisibility(View.INVISIBLE);
         root.addView(propPanel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -288,7 +286,7 @@ public class UiDesignActivity extends Activity {
         propPanel.addView(h2, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
 
         hintView = new TextView(this);
-        hintView.setText("拖动移动 · 双指缩放 · 右下角圆点缩放 · 属性栏改样式");
+        hintView.setText("拖节点移动 · 放大后单指拖空白平移 · 双指缩放/移动");
         hintView.setTextSize(9.5f);
         hintView.setTextColor(Theme.sub(this));
         hintView.setGravity(Gravity.CENTER);
@@ -318,9 +316,17 @@ public class UiDesignActivity extends Activity {
         t.setTextSize(11.5f);
         t.setTextColor(Theme.text(this));
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Theme.ghost(this, 11));
+        t.setBackground(ghostSquircle(11));
         t.setPadding(dp(10), 0, dp(10), 0);
         return t;
+    }
+
+    private SquircleDrawable ghostSquircle(int radiusDp) {
+        boolean dark = Theme.dark(this);
+        return new SquircleDrawable(
+                dark ? 0xFF171C23 : 0xFFEDF1F6,
+                dark ? 0xFF343F4A : 0xFFD6DEE8,
+                Math.max(1, dp(1)), dp(radiusDp));
     }
 
     // ---------------- 属性 ----------------
@@ -332,7 +338,7 @@ public class UiDesignActivity extends Activity {
         propRow2.removeAllViews();
         if (n == null) {
             propPanel.setVisibility(View.INVISIBLE);
-            hintView.setText("拖动移动 · 双指缩放 · 右下角圆点缩放 · 属性栏改样式");
+            hintView.setText("拖节点移动 · 放大后单指拖空白平移 · 双指缩放/移动");
             return;
         }
         propPanel.setVisibility(View.VISIBLE);
@@ -1119,11 +1125,9 @@ public class UiDesignActivity extends Activity {
 
     private void style(AlertDialog d) {
         if (d == null) return;
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(Theme.dark(this) ? 0xFF12171F : 0xFFFFFFFF);
-        g.setCornerRadius(dp(20));
         if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(g);
+            d.getWindow().setBackgroundDrawable(new SquircleDrawable(
+                    Theme.dark(this) ? 0xFF12171F : 0xFFFFFFFF, 0, 0, dp(20)));
             d.getWindow().getDecorView().post(new Runnable() {
                 @Override
                 public void run() {

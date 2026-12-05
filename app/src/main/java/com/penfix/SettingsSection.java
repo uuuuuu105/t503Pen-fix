@@ -180,16 +180,25 @@ public class SettingsSection {
         final TextView upState = (TextView) root.findViewById(R.id.tv_update_state);
         final EditText etUp = (EditText) root.findViewById(R.id.et_update_base);
         if (etUp != null) etUp.setText(sp.getString(UpdateChecker.P_BASE, ""));
-        root.findViewById(R.id.btn_check_update).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (etUp != null) {
-                    sp.edit().putString(UpdateChecker.P_BASE,
-                            etUp.getText().toString().trim()).apply();
+        View checkUpdate = root.findViewById(R.id.btn_check_update);
+        if (sp.getBoolean("dev_mode", false)) {
+            // 开发者模式用的是本地 dev 模块和本地草稿，更新整包会把现场换掉；
+            // 这里直接屏蔽入口，UpdateChecker.check 里还有第二道兜底。
+            if (checkUpdate != null) checkUpdate.setVisibility(View.GONE);
+            if (etUp != null) etUp.setVisibility(View.GONE);
+            if (upState != null) upState.setText("开发者模式：更新检查已屏蔽");
+        } else if (checkUpdate != null) {
+            checkUpdate.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (etUp != null) {
+                        sp.edit().putString(UpdateChecker.P_BASE,
+                                etUp.getText().toString().trim()).apply();
+                    }
+                    UpdateChecker.check(act, upState);
                 }
-                UpdateChecker.check(act, upState);
-            }
-        });
+            });
+        }
         ((TextView) root.findViewById(R.id.tv_changelog)).setText(Changelog.all());
     }
 
