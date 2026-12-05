@@ -481,9 +481,17 @@ public class DesignCanvas extends View {
         scaler.onTouchEvent(e);
 
         // 双指期间不进入单指选中/拖动；等所有手指抬起后重新按下再操作。
+        int action = e.getActionMasked();
         if (transforming || e.getPointerCount() > 1) {
-            if (e.getActionMasked() == MotionEvent.ACTION_UP
-                    || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+            if (action == MotionEvent.ACTION_POINTER_DOWN
+                    || action == MotionEvent.ACTION_POINTER_UP) {
+                // 单指拖到一半又落下第二根手指：先提交这段位移，再清掉单指状态，
+                // 否则抬起一指后残留的 mode 会让节点跳一下或丢保存。
+                if (moved && (mode == 1 || mode == 2)) changed();
+                mode = 0;
+                moved = false;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 transforming = false;
                 mode = 0;
             }

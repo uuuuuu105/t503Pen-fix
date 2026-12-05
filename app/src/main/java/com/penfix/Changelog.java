@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.24", "编辑器手势边界修复：单指拖动中落下第二根手指时先提交位移，再进入缩放，避免抬起一指后跳位或丢保存");
         NOTES.put("3.16.23", "编辑器画布支持双指缩放/平移与复位；部件支持 0–360° 角度旋转，旋转后的选中、拖动、缩放按旋转坐标计算");
         NOTES.put("3.16.22", "内部改进：修复属性条显示时画布与控件跳位、点击偏移的问题");
         NOTES.put("3.16.21", "补全 3.16.13–3.16.20 的更新说明；构建时检查 Changelog 是否缺当前版本");
