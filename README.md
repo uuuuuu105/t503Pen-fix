@@ -169,6 +169,16 @@ export KS_PASS='签名口令'
 
 不带 cookie 时只有免费曲目能拿到流；VIP / 版权曲目返回 `url: null`，会被跳过并继续下一首。QQ 音乐未做。
 
+## Release 资产
+
+每个 Release 至少包含：
+
+- `PenFix-v<ver>.apk` —— 已签名成品
+- `PenFix-v<ver>-source.zip` —— 该 tag 的完整源码（`git archive`）
+
+从 3.13.2 起，涉及模块的版本还附当时的模块 jar；3.16 起附 `music-6.jar` / `notes-2.jar` / `index.json`。
+模块的历史版本与源码也可以直接在 `modules` 分支取：`https://github.com/uuuuuu105/t503Pen-fix/tree/modules`。
+
 ## 已知限制
 
 - **必须 root**（投射除外）。没有 su 会直接报错，不静默失败。
