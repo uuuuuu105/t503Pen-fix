@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -25,9 +26,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
-import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -208,6 +206,9 @@ public class FloatingService extends Service {
     private int normalVisPenfix = -1, normalVisKb = -1;
     private View headerLeft;
     private int compactW, compactH;
+    private DockCardView dockCard;
+    private android.animation.ValueAnimator dockAnim;
+    private int normalRadiusPx;
     /** 运行中的实例，模块要改自己的高度时用它请求窗口重排。 */
     private static FloatingService inst;
     private FrostedGlass glass;
@@ -383,6 +384,15 @@ public class FloatingService extends Service {
         musicPlay = (android.widget.ImageView) root.findViewById(R.id.music_play);
         musicNext = (android.widget.ImageView) root.findViewById(R.id.music_next);
         bubble = (TextView) root.findViewById(R.id.bubble);
+        dockCard = (DockCardView) root.findViewById(R.id.dock_card);
+        if (dockCard != null) {
+            dockCard.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    exitCompact(true);
+                }
+            });
+        }
 
         if (root instanceof OverlayFrame) {
             ((OverlayFrame) root).setTouchWatcher(new OverlayFrame.TouchWatcher() {
@@ -401,8 +411,8 @@ public class FloatingService extends Service {
             });
         }
 
-        compactW = dp(180);
-        compactH = dp(48);
+        compactW = dp(300);
+        compactH = dp(188);
         if (header instanceof ViewGroup && ((ViewGroup) header).getChildCount() > 0) {
             headerLeft = ((ViewGroup) header).getChildAt(0);
         }
@@ -564,7 +574,8 @@ public class FloatingService extends Service {
     private void applyStyle() {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         int w = Math.max(180, Math.min(340, sp.getInt(P_WIN_W, 240)));
-        int r = Math.max(0, Math.min(40, sp.getInt(P_WIN_R, 24)));
+        int r = Math.max(0, Math.min(96, sp.getInt(P_WIN_R, 24)));
+        normalRadiusPx = dp(r);
         int a = Math.max(20, Math.min(100, winAlpha(this)));
         int preset = Math.max(0, Math.min(PRESETS.length - 1, sp.getInt(P_WIN_PRESET, 0)));
         int customBase = sp.getInt(P_WIN_BASE, 0);
@@ -610,7 +621,11 @@ public class FloatingService extends Service {
             } catch (Throwable ignored) {
             }
         }
-        if (bg != null) {
+        if (compact) {
+            // 贴顶形态由 DockCardView 自己画白底 + 1dp 边框，不让毛玻璃盖住它。
+            window.setBackgroundColor(Color.TRANSPARENT);
+            if (rgbBorder != null) rgbBorder.setAlpha(0f);
+        } else if (bg != null) {
             // 有背景图时压暗层封顶 67%：100% 会把图整块涂黑
             window.setBackground(new SkinDrawable(bg, dp(r), Math.min(alpha, 170) << 24));
             window.invalidate();
@@ -777,12 +792,12 @@ public class FloatingService extends Service {
             public boolean onTouch(View view, MotionEvent e) {
                 int a = e.getActionMasked();
                 if (a == MotionEvent.ACTION_DOWN) {
-                    view.animate().scaleX(0.9f).scaleY(0.9f).setDuration(110).start();
+                    view.animate().scaleX(0.9f).scaleY(0.9f).setDuration(110).setInterpolator(Anim.EASE).start();
                 } else if (a == MotionEvent.ACTION_UP) {
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(150).setInterpolator(Anim.EASE).start();
                     if (onTap != null) onTap.run();
                 } else if (a == MotionEvent.ACTION_CANCEL) {
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(150).setInterpolator(Anim.EASE).start();
                 }
                 return true;
             }
@@ -807,7 +822,7 @@ public class FloatingService extends Service {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         if (snapAnim != null) snapAnim.cancel();
-                        view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(120).start();
+                        view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(120).setInterpolator(Anim.EASE).start();
                         downRawX = e.getRawX();
                         downRawY = e.getRawY();
                         startX = ballX;
@@ -830,7 +845,7 @@ public class FloatingService extends Service {
                     }
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
-                        view.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(Anim.EASE).start();
                         if (!moved && onTap != null) {
                             onTap.run();
                         } else if (moved) {
@@ -888,7 +903,7 @@ public class FloatingService extends Service {
         if (view != null) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
         final android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(from, to);
         va.setDuration(160);
-        va.setInterpolator(new PathInterpolator(0.23f, 1f, 0.32f, 1f));
+        va.setInterpolator(Anim.EASE);
         va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {
@@ -907,44 +922,59 @@ public class FloatingService extends Service {
         va.start();
     }
 
-    /** 吸顶后收成只留圆钮的小胶囊；点圆钮恢复主窗。 */
+    /** 吸顶后切到用户设计稿的 300×188 卡片；尺寸、圆角和边框一起缓动。 */
     private void enterCompact() {
-        if (compact || window == null || header == null || dial == null) return;
+        if (compact || window == null || header == null || dockCard == null) return;
         compact = true;
         compactWasExpanded = expanded;
         if (normalW <= 0) normalW = window.getWidth() > 0 ? window.getWidth() : dp(240);
         if (normalH == 0) normalH = window.getHeight();
-        if (normalVisMusic < 0 && rowMusic != null) normalVisMusic = rowMusic.getVisibility();
-        if (normalVisMusicSlot < 0 && musicSlot != null) normalVisMusicSlot = musicSlot.getVisibility();
-        if (normalVisPenfix < 0 && rowPenfix != null) normalVisPenfix = rowPenfix.getVisibility();
-        if (normalVisKb < 0 && rowKb != null) normalVisKb = rowKb.getVisibility();
+        if (normalRadiusPx <= 0) normalRadiusPx = dp(24);
         if (animating) {
             animating = false;
             if (body != null) body.animate().cancel();
         }
-        if (body != null) body.setVisibility(View.GONE);
-        if (rowMusic != null) rowMusic.setVisibility(View.GONE);
-        if (musicSlot != null) musicSlot.setVisibility(View.GONE);
-        if (rowPenfix != null) rowPenfix.setVisibility(View.GONE);
-        if (rowKb != null) rowKb.setVisibility(View.GONE);
-        if (headerLeft != null) {
-            headerLeft.setVisibility(View.VISIBLE);
-            if (headerLeft.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) headerLeft.getLayoutParams();
-                hlp.gravity = Gravity.CENTER_VERTICAL;
-                headerLeft.setLayoutParams(hlp);
-            }
+        if (body != null) {
+            body.animate().cancel();
+            body.setVisibility(View.GONE);
         }
-        header.setPadding(dp(10), 0, dp(4), 0);
+        if (header != null) header.setVisibility(View.GONE);
+        if (bubble != null) {
+            bubble.animate().cancel();
+            bubble.setVisibility(View.GONE);
+        }
+        window.setBackgroundColor(Color.TRANSPARENT);
+        if (rgbBorder != null) {
+            rgbBorder.animate().cancel();
+            rgbBorder.animate().alpha(0f).setDuration(220).setInterpolator(Anim.EASE).start();
+        }
+
         int fromW = window.getWidth();
         int fromH = window.getHeight();
         if (fromW <= 0) fromW = normalW > 0 ? normalW : dp(240);
-        if (fromH <= 0) fromH = normalH > 0 ? normalH : dp(120);
+        if (fromH <= 0) fromH = normalH > 0 ? normalH : dp(188);
         ViewGroup.LayoutParams wlp = window.getLayoutParams();
         wlp.width = fromW;
         wlp.height = fromH;
         window.setLayoutParams(wlp);
-        applyCompactDial();
+        winWidthPx = compactW;
+
+        dockCard.setVisibility(View.VISIBLE);
+        dockCard.setAlpha(1f);
+        dockCard.setStartRadiusPx(normalRadiusPx);
+        dockCard.setMorph(0f);
+        if (dockAnim != null) dockAnim.cancel();
+        dockAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        dockAnim.setDuration(260);
+        dockAnim.setInterpolator(Anim.EASE);
+        dockAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                dockCard.setMorph((Float) a.getAnimatedValue());
+            }
+        });
+        dockAnim.start();
+
         animateCompactSize(fromW, fromH, compactW, compactH);
     }
 
@@ -956,8 +986,8 @@ public class FloatingService extends Service {
             return;
         }
         compactAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        compactAnim.setDuration(220);
-        compactAnim.setInterpolator(new PathInterpolator(0.23f, 1f, 0.32f, 1f));
+        compactAnim.setDuration(240);
+        compactAnim.setInterpolator(Anim.EASE);
         compactAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {
@@ -975,32 +1005,28 @@ public class FloatingService extends Service {
         compactAnim.start();
     }
 
-    /** 退出顶部胶囊；open=true 表示点圆钮后直接展开主窗。 */
+    /** 退出顶部设计稿卡片；open=true 表示点卡片后展开主窗。 */
     private void exitCompact(boolean open) {
         if (!compact) return;
         compact = false;
         boolean want = open || compactWasExpanded;
-        if (headerLeft != null) {
-            headerLeft.setVisibility(View.VISIBLE);
-            if (headerLeft.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-                FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) headerLeft.getLayoutParams();
-                hlp.gravity = normalHeaderLeftGravity;
-                headerLeft.setLayoutParams(hlp);
-            }
+        if (dockAnim != null) dockAnim.cancel();
+        if (dockCard != null) {
+            dockCard.animate().cancel();
+            dockCard.setVisibility(View.GONE);
+            dockCard.setMorph(1f);
         }
-        if (rowMusic != null && normalVisMusic >= 0) rowMusic.setVisibility(normalVisMusic);
-        if (musicSlot != null && normalVisMusicSlot >= 0) musicSlot.setVisibility(normalVisMusicSlot);
-        if (rowPenfix != null && normalVisPenfix >= 0) rowPenfix.setVisibility(normalVisPenfix);
-        if (rowKb != null && normalVisKb >= 0) rowKb.setVisibility(normalVisKb);
-        if (header != null) {
-            header.setPadding(normalPadL, normalPadT, normalPadR, normalPadB);
+        if (header != null) header.setVisibility(View.VISIBLE);
+        if (rgbBorder != null) {
+            rgbBorder.animate().cancel();
+            rgbBorder.animate().alpha(1f).setDuration(200).setInterpolator(Anim.EASE).start();
         }
         if (compactAnim != null) compactAnim.cancel();
         applyNormalDial();
         if (window != null) {
             ViewGroup.LayoutParams wlp = window.getLayoutParams();
             wlp.width = normalW > 0 ? normalW : dp(240);
-            if (normalH != 0) wlp.height = normalH;
+            wlp.height = normalH != 0 ? normalH : ViewGroup.LayoutParams.WRAP_CONTENT;
             window.setLayoutParams(wlp);
             window.requestLayout();
             winWidthPx = wlp.width > 0 ? wlp.width : dp(240);
@@ -1008,6 +1034,7 @@ public class FloatingService extends Service {
         if (body != null) body.animate().cancel();
         animating = false;
         expanded = false;
+        applyStyle();
         setExpanded(want, true);
         relayout(expanded);
     }
@@ -1091,7 +1118,7 @@ public class FloatingService extends Service {
         if (on) hideBubble();
         if (dialChev != null) {
             dialChev.animate().rotation(on ? 180f : 0f).setDuration(220)
-                    .setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f))
+                    .setInterpolator(Anim.EASE)
                     .start();
         }
 
@@ -1121,7 +1148,7 @@ public class FloatingService extends Service {
         body.setAlpha(on ? 0f : 1f);
         android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(from, on ? target : 0);
         va.setDuration(on ? 220 : 200);
-        va.setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f));
+        va.setInterpolator(Anim.EASE);
         va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {
@@ -1153,7 +1180,7 @@ public class FloatingService extends Service {
             }
         });
         va.start();
-        body.animate().alpha(1f).setDuration(on ? 220 : 140).start();
+        body.animate().alpha(1f).setDuration(on ? 220 : 140).setInterpolator(Anim.EASE).start();
     }
 
     // ---------------- 顶部滚动信息位 ----------------
@@ -1184,7 +1211,7 @@ public class FloatingService extends Service {
     private void rollTo(final String text) {
         final int h = dp(18);
         if (tvMsg.getVisibility() == View.VISIBLE) {
-            tvMsg.animate().translationY(-h).alpha(0f).setDuration(140)
+            tvMsg.animate().translationY(-h).alpha(0f).setDuration(140).setInterpolator(Anim.EASE_IN)
                     .withEndAction(new Runnable() {
                         @Override
                         public void run() {
@@ -1192,7 +1219,7 @@ public class FloatingService extends Service {
                         }
                     }).start();
         } else {
-            topRest.animate().translationY(-h).alpha(0f).setDuration(140).start();
+            topRest.animate().translationY(-h).alpha(0f).setDuration(140).setInterpolator(Anim.EASE_IN).start();
             msgIn(text, h);
         }
     }
@@ -1203,14 +1230,14 @@ public class FloatingService extends Service {
         tvMsg.setTranslationY(h);
         tvMsg.setAlpha(0f);
         tvMsg.animate().translationY(0f).alpha(1f).setDuration(190)
-                .setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f))
+                .setInterpolator(Anim.EASE)
                 .start();
     }
 
     private void rollBackToRest() {
         if (tvMsg == null || tvMsg.getVisibility() != View.VISIBLE) return;
         final int h = dp(18);
-        tvMsg.animate().translationY(-h).alpha(0f).setDuration(150)
+        tvMsg.animate().translationY(-h).alpha(0f).setDuration(150).setInterpolator(Anim.EASE_IN)
                 .withEndAction(new Runnable() {
                     @Override
                     public void run() {
@@ -1218,7 +1245,7 @@ public class FloatingService extends Service {
                         tvMsg.setTranslationY(0f);
                         topRest.setTranslationY(h);
                         topRest.setAlpha(0f);
-                        topRest.animate().translationY(0f).alpha(1f).setDuration(190).start();
+                        topRest.animate().translationY(0f).alpha(1f).setDuration(190).setInterpolator(Anim.EASE).start();
                     }
                 }).start();
     }
@@ -1250,8 +1277,8 @@ public class FloatingService extends Service {
                 android.animation.ValueAnimator.ofInt(from, to);
         va.setDuration(ms);
         va.setInterpolator(collapse
-                ? new PathInterpolator(0.4f, 0f, 1f, 1f)
-                : new OvershootInterpolator(overshoot));
+                ? Anim.EASE_IN
+                : Anim.EASE_OUT);
         va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {

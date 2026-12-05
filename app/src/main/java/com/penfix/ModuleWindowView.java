@@ -117,7 +117,7 @@ public class ModuleWindowView extends FrameLayout {
         final android.animation.ValueAnimator va =
                 android.animation.ValueAnimator.ofInt(from, to);
         va.setDuration(160);
-        va.setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f));
+        va.setInterpolator(Anim.EASE);
         va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {

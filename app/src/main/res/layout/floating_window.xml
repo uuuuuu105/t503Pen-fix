@@ -234,6 +234,12 @@
                 android:textColor="@color/text_2" />
         </LinearLayout>
 
+        <com.penfix.DockCardView
+            android:id="@+id/dock_card"
+            android:layout_width="300dp"
+            android:layout_height="188dp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/bubble"
             android:layout_width="match_parent"
