@@ -29,6 +29,13 @@ public final class KeyboardFixRunner {
         void onLine(String line);
     }
 
+    /** 一次设备扫描的结果：列表 + 实际尝试过的命令与输出，空列表时用来排障。 */
+    public static final class ScanResult {
+        public final List<String[]> devices = new ArrayList<String[]>();
+        public String source = "";
+        public String diagnostic = "";
+    }
+
     private Process proc;
     private volatile boolean running = false;
 
@@ -52,28 +59,46 @@ public final class KeyboardFixRunner {
         return "bin/fixkey-arm";
     }
 
-    public static void ensureBinary(Context c) throws IOException {
+    /**
+     * 释放/更新 fixkey。先写临时文件再 rename 覆盖：
+     * 旧实现直接覆盖正在运行的 fixkey，会撞上 Linux 的 ETXTBSY（Text file busy），
+     * 扫描时 ensureBinary 抛异常，界面就表现为「一个设备都扫不到」。
+     */
+    public static synchronized void ensureBinary(Context c) throws IOException {
         File f = binFile(c);
-        InputStream in = c.getAssets().open(assetName());
-        OutputStream out = new FileOutputStream(f);
-        byte[] buf = new byte[8192];
-        int n;
+        File dir = f.getParentFile();
+        if (dir != null && !dir.exists()) dir.mkdirs();
+        File tmp = new File(dir, BIN + ".new");
+        InputStream in = null;
+        OutputStream out = null;
         try {
+            in = c.getAssets().open(assetName());
+            out = new FileOutputStream(tmp);
+            byte[] buf = new byte[8192];
+            int n;
             while ((n = in.read(buf)) > 0) {
                 out.write(buf, 0, n);
             }
         } finally {
             try {
-                out.close();
+                if (out != null) out.close();
             } catch (Exception ignored) {
             }
             try {
-                in.close();
+                if (in != null) in.close();
             } catch (Exception ignored) {
             }
         }
-        f.setReadable(true, true);
-        f.setExecutable(true, true);
+        tmp.setReadable(true, true);
+        tmp.setExecutable(true, true);
+        // rename 会替换目录项，正在运行的旧 inode 不受影响，不会 ETXTBSY。
+        if (tmp.renameTo(f)) return;
+        if (f.exists() && !f.delete()) {
+            throw new IOException("无法替换 " + f.getAbsolutePath());
+        }
+        if (!tmp.renameTo(f)) {
+            throw new IOException("无法安装 " + f.getAbsolutePath());
+        }
     }
 
     public static void writeMap(Context c, String content) throws IOException {
@@ -160,40 +185,71 @@ public final class KeyboardFixRunner {
 
     // ---------------- 设备枚举与按键捕获 ----------------
 
-    /** 返回 {{path, name}, ...}，依赖 native 的 -l 模式（不读 /proc，避免权限差异）。 */
-    public static List<String[]> listDevices(Context ctx) {
-        List<String[]> ret = new ArrayList<String[]>();
+    /**
+     * 扫描输入设备。三条路依次试，任何一条能出结果就返回：
+     * 1. fixkey -l（自有 native，最快，但需要 /data 可执行）
+     * 2. getevent -pl（系统自带，走 shell 域，避开 app 数据执行限制）
+     * 3. su 下直接读 /sys/class/input/eventX/device/name（兜底）
+     * 全部为空时把每条命令的 rc 和输出带回界面，不再只显示一句「没读到设备」。
+     */
+    public static ScanResult scanDevices(Context ctx) {
+        ScanResult r = new ScanResult();
+        StringBuilder log = new StringBuilder();
+        File bin = binFile(ctx);
         try {
             ensureBinary(ctx);
         } catch (Exception e) {
-            return ret;
+            log.append("[安装 fixkey] ").append(e).append('\n');
         }
-        Process p = null;
-        try {
-            p = new ProcessBuilder("su", "-c",
-                    "exec " + binFile(ctx).getAbsolutePath() + " -l")
-                    .redirectErrorStream(true).start();
-            BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
-            String line;
-            while ((line = br.readLine()) != null) {
-                if (!line.startsWith("DEV ")) continue;
-                String rest = line.substring(4).trim();
-                int sp = rest.indexOf(' ');
-                String path = sp > 0 ? rest.substring(0, sp) : rest;
-                String name = sp > 0 ? rest.substring(sp + 1).trim() : "";
-                ret.add(new String[]{path, name});
-            }
-            p.waitFor();
-        } catch (Exception ignored) {
-        } finally {
-            if (p != null) {
-                try {
-                    p.destroy();
-                } catch (Exception ignored) {
-                }
+
+        if (bin.isFile()) {
+            RootShell.Result n = RootShell.exec(
+                    bin.getAbsolutePath() + " -l 2>&1; echo __RC:$?", 5000);
+            List<String[]> list = InputDeviceParser.parseDevLines(n.out);
+            log.append("[fixkey -l] rc=").append(n.code).append('\n')
+                    .append(tail(n.out, 1200)).append('\n');
+            if (!list.isEmpty()) {
+                r.devices.addAll(list);
+                r.source = "fixkey";
+                r.diagnostic = log.toString();
+                return r;
             }
         }
-        return ret;
+
+        RootShell.Result g = RootShell.exec("getevent -pl 2>&1; echo __RC:$?", 5000);
+        List<String[]> gl = InputDeviceParser.parseGetevent(g.out);
+        log.append("[getevent -pl] rc=").append(g.code).append('\n')
+                .append(tail(g.out, 1200)).append('\n');
+        if (!gl.isEmpty()) {
+            r.devices.addAll(gl);
+            r.source = "getevent";
+            r.diagnostic = log.toString();
+            return r;
+        }
+
+        String cmd = "for f in /dev/input/event*; do [ -e \"$f\" ] || continue; "
+                + "n=$(cat \"/sys/class/input/${f##*/}/device/name\" 2>/dev/null); "
+                + "echo \"DEV $f $n\"; done; echo __RC:$?";
+        RootShell.Result s = RootShell.exec(cmd, 5000);
+        List<String[]> sl = InputDeviceParser.parseDevLines(s.out);
+        log.append("[sysfs] rc=").append(s.code).append('\n')
+                .append(tail(s.out, 1200)).append('\n');
+        if (!sl.isEmpty()) {
+            r.devices.addAll(sl);
+            r.source = "sysfs";
+            r.diagnostic = log.toString();
+            return r;
+        }
+
+        r.diagnostic = log.toString();
+        return r;
+    }
+
+    private static String tail(String s, int max) {
+        if (s == null) return "";
+        s = s.trim();
+        if (s.length() <= max) return s;
+        return s.substring(0, max) + "…";
     }
 
     /**

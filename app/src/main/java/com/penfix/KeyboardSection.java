@@ -519,11 +519,17 @@ public final class KeyboardSection {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final List<String[]> list = KeyboardFixRunner.listDevices(act);
+                final KeyboardFixRunner.ScanResult r = KeyboardFixRunner.scanDevices(act);
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        showDeviceDialog(list);
+                        if (r.devices.isEmpty()) {
+                            log("扫描失败，三条路都没有返回设备：\n" + r.diagnostic);
+                            toast("没读到设备，日志里有每条命令的实际输出");
+                            return;
+                        }
+                        log("扫描到 " + r.devices.size() + " 个设备（来源：" + r.source + "）");
+                        showDeviceDialog(r.devices);
                     }
                 });
             }
