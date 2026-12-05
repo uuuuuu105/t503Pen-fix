@@ -176,6 +176,8 @@ public class FloatingService extends Service {
     private int ballY = 0;
     /** 窗口为了让出屏幕被临时上移的量（气泡/面板撑高时），不写回 ballY。 */
     private int winShiftY = 0;
+    private static final int SNAP_TOP_DP = 24;
+    private android.animation.ValueAnimator snapAnim;
     private int ballSize;
     private int gap;
     private int panelWidth;
@@ -707,6 +709,7 @@ public class FloatingService extends Service {
             public boolean onTouch(View view, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        if (snapAnim != null) snapAnim.cancel();
                         view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(120).start();
                         downRawX = e.getRawX();
                         downRawY = e.getRawY();
@@ -734,13 +737,47 @@ public class FloatingService extends Service {
                         if (!moved && onTap != null) {
                             onTap.run();
                         } else if (moved) {
-                            persistPosition();
+                            if (ballY + winShiftY <= dp(SNAP_TOP_DP)) {
+                                snapToTop(view);
+                            } else {
+                                persistPosition();
+                            }
                         }
                         return true;
                 }
                 return false;
             }
         });
+    }
+
+    /** 靠近屏幕上沿松手：吸附到 edge，而不是停在离顶部几像素的尴尬位置。 */
+    private void snapToTop(View view) {
+        int from = ballY;
+        int to = dp(2);
+        if (from == to) {
+            persistPosition();
+            return;
+        }
+        if (snapAnim != null) snapAnim.cancel();
+        if (view != null) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        final android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(from, to);
+        va.setDuration(160);
+        va.setInterpolator(new PathInterpolator(0.23f, 1f, 0.32f, 1f));
+        va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                ballY = (Integer) a.getAnimatedValue();
+                relayout(expanded);
+            }
+        });
+        va.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                persistPosition();
+            }
+        });
+        snapAnim = va;
+        va.start();
     }
 
     private void persistPosition() {

@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.32", "内部改进与稳定性修复");
         NOTES.put("3.16.31", "内部改进与稳定性修复");
         NOTES.put("3.16.30", "内部改进与稳定性修复");
         NOTES.put("3.16.29", "内部改进与稳定性修复");
