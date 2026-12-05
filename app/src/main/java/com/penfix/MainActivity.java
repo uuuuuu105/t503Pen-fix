@@ -377,6 +377,13 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    @Override
+    protected void onUserLeaveHint() {
+        // 按 Home / 最近任务离开应用，也立即关 DEV，避免留在后台还挂着开发者状态。
+        if (sp != null) sp.edit().putBoolean("dev_mode", false).apply();
+        super.onUserLeaveHint();
+    }
+
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
