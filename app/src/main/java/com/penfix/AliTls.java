@@ -43,6 +43,11 @@ public final class AliTls extends SSLSocketFactory {
     public static void tune(HttpURLConnection c) {
         AliTls f = get();
         if (f == null) return;
+        // 国内 CDN 不掺和：系统 DNS 给的才是就近节点
+        try {
+            if (!AliDns.useAli(c.getURL().getHost())) return;
+        } catch (Throwable ignored) {
+        }
         if (c instanceof HttpsURLConnection) {
             try {
                 ((HttpsURLConnection) c).setSSLSocketFactory(f);

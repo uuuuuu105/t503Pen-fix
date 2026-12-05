@@ -84,9 +84,19 @@ public final class AliDns {
         }
     }
 
+    /**
+     * 只对 GitHub 系域名用阿里解析。国内 CDN（豆包 aka/byteimg、网易 126.net）用系统 DNS
+     * 才能拿到就近节点；拿阿里解析出的远端 IP 去连，典型症状就是 connection reset。
+     */
+    static boolean useAli(String host) {
+        String h = host.toLowerCase();
+        return h.endsWith("github.com") || h.endsWith("githubusercontent.com")
+                || h.endsWith("githubassets.com") || h.endsWith("github.io");
+    }
+
     public static InetAddress[] lookup(String host) {
         if (host == null || host.length() == 0) return new InetAddress[0];
-        if (!ENABLED || dead(host)) return system(host);
+        if (!ENABLED || dead(host) || !useAli(host)) return system(host);
         if (isIpv4(host)) {
             try {
                 return new InetAddress[]{InetAddress.getByName(host)};

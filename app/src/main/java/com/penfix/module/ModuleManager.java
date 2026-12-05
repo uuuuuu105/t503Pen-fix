@@ -272,9 +272,20 @@ public final class ModuleManager {
             return fetchOne(c, base);
         } catch (Exception e) {
             // 豆包镜像挂了就回 GitHub raw，别让更新链断在一处
-            if (base.equals(MIRROR_INDEX)) return fetchOne(c, DEFAULT_REPO);
+            if (base.equals(MIRROR_INDEX)) {
+                try {
+                    return fetchOne(c, DEFAULT_REPO);
+                } catch (Exception e2) {
+                    throw new Exception("镜像：" + msg(e) + " / GitHub：" + msg(e2));
+                }
+            }
             throw e;
         }
+    }
+
+    private static String msg(Exception e) {
+        String s = e.getMessage();
+        return s == null || s.length() == 0 ? e.getClass().getSimpleName() : s;
     }
 
     private static List<ModuleInfo> fetchOne(Context c, String base) throws Exception {
@@ -324,9 +335,22 @@ public final class ModuleManager {
 
     /** 下载并安装；进度回调在子线程。 */
     public static ModuleInfo download(Context c, ModuleInfo m, Progress p) throws Exception {
+        try {
+            return downloadFrom(c, m, m.url, p);
+        } catch (Exception e) {
+            // 豆包镜像的 jar 拉不动就回 GitHub 同名文件，索引里的 sha256 照样校验
+            if (m.file == null || m.file.length() == 0) throw e;
+            String alt = DEFAULT_REPO + "/" + m.file;
+            if (alt.equals(m.url)) throw e;
+            return downloadFrom(c, m, alt, p);
+        }
+    }
+
+    private static ModuleInfo downloadFrom(Context c, ModuleInfo m, String src, Progress p)
+            throws Exception {
         File tmp = new File(c.getCacheDir(), "mod_" + m.id + ".part");
         // raw.githubusercontent 对同名 jar 有缓存，版本号不变内容变了会拿到旧包 → sha256 不符
-        String dl = m.url + (m.url.indexOf('?') >= 0 ? "&" : "?")
+        String dl = src + (src.indexOf('?') >= 0 ? "&" : "?")
                 + "t=" + System.currentTimeMillis();
         HttpURLConnection conn = (HttpURLConnection) new URL(dl).openConnection();
         com.penfix.AliTls.tune(conn);
