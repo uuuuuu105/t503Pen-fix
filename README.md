@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.11.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.3) | 灯带改内环填充，四边/圆角不再被裁 |
 | [v3.11.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.2) | 灯带贴边：描边压在外沿，外半圈裁掉，不再露底板 |
 | [v3.11.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.1) | 修灯带把根容器撑到整屏（灯带不参与测量） |
 | [v3.11](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11) | RGB 灯带：悬浮窗四周描边，彩虹渐变流动，粗细/速度可调 |

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.SweepGradient;
 import android.os.SystemClock;
@@ -27,6 +28,8 @@ public class RgbBorderView extends View {
 
     private final Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path ringGlow = new Path();
+    private final Path ringCore = new Path();
     private final Matrix matrix = new Matrix();
     private final RectF rect = new RectF();
 
@@ -46,8 +49,8 @@ public class RgbBorderView extends View {
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        core.setStyle(Paint.Style.STROKE);
-        glow.setStyle(Paint.Style.STROKE);
+        core.setStyle(Paint.Style.FILL);
+        glow.setStyle(Paint.Style.FILL);
     }
 
     /** on=false 时彻底不画、不重绘，省电。 */
@@ -84,26 +87,34 @@ public class RgbBorderView extends View {
     protected void onDraw(Canvas canvas) {
         if (!running || widthPx <= 0 || shader == null || getWidth() == 0) return;
 
-        // 描边中心线压在视图边缘上，外半圈被裁掉，留下的带宽正好 = widthPx，
-        // 紧贴窗口外沿，不会在灯带外面再露出一圈底板。
-        float inset = -0.5f;
-        rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
-
-        // 一圈 6 秒，speed 倍率；限制到 30fps，60fps 对这层没意义
         long now = SystemClock.uptimeMillis();
         float phase = (now % 6000L) / 6000f * 360f * speed;
         matrix.setRotate(phase, getWidth() / 2f, getHeight() / 2f);
         shader.setLocalMatrix(matrix);
 
-        glow.setStrokeWidth(widthPx * 6f);
+        // 用「外圈减内圈」的环，整条带子都在 View 里面，不靠裁剪。
+        // 之前把描边中心压在边界上，外侧半圈被裁掉，左右两侧和圆角就会缺。
         glow.setAlpha(70);
-        canvas.drawRoundRect(rect, radiusPx, radiusPx, glow);
+        canvas.drawPath(buildRing(ringGlow, widthPx * 3f), glow);
 
-        core.setStrokeWidth(widthPx * 2f);
         core.setAlpha(255);
-        canvas.drawRoundRect(rect, radiusPx, radiusPx, core);
+        canvas.drawPath(buildRing(ringCore, widthPx), core);
 
         lastFrame = now;
         postInvalidateDelayed(33);
+    }
+
+    /** 外沿 = View 边界（圆角 r），内沿 = 向内缩 t（圆角 r-t）。 */
+    private Path buildRing(Path ring, float t) {
+        float w = getWidth();
+        float h = getHeight();
+        float max = Math.min(w, h) / 2f;
+        if (t > max) t = max - 0.01f;
+        ring.reset();
+        ring.setFillType(Path.FillType.EVEN_ODD);
+        ring.addRoundRect(0, 0, w, h, radiusPx, radiusPx, Path.Direction.CW);
+        float ir = Math.max(0, radiusPx - t);
+        ring.addRoundRect(t, t, w - t, h - t, ir, ir, Path.Direction.CW);
+        return ring;
     }
 }
