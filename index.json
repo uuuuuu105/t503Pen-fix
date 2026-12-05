@@ -7,7 +7,13 @@
    "entry": "com.penfix.modules.music.MusicModule",
    "file": "music-13.jar",
    "size": 18280,
-   "sha256": "6ad87f8f77ecf256239044d90f1f25cfab12b626006c5d6bbe1e9382459e3cf2"
+   "sha256": "6ad87f8f77ecf256239044d90f1f25cfab12b626006c5d6bbe1e9382459e3cf2",
+   "enc": {
+    "file": "music-13.pmod",
+    "size": 18316,
+    "sha256": "f0a29f2ffc4327a32d111743a2fd62d3600e47519457690ef26752eb847ea83e",
+    "min_host": "3.16.10"
+   }
   },
   {
    "id": "notes",
@@ -16,7 +22,13 @@
    "entry": "com.penfix.modules.notes.NotesModule",
    "file": "notes-2.jar",
    "size": 3661,
-   "sha256": "0625afc01dec961bf97b465038bfa23dbb164cf01fd3703974ead54d5956d893"
+   "sha256": "0625afc01dec961bf97b465038bfa23dbb164cf01fd3703974ead54d5956d893",
+   "enc": {
+    "file": "notes-2.pmod",
+    "size": 3697,
+    "sha256": "d15d39390e8942c7a7fbb0e6f4804e9c0a063ef5c1c63ccb86355fa5c919e3c5",
+    "min_host": "3.16.10"
+   }
   },
   {
    "id": "quick",
@@ -25,7 +37,13 @@
    "entry": "com.penfix.modules.quick.QuickModule",
    "file": "quick-1.jar",
    "size": 4683,
-   "sha256": "a4e990222ad2b2b27640d1768c82cf7e07b87bd5b6d389fcf6f0e68583c1cc78"
+   "sha256": "a4e990222ad2b2b27640d1768c82cf7e07b87bd5b6d389fcf6f0e68583c1cc78",
+   "enc": {
+    "file": "quick-1.pmod",
+    "size": 4719,
+    "sha256": "74fc8f2194a842f460741ed62ee9f532a5c9c2c9ec0ba9554c7e067f6bdbad65",
+    "min_host": "3.16.10"
+   }
   }
  ]
 }

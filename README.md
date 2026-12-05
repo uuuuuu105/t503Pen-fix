@@ -57,3 +57,7 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 ```
 
 产物在 `modules_dist/`，`make_index.py` 会自动生成 `index.json`。
+
+## 加密包（3.16.10+）
+
+每个模块同时生成 `<id>-<ver>.pmod`：`PENFIXM1` + 12B IV + AES-GCM 密文，密钥绑定本机 secret 与 APK 签名证书。`index.json` 的 `enc` 字段给新宿主优先下载；`file` 仍是明文 jar，只用于 ≤3.16.9 兼容。
