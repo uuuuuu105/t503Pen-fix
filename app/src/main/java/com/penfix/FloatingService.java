@@ -26,6 +26,8 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
+import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -164,6 +166,8 @@ public class FloatingService extends Service {
     // 圆的屏幕坐标（左上角，px）—— 唯一事实来源
     private int ballX = 0;
     private int ballY = 0;
+    /** 窗口为了让出屏幕被临时上移的量（气泡/面板撑高时），不写回 ballY。 */
+    private int winShiftY = 0;
     private int ballSize;
     private int gap;
     private int panelWidth;
@@ -181,6 +185,7 @@ public class FloatingService extends Service {
     private int panelHeight = 0;
 
     private Runnable bubbleHide;
+    private android.animation.ValueAnimator bubbleAnim;
     private BroadcastReceiver stateRx;
     private boolean ticking = false;
 
@@ -252,6 +257,10 @@ public class FloatingService extends Service {
         if (bubbleHide != null) {
             ui.removeCallbacks(bubbleHide);
             bubbleHide = null;
+        }
+        if (bubbleAnim != null) {
+            bubbleAnim.cancel();
+            bubbleAnim = null;
         }
         ui.removeCallbacksAndMessages(null);
         if (overlayMod != null) {
@@ -660,7 +669,7 @@ public class FloatingService extends Service {
                         downRawX = e.getRawX();
                         downRawY = e.getRawY();
                         startX = ballX;
-                        startY = ballY;
+                        startY = ballY + winShiftY;
                         moved = false;
                         longPressed = false;
                         return true;
@@ -729,14 +738,19 @@ public class FloatingService extends Service {
         if (w <= 0) w = winWidthPx > 0 ? winWidthPx : dp(240);
 
         if (ballX + w > sw - dp(2)) ballX = Math.max(dp(2), sw - dp(2) - w);
-        if (ballY + h > sh - dp(2)) ballY = Math.max(dp(2), sh - dp(2) - h);
         if (ballX < dp(2)) ballX = dp(2);
-        if (ballY < dp(2)) ballY = dp(2);
+
+        // 纵向只让窗口上移，不改 ballY：气泡每弹一次就把球永久顶高一截是很难受的
+        int y = ballY;
+        int maxY = Math.max(dp(2), sh - dp(2) - h);
+        if (y > maxY) y = maxY;
+        if (y < dp(2)) y = dp(2);
+        winShiftY = y - ballY;
 
         lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
         lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
         lp.x = ballX;
-        lp.y = ballY;
+        lp.y = y;
         try {
             wm.updateViewLayout(root, lp);
         } catch (Exception ignored) {
@@ -885,31 +899,115 @@ public class FloatingService extends Service {
 
     // ---------------- 气泡 ----------------
 
-    private void showBubble(String text, long durationMs) {
+    /** 气泡条的设计高度：只在动画里临时改 lp.height，结束时一定还原到它。 */
+    private int bubbleTargetH() {
+        return bubble == null ? 0 : dp(30);
+    }
+
+    /**
+     * 气泡的高度动画。overlay 窗口是 WRAP_CONTENT，子 view 高度变了不会自己缩放，
+     * 所以每帧都要把新高度交给 WindowManager，否则会看到窗口边缘滞后一帧的割裂感。
+     *
+     * @param collapse true=回收（收到 0），false=释放（从 0 长到 30dp）
+     */
+    private void animateBubble(final boolean collapse, long ms, float overshoot, final Runnable end) {
         if (bubble == null) return;
-        bubble.setText(text == null ? "" : text);
-        bubble.setVisibility(View.VISIBLE);
-        bubble.setAlpha(0f);
-        relayout(expanded);
-        bubble.animate().alpha(1f).setDuration(200).start();
+        if (bubbleAnim != null) {
+            bubbleAnim.cancel();
+            bubbleAnim = null;
+        }
+        final ViewGroup.LayoutParams blp = bubble.getLayoutParams();
+        final int target = bubbleTargetH();
+        final int from = collapse ? bubble.getHeight() : 0;
+        final int to = collapse ? 0 : target;
+        android.animation.ValueAnimator va =
+                android.animation.ValueAnimator.ofInt(from, to);
+        va.setDuration(ms);
+        va.setInterpolator(collapse
+                ? new PathInterpolator(0.4f, 0f, 1f, 1f)
+                : new OvershootInterpolator(overshoot));
+        va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                int v = (Integer) a.getAnimatedValue();
+                if (v < 0) v = 0;
+                blp.height = v;
+                bubble.setLayoutParams(blp);
+                // 高度越小越透明，视觉上像被吸回胶囊，而不是单纯淡出
+                bubble.setAlpha(target <= 0 ? 0f : Math.min(1f, v / (float) target));
+                relayout(expanded);
+            }
+        });
+        va.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                bubbleAnim = null;
+                if (blp.height != (collapse ? 0 : target)) {
+                    blp.height = collapse ? 0 : target;
+                    bubble.setLayoutParams(blp);
+                }
+                if (collapse) {
+                    bubble.setVisibility(View.GONE);
+                    bubble.setAlpha(1f);
+                } else {
+                    bubble.setAlpha(1f);
+                }
+                if (end != null) end.run();
+                relayout(expanded);
+            }
+        });
+        bubbleAnim = va;
+        va.start();
+    }
+
+    private void scheduleBubbleHide(long durationMs) {
         if (bubbleHide != null) ui.removeCallbacks(bubbleHide);
         bubbleHide = new Runnable() {
             @Override
             public void run() {
                 bubbleHide = null;
                 if (bubble == null) return;
-                bubble.animate().alpha(0f).setDuration(160)
-                        .withEndAction(new Runnable() {
-                            @Override
-                            public void run() {
-                                bubble.setVisibility(View.GONE);
-                                bubble.setAlpha(1f);
-                                relayout(expanded);
-                            }
-                        }).start();
+                animateBubble(true, 170, 0f, null);
             }
         };
         ui.postDelayed(bubbleHide, durationMs > 0 ? durationMs : 2400);
+    }
+
+    private void showBubble(String text, long durationMs) {
+        if (bubble == null) return;
+        final String t = text == null ? "" : text;
+        if (bubbleHide != null) {
+            ui.removeCallbacks(bubbleHide);
+            bubbleHide = null;
+        }
+
+        boolean showing = bubble.getVisibility() == View.VISIBLE;
+        if (showing && t.contentEquals(String.valueOf(bubble.getText()))) {
+            // 同一句话只是续命，不重播动画
+            scheduleBubbleHide(durationMs);
+            return;
+        }
+        if (showing) {
+            // 状态更新：先回收，落地再释放新文案，避免文字硬切
+            animateBubble(true, 110, 0f, new Runnable() {
+                @Override
+                public void run() {
+                    bubble.setText(t);
+                    bubble.setVisibility(View.VISIBLE);
+                    bubble.setAlpha(0f);
+                    animateBubble(false, 220, 0.35f, null);
+                }
+            });
+        } else {
+            bubble.setText(t);
+            bubble.setVisibility(View.VISIBLE);
+            bubble.setAlpha(0f);
+            final ViewGroup.LayoutParams blp = bubble.getLayoutParams();
+            blp.height = 0;
+            bubble.setLayoutParams(blp);
+            animateBubble(false, 220, 0.35f, null);
+        }
+        scheduleBubbleHide(durationMs);
     }
 
     private void hideBubble() {
@@ -917,11 +1015,18 @@ public class FloatingService extends Service {
             ui.removeCallbacks(bubbleHide);
             bubbleHide = null;
         }
-        if (bubble != null && bubble.getVisibility() == View.VISIBLE) {
-            bubble.animate().cancel();
-            bubble.setAlpha(1f);
-            bubble.setVisibility(View.GONE);
+        if (bubble == null) return;
+        if (bubbleAnim != null) {
+            bubbleAnim.cancel();
+            bubbleAnim = null;
         }
+        bubble.animate().cancel();
+        bubble.setVisibility(View.GONE);
+        bubble.setAlpha(1f);
+        ViewGroup.LayoutParams blp = bubble.getLayoutParams();
+        blp.height = bubbleTargetH();
+        bubble.setLayoutParams(blp);
+        relayout(expanded);
     }
 
     private void startTicker() {
