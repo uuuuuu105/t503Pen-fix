@@ -103,7 +103,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
-| [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.16.55](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.55) | 新增内置「网易云登录」模块：扫码 / 手机号 / 短信登录、Cookie 校验与导出、取流和歌词预览 |
 | [v3.16.7](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.7) | 仓库索引走 contents API，绕 raw 5 分钟缓存 |
 | [v3.16.6]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.6) | 模块页动态卡片/按钮跟主题、字号对齐、SeekBar 强调色 |
 | [v3.16.5]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.5) | 底部导航图标/指示条跟随主题强调色 |
@@ -187,6 +187,18 @@ export KS_PASS='签名口令'
 - 接口返回的是 `http://` 直链，代码统一改写成 `https://`（实测 CDN 206 可用，且 targetSdk 33 默认禁明文）
 
 不带 cookie 时只有免费曲目能拿到流；VIP / 版权曲目返回 `url: null`，会被跳过并继续下一首。QQ 音乐未做。
+
+### 网易云登录模块（3.16.55 起）
+
+模块页 → 网易云登录 → 打开：
+
+- **扫码登录**：二维码由模块在本机生成（自带 QR 编码器，字节模式 / 纠错 M / 版本 1–10，不依赖 ZXing，也不请求网络图片），手机网易云「扫一扫」确认；按 800 过期 / 801 待扫 / 802 已扫 / 803 成功轮询，带剩余时间
+- **手机号登录**：密码或短信验证码；weapi 的 AES-128-CBC 两轮 + RSA 在 Java 里重写，短信 / 密码容易触发网易风控，优先扫码
+- 登录成功自动 `NetEase.setCookie()`（AndroidKeyStore AES/GCM），音乐模块不用再手贴 `MUSIC_U`
+- **校验**：显示昵称 / UID / 会员等级；**复制** Cookie；**导出** `cookie.txt` / `cookie.json` / `cookie.env` 到 `Android/data/com.penfix/files/netease_cookie_out/`
+- **取流测试**：输入歌曲 ID（默认 347230《海阔天空》），走 `song/detail` + `enhance/player/url` + `song/lyric`，显示码率 / 格式 / 直链 / 前 8 行歌词；点结果复制直链（直链有时效）
+
+对应原来的 `netease_cookie.py`（登录 / 校验 / 导出）、`demo_play.py`（取流 + 歌词）和 `启动.bat`（桌面入口），Android 上不再需要 Python。Cookie 只在内存和宿主加密存储里，日志不打印明文。
 
 ## 已知限制
 
