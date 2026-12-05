@@ -76,10 +76,8 @@ public class UiDesignActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (!getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE).getBoolean("dev_mode", false)) {
-            finish();
-            return;
-        }
+        // 只从模块页的 DEV 卡片进入；Activity exported=false，不再用 prefs 二次拦截，
+        // 避免启动瞬间被“离开应用清 DEV”的逻辑误杀。
         sp = new SharedPreferencesProxy(this);
         buildUi();
         loadDraft();
@@ -95,14 +93,6 @@ public class UiDesignActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacks(saveTask);
         super.onDestroy();
-    }
-
-    @Override
-    protected void onUserLeaveHint() {
-        // 从编辑器按 Home / 最近任务离开，也算退出应用：DEV 状态立即清掉。
-        getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE)
-                .edit().putBoolean("dev_mode", false).apply();
-        super.onUserLeaveHint();
     }
 
     private void buildUi() {
