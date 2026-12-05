@@ -99,7 +99,6 @@ public class DesignCanvas extends View {
                 lastFocusX = fx;
                 lastFocusY = fy;
                 lastFocusValid = true;
-                clampPan();
                 invalidate();
                 return true;
             }
@@ -245,7 +244,6 @@ public class DesignCanvas extends View {
         fitK = s * density;
         fitOx = (getWidth() - dw * fitK) / 2f;
         fitOy = (getHeight() - dh * fitK) / 2f;
-        clampPan();
         k = fitK * zoom;
         ox = fitOx + panX;
         oy = fitOy + panY;
@@ -554,7 +552,6 @@ public class DesignCanvas extends View {
                 if (!scaleApplied && lastFocusValid) {
                     panX += fx - lastFocusX;
                     panY += fy - lastFocusY;
-                    clampPan();
                     invalidate();
                 }
                 lastFocusX = fx;
@@ -601,14 +598,12 @@ public class DesignCanvas extends View {
                     return true;
                 }
                 select(null);
-                // 放大后单指拖空白 = 平移画布；未放大时空白只负责取消选中。
-                if (zoom > 1.001f) {
-                    mode = MODE_PAN;
-                    downScreenX = e.getX();
-                    downScreenY = e.getY();
-                    startPanX = panX;
-                    startPanY = panY;
-                }
+                // 空白处单指拖 = 平移画布；不设边界，放大后可向任意方向拖。
+                mode = MODE_PAN;
+                downScreenX = e.getX();
+                downScreenY = e.getY();
+                startPanX = panX;
+                startPanY = panY;
                 return true;
 
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -627,7 +622,6 @@ public class DesignCanvas extends View {
                     moved = true;
                     panX = startPanX + sx;
                     panY = startPanY + sy;
-                    clampPan();
                     invalidate();
                     return true;
                 }
@@ -693,19 +687,6 @@ public class DesignCanvas extends View {
         float sum = 0f;
         for (int i = 0; i < e.getPointerCount(); i++) sum += e.getY(i);
         return e.getPointerCount() == 0 ? e.getY() : sum / e.getPointerCount();
-    }
-
-    private void clampPan() {
-        if (getWidth() <= 0 || getHeight() <= 0 || fitK <= 0) return;
-        if (zoom <= 1.001f) {
-            panX = 0f;
-            panY = 0f;
-            return;
-        }
-        float maxX = Math.max(0f, (dw * fitK * zoom - getWidth()) / 2f + 18 * density);
-        float maxY = Math.max(0f, (dh * fitK * zoom - getHeight()) / 2f + 18 * density);
-        panX = Math.max(-maxX, Math.min(maxX, panX));
-        panY = Math.max(-maxY, Math.min(maxY, panY));
     }
 
     /** 屏幕坐标转节点本地坐标（绕中心反向旋转）。 */

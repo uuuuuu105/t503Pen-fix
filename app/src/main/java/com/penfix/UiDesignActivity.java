@@ -286,7 +286,7 @@ public class UiDesignActivity extends Activity {
         propPanel.addView(h2, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
 
         hintView = new TextView(this);
-        hintView.setText("拖节点移动 · 放大后单指拖空白平移 · 双指缩放/移动");
+        hintView.setText("拖节点移动 · 空白处单指平移 · 双指缩放/移动");
         hintView.setTextSize(9.5f);
         hintView.setTextColor(Theme.sub(this));
         hintView.setGravity(Gravity.CENTER);
@@ -338,7 +338,7 @@ public class UiDesignActivity extends Activity {
         propRow2.removeAllViews();
         if (n == null) {
             propPanel.setVisibility(View.INVISIBLE);
-            hintView.setText("拖节点移动 · 放大后单指拖空白平移 · 双指缩放/移动");
+            hintView.setText("拖节点移动 · 空白处单指平移 · 双指缩放/移动");
             return;
         }
         propPanel.setVisibility(View.VISIBLE);

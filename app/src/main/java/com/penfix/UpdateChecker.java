@@ -50,11 +50,6 @@ public final class UpdateChecker {
     }
 
     public static void check(final Activity act, final TextView status) {
-        if (act.getSharedPreferences(FloatingService.PREFS, Activity.MODE_PRIVATE)
-                .getBoolean("dev_mode", false)) {
-            state(act, status, "开发者模式：更新检查已屏蔽");
-            return;
-        }
         state(act, status, "正在检查…");
         final String base = base(act);
         new Thread(new Runnable() {
@@ -256,8 +251,24 @@ public final class UpdateChecker {
 
     // ---------------- 询问 ----------------
 
+    /** 更新弹窗里不展示开发者模式/开发者模块/开发态相关行。 */
+    private static String publicBody(String s) {
+        if (s.length() == 0) return s;
+        StringBuilder sb = new StringBuilder();
+        for (String line : s.split("\n", -1)) {
+            String t = line.trim().toLowerCase(java.util.Locale.ROOT);
+            if (t.contains("开发者模式") || t.contains("开发者模块")
+                    || t.contains("开发态") || t.contains("dev mode")) {
+                continue;
+            }
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(line);
+        }
+        return sb.toString().trim();
+    }
+
     private static void ask(final Activity act, final TextView status, final Release r) {
-        String body = r.body == null ? "" : r.body.trim();
+        String body = publicBody(r.body == null ? "" : r.body.trim());
         if (body.length() > 1500) body = body.substring(0, 1500) + "\n…";
         new AlertDialog.Builder(act)
                 .setTitle("发现新版本 v" + strip(r.tag))
