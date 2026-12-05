@@ -15,22 +15,6 @@ import android.widget.FrameLayout;
  */
 public class OverlayFrame extends FrameLayout {
 
-    public interface TouchWatcher {
-        void onTouchEvent(android.view.MotionEvent e);
-    }
-
-    private TouchWatcher touchWatcher;
-
-    public void setTouchWatcher(TouchWatcher w) {
-        touchWatcher = w;
-    }
-
-    @Override
-    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-        if (touchWatcher != null) touchWatcher.onTouchEvent(ev);
-        return super.dispatchTouchEvent(ev);
-    }
-
     public OverlayFrame(Context c) {
         super(c);
     }

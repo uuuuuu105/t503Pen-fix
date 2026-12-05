@@ -44,7 +44,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 开发者模式里的模块 UI 编辑器：拖控件、套模板、绑定运行时数据、模拟运行、导出 PNG。
+ * 开发者模式里的模块 UI 编辑器：拖控件、套模板、导出 PNG。
+ * 产物是给人看的排版图，不是可直接加载的模块；照着图写模块代码即可。
  */
 public class UiDesignActivity extends Activity {
 
@@ -199,20 +200,6 @@ public class UiDesignActivity extends Activity {
             }
         }));
 
-        actionRow.addView(action("模拟", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startSimulation();
-            }
-        }));
-
-        actionRow.addView(action("现窗", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                importFloatingWindow();
-            }
-        }));
-
         actionRow.addView(action("撤销", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -301,7 +288,7 @@ public class UiDesignActivity extends Activity {
         propPanel.addView(h2, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
 
         hintView = new TextView(this);
-        hintView.setText("拖节点移动 · 空白处平移 · 双指缩放 · 点「模拟」预览吸附");
+        hintView.setText("拖节点移动 · 空白处单指平移 · 双指缩放/移动");
         hintView.setTextSize(9.5f);
         hintView.setTextColor(Theme.sub(this));
         hintView.setGravity(Gravity.CENTER);
@@ -458,30 +445,6 @@ public class UiDesignActivity extends Activity {
             }));
         }
 
-        if (n.type == DesignNode.TEXT || n.type == DesignNode.BUTTON || n.type == DesignNode.CHIP
-                || n.type == DesignNode.ICON || n.type == DesignNode.PROGRESS
-                || n.type == DesignNode.INPUT || n.type == DesignNode.RECT) {
-            String bindLabel = DesignBindings.has(n.bind) ? "绑定:" + DesignBindings.label(n.bind) : "绑定";
-            propRow1.addView(action(bindLabel, new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    pickBinding();
-                }
-            }));
-            if (DesignBindings.has(n.bind)) {
-                propRow1.addView(action("解绑", new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        pushUndo();
-                        canvas.selected().bind = "";
-                        canvas.invalidate();
-                        scheduleSave();
-                        refreshProps();
-                    }
-                }));
-            }
-        }
-
         if (n.type == DesignNode.TEXT || n.type == DesignNode.BUTTON || n.type == DesignNode.CHIP) {
             propRow2.addView(action("对齐", new View.OnClickListener() {
                 @Override
@@ -570,54 +533,6 @@ public class UiDesignActivity extends Activity {
                 scheduleSave();
             }
         }));
-    }
-
-    private void pickBinding() {
-        final DesignNode n = canvas.selected();
-        if (n == null) return;
-        listDialog("元素绑定（模拟运行时显示示例值）", DesignBindings.LABELS, new Pick() {
-            @Override
-            public void onPick(int i) {
-                pushUndo();
-                n.bind = DesignBindings.KEYS[i];
-                canvas.invalidate();
-                scheduleSave();
-                refreshProps();
-            }
-        });
-    }
-
-    private void startSimulation() {
-        if (canvas.nodes().isEmpty()) {
-            toast("当前画布为空，先套模板或加控件");
-            return;
-        }
-        String json = snapshot();
-        if (json == null) {
-            toast("设计 JSON 生成失败");
-            return;
-        }
-        saveDraft();
-        Intent i = new Intent(this, DesignSimulationActivity.class);
-        i.putExtra(DesignSimulationActivity.EXTRA_DESIGN, json);
-        startActivity(i);
-    }
-
-    private void importFloatingWindow() {
-        if (canvas.nodes().isEmpty()) {
-            applyTemplate(5);
-            return;
-        }
-        AlertDialog d = dialog("导入当前悬浮窗")
-                .setMessage("会替换当前画布为 240×188 的完整运行态节点（含电量/歌曲/抬笔/映射/展开钮）。")
-                .setPositiveButton("替换", new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface di, int w) {
-                        applyTemplate(5);
-                    }
-                }).setNegativeButton("取消", null).create();
-        style(d);
-        d.show();
     }
 
     /** 精确改 x,y,w,h，格式 x,y,w,h。 */
@@ -843,18 +758,16 @@ public class UiDesignActivity extends Activity {
         });
     }
 
-    /** 素材库：图标、基础形状、相册图片。 */
+    /** 内置一套常用图标，点一下就当 ICON 节点放到画布中间。 */
     private void showAssetDialog() {
         final String[] glyphs = {"▶", "⏸", "⏮", "⏭", "⏹", "♪", "♫", "⚙", "✕", "✓",
-                "＋", "－", "☰", "⌂", "⌨", "▣", "◉", "☆", "♡", "⚡", "🔍", "↻", "⤢", "●",
-                "⌫", "⏎", "⇧", "⌘", "⌥", "⌃", "🔊", "🔇", "📌", "🎵", "🎨", "🧩",
-                "📁", "💾", "🔔", "⚑"};
+                "＋", "－", "☰", "⌂", "⌨", "▣", "◉", "☆", "♡", "⚡", "🔍", "↻", "⤢", "●"};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(18), dp(4), dp(18), dp(8));
+        box.setPadding(dp(18), dp(4), dp(18), dp(10));
 
         TextView tip = new TextView(this);
-        tip.setText("点图标加入画布，之后可在属性栏改颜色/绑定");
+        tip.setText("点图标加入画布，之后可在属性栏改颜色/大小");
         tip.setTextSize(10);
         tip.setTextColor(Theme.sub(this));
         box.addView(tip);
@@ -893,101 +806,9 @@ public class UiDesignActivity extends Activity {
             row.addView(t, lp);
         }
 
-        TextView shapeTip = new TextView(this);
-        shapeTip.setText("基础形状");
-        shapeTip.setTextSize(10);
-        shapeTip.setTextColor(Theme.sub(this));
-        shapeTip.setPadding(0, dp(10), 0, dp(2));
-        box.addView(shapeTip);
-
-        String[] shapes = {"圆角矩形", "胶囊", "圆形", "进度条", "分割线"};
-        LinearLayout shapeRow = new LinearLayout(this);
-        shapeRow.setOrientation(LinearLayout.HORIZONTAL);
-        box.addView(shapeRow);
-        for (int i = 0; i < shapes.length; i++) {
-            final int idx = i;
-            TextView t = pill(shapes[i]);
-            t.setTextSize(10);
-            t.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    addShape(idx);
-                }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(32), 1);
-            lp.rightMargin = dp(5);
-            shapeRow.addView(t, lp);
-        }
-
-        TextView fromGallery = pill("从相册添加图片");
-        fromGallery.setTextSize(11);
-        fromGallery.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                pushUndo();
-                DesignNode n = new DesignNode(DesignNode.IMAGE,
-                        canvas.designW() / 2f - 40, canvas.designH() / 2f - 40, 80, 80);
-                n.radius = 10;
-                n.fill = (Theme.dark(UiDesignActivity.this) ? 0xFF2A323C : 0xFFE3E8EF);
-                n.text = "图片";
-                n.textSize = 10;
-                n.color = Theme.sub(UiDesignActivity.this);
-                canvas.add(n);
-                refreshProps();
-                if (dismissList != null) dismissList.dismiss();
-                pickImage();
-            }
-        });
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(38));
-        glp.topMargin = dp(8);
-        box.addView(fromGallery, glp);
-
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
-        dismissList = dialog("素材库").setView(sv).setNegativeButton("关闭", null).create();
+        dismissList = dialog("内置素材").setView(box).setNegativeButton("关闭", null).create();
         style(dismissList);
         dismissList.show();
-    }
-
-    private void addShape(int i) {
-        pushUndo();
-        float cx = canvas.designW() / 2f;
-        float cy = canvas.designH() / 2f;
-        DesignNode n;
-        if (i == 0) {
-            n = new DesignNode(DesignNode.RECT, cx - 80, cy - 40, 160, 80);
-            n.radius = 14;
-            n.fill = Theme.dark(this) ? 0xFF12171F : 0xFFFFFFFF;
-            n.stroke = 1;
-            n.color = Theme.dark(this) ? 0xFF2C3540 : 0xFFDCE3EC;
-        } else if (i == 1) {
-            n = new DesignNode(DesignNode.RECT, cx - 60, cy - 18, 120, 36);
-            n.radius = 18;
-            n.fill = (Theme.accent(this) & 0x00FFFFFF) | 0x33000000;
-            n.stroke = 1;
-            n.color = Theme.accent(this);
-        } else if (i == 2) {
-            n = new DesignNode(DesignNode.RECT, cx - 32, cy - 32, 64, 64);
-            n.radius = 32;
-            n.fill = (Theme.accent(this) & 0x00FFFFFF) | 0x33000000;
-            n.stroke = 1;
-            n.color = Theme.accent(this);
-        } else if (i == 3) {
-            n = new DesignNode(DesignNode.PROGRESS, cx - 90, cy - 3, 180, 6);
-            n.radius = 3;
-            n.fill = Theme.dark(this) ? 0xFF2A323C : 0xFFE3E8EF;
-            n.color = Theme.accent(this);
-            n.progress = 0.5f;
-            n.bind = "music_progress";
-        } else {
-            n = new DesignNode(DesignNode.LINE, cx - 90, cy, 180, 1);
-            n.color = Theme.dark(this) ? 0xFF2C3540 : 0xFFDCE3EC;
-        }
-        canvas.add(n);
-        refreshProps();
-        scheduleSave();
-        if (dismissList != null) dismissList.dismiss();
     }
 
     private void showTemplateDialog() {

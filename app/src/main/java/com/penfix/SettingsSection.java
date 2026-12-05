@@ -144,7 +144,7 @@ public class SettingsSection {
             @Override
             public void onClick(View v) {
                 int w = clampInt(etW.getText().toString(), 240, 180, 340);
-                int r = clampInt(etR.getText().toString(), 24, 0, 96);
+                int r = clampInt(etR.getText().toString(), 24, 0, 40);
                 int a = clampInt(etA.getText().toString(), 55, 20, 100);
                 etW.setText(String.valueOf(w));
                 etR.setText(String.valueOf(r));

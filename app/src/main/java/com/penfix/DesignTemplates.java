@@ -10,8 +10,7 @@ import java.util.List;
 public final class DesignTemplates {
 
     public static final String[] NAMES = {
-            "悬浮窗 · 播放器", "悬浮窗 · 状态", "弹窗 · 确认", "模块列表行", "设置面板",
-            "悬浮窗 · 完整运行态"};
+            "悬浮窗 · 播放器", "悬浮窗 · 状态", "弹窗 · 确认", "模块列表行", "设置面板"};
 
     private DesignTemplates() {
     }
@@ -22,8 +21,6 @@ public final class DesignTemplates {
             case 1: return status(c);
             case 2: return dialog(c);
             case 3: return listRow(c);
-            case 4: return settings(c);
-            case 5: return floatingWindow(c);
             default: return settings(c);
         }
     }
@@ -34,8 +31,6 @@ public final class DesignTemplates {
             case 1: return new int[]{300, 172};
             case 2: return new int[]{300, 188};
             case 3: return new int[]{320, 96};
-            case 4: return new int[]{320, 248};
-            case 5: return new int[]{240, 188};
             default: return new int[]{320, 248};
         }
     }
@@ -308,88 +303,6 @@ public final class DesignTemplates {
         DesignNode hint = sub(c, "长按标题可拖动整个悬浮窗", 16, 226, 288, 12, 8.5f);
         hint.align = 1;
         l.add(hint);
-        return l;
-    }
-
-
-    // ---------------- 悬浮窗 · 完整运行态 ----------------
-
-    private static DesignNode bound(DesignNode n, String key) {
-        n.bind = key;
-        return n;
-    }
-
-    /** 按当前 floating_window.xml 的三行折叠态搭一张可编辑的节点图。 */
-    private static List<DesignNode> floatingWindow(Context c) {
-        int w = 240, h = 188;
-        List<DesignNode> l = new ArrayList<>();
-        DesignNode bg = bg(c, w, h);
-        bg.radius = 30;
-        l.add(bg);
-
-        DesignNode battery = text(c, "电量 86%", 14, 14, 74, 16, 11);
-        battery.color = Theme.sub(c);
-        l.add(bound(battery, "battery"));
-
-        DesignNode time = text(c, "14:32", 168, 14, 56, 16, 11);
-        time.align = 2;
-        time.color = Theme.sub(c);
-        l.add(bound(time, "time"));
-
-        // 音乐模块槽位
-        DesignNode disc = n(DesignNode.RECT, 14, 40, 34, 34);
-        disc.radius = 17;
-        disc.fill = (Theme.accent(c) & 0x00FFFFFF) | 0x33000000;
-        l.add(disc);
-        DesignNode note = text(c, "♪", 14, 40, 34, 34, 17);
-        note.align = 1;
-        note.color = Theme.accent(c);
-        l.add(note);
-
-        DesignNode title = text(c, "夜航星", 56, 38, 112, 18, 14);
-        title.bold = true;
-        l.add(bound(title, "music_title"));
-
-        DesignNode artist = sub(c, "不才", 56, 58, 112, 14, 10);
-        l.add(bound(artist, "music_artist"));
-
-        DesignNode bar = n(DesignNode.PROGRESS, 56, 76, 118, 4);
-        bar.fill = track(c);
-        bar.color = Theme.accent(c);
-        bar.radius = 2;
-        l.add(bound(bar, "music_progress"));
-
-        // 抬笔 / 映射两行
-        DesignNode dot1 = n(DesignNode.RECT, 14, 102, 8, 8);
-        dot1.radius = 4;
-        dot1.fill = Theme.accent(c);
-        l.add(dot1);
-        DesignNode pen = text(c, "抬笔 已开启", 30, 96, 140, 20, 12.5f);
-        l.add(bound(pen, "pen_state"));
-
-        DesignNode dot2 = n(DesignNode.RECT, 14, 128, 8, 8);
-        dot2.radius = 4;
-        dot2.fill = Theme.accent(c);
-        l.add(dot2);
-        DesignNode kb = text(c, "映射 已关闭", 30, 122, 140, 20, 12.5f);
-        l.add(bound(kb, "kb_state"));
-
-        // 右侧展开钮：对齐 floating_window.xml 的 header 右侧 48dp 圆钮
-        DesignNode dial = n(DesignNode.RECT, 184, 44, 48, 48);
-        dial.radius = 24;
-        dial.fill = 0; // 3.16.39 的圆钮：中心透明，只留描边
-        dial.stroke = 1;
-        dial.color = Theme.accent(c);
-        l.add(dial);
-        DesignNode chev = text(c, "⌄", 184, 44, 48, 48, 18);
-        chev.align = 1;
-        chev.color = Theme.accent(c);
-        l.add(chev);
-
-        l.add(line(c, 14, 158, 212));
-        DesignNode event = sub(c, "已完成校准", 14, 166, 212, 14, 9);
-        event.align = 1;
-        l.add(bound(event, "event"));
         return l;
     }
 

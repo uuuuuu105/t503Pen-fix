@@ -213,7 +213,7 @@ public class MainActivity extends Activity {
             shown.setTranslationY(dp(10));
             shown.animate().alpha(1f).translationY(0f)
                     .setDuration(200)
-                    .setInterpolator(Anim.EASE)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
                     .start();
         }
     }
