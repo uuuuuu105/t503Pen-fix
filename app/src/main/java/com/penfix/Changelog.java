@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.27", "内部改进与稳定性修复");
         NOTES.put("3.16.26", "编辑器：取消画布平移边界，放大后可向任意方向拖动；内部改进与稳定性修复");
         NOTES.put("3.16.25", "编辑器：放大后单指拖空白可平移画布，双指/多指同时支持缩放与移动；圆角改为 iOS 风格连续超椭圆");
         NOTES.put("3.16.24", "编辑器手势边界修复：单指拖动中落下第二根手指时先提交位移，再进入缩放，避免抬起一指后跳位或丢保存");

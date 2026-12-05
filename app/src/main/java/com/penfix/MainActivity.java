@@ -410,15 +410,6 @@ public class MainActivity extends Activity {
         if (brand != null) brand.setTextColor(Theme.accent(this));
     }
 
-    /** 密钥按字节异或存放，避免明文出现在源码和 dex 字符串里。 */
-    private static final byte[] DEV_KEY_X = {0x69,0x6F,0x6C,0x6B,0x62,0x6D,0x6B,0x68,0x6D,0x69};
-
-    private static String devKey() {
-        char[] c = new char[DEV_KEY_X.length];
-        for (int i = 0; i < DEV_KEY_X.length; i++) c[i] = (char) (DEV_KEY_X[i] ^ 0x5A);
-        return new String(c);
-    }
-
     private void showDevDialog() {
         final android.app.Dialog d = new android.app.Dialog(this);
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -457,12 +448,30 @@ public class MainActivity extends Activity {
         ok.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (!et.getText().toString().equals(devKey())) {
-                    Toast.makeText(MainActivity.this, "密钥不对", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                d.dismiss();
-                enterDevMode();
+                final String input = et.getText().toString();
+                ok.setEnabled(false);
+                ok.setText("校验中…");
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        final boolean pass = DevKey.verify(MainActivity.this, input);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!d.isShowing()) return;
+                                if (pass) {
+                                    d.dismiss();
+                                    enterDevMode();
+                                } else {
+                                    ok.setEnabled(true);
+                                    ok.setText("确认");
+                                    Toast.makeText(MainActivity.this,
+                                            "密钥或设备校验失败", Toast.LENGTH_SHORT).show();
+                                }
+                            }
+                        });
+                    }
+                }, "penfix-dev-key").start();
             }
         });
 
