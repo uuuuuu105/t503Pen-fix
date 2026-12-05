@@ -38,6 +38,8 @@ public final class Player {
     public static volatile String title = "";
     public static volatile String artist = "";
     public static volatile String error = "";
+    /** 当前曲目的 LRC；由 PlayerService 后台取，宿主灵动岛和模块页只读。 */
+    public static volatile NetEase.Lyric lyric;
     /** 当前曲目的封面；模块页与悬浮窗都读它，取流线程里补。 */
     public static volatile Bitmap art;
     /** 模块自己的音量（0–1），只作用在 Player 的 MediaPlayer 上，不碰系统媒体音量。 */

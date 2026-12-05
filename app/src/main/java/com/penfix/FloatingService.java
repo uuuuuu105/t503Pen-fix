@@ -179,6 +179,16 @@ public class FloatingService extends Service {
     /** 贴顶吸附后的灵动岛胶囊；和 header/body 互斥显示。 */
     private View islandBox, islandDot;
     private TextView islandLabel, islandTime;
+    private View islandRest;
+    private TextView islandTicker;
+    private final java.util.ArrayDeque<String> islandNotices =
+            new java.util.ArrayDeque<String>();
+    private boolean islandNoticeShowing;
+    private Runnable islandNoticeHide;
+    private String islandTickerText = "";
+    private boolean islandTickerRolling;
+    private boolean islandRestHiding;
+    private Runnable islandLyricTick;
     private boolean islandMode = false;
     private int winWidthDp = 240;
     private android.animation.ValueAnimator islandAnim;
@@ -358,6 +368,11 @@ public class FloatingService extends Service {
             bubbleAnim.cancel();
             bubbleAnim = null;
         }
+        stopIslandLyricTicker();
+        if (islandNoticeHide != null) {
+            ui.removeCallbacks(islandNoticeHide);
+            islandNoticeHide = null;
+        }
         if (islandBubbleHide != null) {
             ui.removeCallbacks(islandBubbleHide);
             islandBubbleHide = null;
@@ -434,6 +449,8 @@ public class FloatingService extends Service {
         islandDot = root.findViewById(R.id.island_dot);
         islandLabel = (TextView) root.findViewById(R.id.island_label);
         islandTime = (TextView) root.findViewById(R.id.island_time);
+        islandRest = root.findViewById(R.id.island_rest);
+        islandTicker = (TextView) root.findViewById(R.id.island_ticker);
         rowPenfix = root.findViewById(R.id.row_penfix);
         rowKb = root.findViewById(R.id.row_kb);
         rowMusic = root.findViewById(R.id.row_music);
@@ -480,6 +497,9 @@ public class FloatingService extends Service {
                     togglePen();
                 } else if (Music.ACTION_MUSIC.equals(i.getAction())) {
                     updateMusic();
+                } else if (Player.ACTION_STATE.equals(i.getAction())) {
+                    updateHud();
+                    syncIslandContent();
                 } else {
                     updateHud();
                 }
@@ -488,6 +508,7 @@ public class FloatingService extends Service {
         IntentFilter sf = new IntentFilter(ACTION_STATE);
         sf.addAction(ACTION_STYLE);
         sf.addAction(Music.ACTION_MUSIC);
+        sf.addAction(Player.ACTION_STATE);
         sf.addAction(ACTION_MODULE);
         sf.addAction(ACTION_PEN_TOGGLE);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -730,6 +751,7 @@ public class FloatingService extends Service {
         int ink = Theme.contrast(tint);
         if (islandLabel != null) islandLabel.setTextColor(ink);
         if (islandTime != null) islandTime.setTextColor(ink);
+        if (islandTicker != null) islandTicker.setTextColor(ink);
         if (islandDot != null) {
             android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
             dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -1129,6 +1151,7 @@ public class FloatingService extends Service {
         expanded = false;
         islandMode = true;
         applyModeBackgrounds();
+        resetIslandTicker();
 
         int toW = dp(islandWidthDp());
         int toH = dp(ISLAND_H_DP);
@@ -1150,6 +1173,7 @@ public class FloatingService extends Service {
             islandBox.animate().alpha(1f).setDuration(160).start();
         }
         animateWindowMode(fromW, fromH, fromY, fromX, toW, toH, toY, toX, true);
+        syncIslandContent();
     }
 
     /** 灵动岛点一下：回到普通悬浮窗收起态，绝不直接展开 body。 */
@@ -1163,6 +1187,7 @@ public class FloatingService extends Service {
         }
         hideIslandBubble(false);
         islandMode = false;
+        resetIslandTicker();
         expanded = false;
         applyModeBackgrounds();
 
@@ -1420,9 +1445,9 @@ public class FloatingService extends Service {
 
     private void pushMessage(String text) {
         if (text == null || text.length() == 0) return;
-        // 灵动岛没有顶部滚动信息位，事件也要走岛下方气泡，否则设备插入/校准提示会静默丢失。
+        // 灵动岛没有普通窗的顶部滚动信息位，事件改走岛内单行滚动，避免被 40dp 岛高裁掉。
         if (islandMode) {
-            showBubble(text, 2600);
+            showIslandNotice(text);
             return;
         }
         msgQueue.addLast(text);
@@ -1486,6 +1511,230 @@ public class FloatingService extends Service {
                         topRest.animate().translationY(0f).alpha(1f).setDuration(190).start();
                     }
                 }).start();
+    }
+
+    // ---------------- 灵动岛内滚动位 ----------------
+
+    /**
+     * 通知不再挂到岛下方：岛内只有一行，超长直接省略；显示完当前条后
+     * 整条向上滚出，下一条从下方进入。歌词也复用这条滚动位。
+     */
+    private void showIslandNotice(String text) {
+        if (!islandMode || text == null) return;
+        String t = text.trim().replace('\n', ' ').replace('\r', ' ');
+        if (t.length() == 0) return;
+        stopIslandLyricTicker();
+        if (!islandNoticeShowing && islandTicker != null) {
+            // 通知优先级高于歌词：打断正在滚动的歌词行，避免定时器被动画挡住。
+            islandTicker.animate().cancel();
+            islandTickerRolling = false;
+        }
+        islandNotices.addLast(t);
+        if (!islandNoticeShowing) {
+            islandNoticeShowing = true;
+            nextIslandNotice();
+        }
+    }
+
+    private void nextIslandNotice() {
+        if (!islandMode) {
+            islandNoticeShowing = false;
+            islandNotices.clear();
+            return;
+        }
+        final String t = islandNotices.pollFirst();
+        if (t == null) {
+            islandNoticeShowing = false;
+            syncIslandContent();
+            return;
+        }
+        showIslandTickerText(t, true);
+        if (islandNoticeHide != null) ui.removeCallbacks(islandNoticeHide);
+        islandNoticeHide = new Runnable() {
+            @Override
+            public void run() {
+                islandNoticeHide = null;
+                rollIslandNoticeUp();
+            }
+        };
+        // 长通知多停一会儿；即使被省略，也给用户足够时间看开头。
+        long ms = 2400L + Math.min(2200L, t.length() * 60L);
+        ui.postDelayed(islandNoticeHide, ms);
+    }
+
+    private void rollIslandNoticeUp() {
+        if (!islandNoticeShowing) return;
+        if (islandTicker == null) {
+            islandNoticeShowing = false;
+            syncIslandContent();
+            return;
+        }
+        islandTicker.animate().cancel();
+        islandTicker.animate().translationY(-dp(14)).alpha(0f).setDuration(150)
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!islandMode) {
+                            islandNoticeShowing = false;
+                            return;
+                        }
+                        if (!islandNotices.isEmpty()) {
+                            nextIslandNotice();
+                        } else {
+                            islandNoticeShowing = false;
+                            syncIslandContent();
+                        }
+                    }
+                }).start();
+    }
+
+    /** 把一条通知/歌词放进岛内；roll=true 时旧内容向上滚出，新内容从下方进入。 */
+    private void showIslandTickerText(final String text, boolean roll) {
+        if (islandTicker == null || islandTickerRolling) return;
+        final String t = text == null ? "" : text;
+        if (islandRest != null && islandRest.getVisibility() == View.VISIBLE) {
+            islandRest.animate().cancel();
+            islandRestHiding = true;
+            islandRest.animate().alpha(0f).translationY(-dp(10)).setDuration(110)
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (islandRestHiding && islandRest != null) {
+                                islandRest.setVisibility(View.GONE);
+                                islandRest.setTranslationY(0f);
+                            }
+                        }
+                    }).start();
+        }
+
+        boolean showing = islandTicker.getVisibility() == View.VISIBLE;
+        if (!roll && showing && t.equals(islandTickerText)) return;
+
+        if (showing && roll && !t.equals(islandTickerText)) {
+            // 先记新文本，避免 250ms ticker 在动画中途重复触发同一次滚动。
+            islandTickerText = t;
+            islandTickerRolling = true;
+            islandTicker.animate().cancel();
+            islandTicker.animate().translationY(-dp(14)).alpha(0f).setDuration(110)
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            islandTickerText = t;
+                            islandTicker.setText(t);
+                            islandTicker.setTranslationY(dp(14));
+                            islandTicker.setAlpha(0f);
+                            islandTicker.animate().translationY(0f).alpha(1f)
+                                    .setDuration(150)
+                                    .withEndAction(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            islandTickerRolling = false;
+                                        }
+                                    }).start();
+                        }
+                    }).start();
+        } else {
+            islandTickerText = t;
+            islandTicker.setText(t);
+            if (!showing) {
+                islandTicker.setVisibility(View.VISIBLE);
+                islandTicker.setAlpha(0f);
+                islandTicker.setTranslationY(dp(14));
+                islandTicker.animate().translationY(0f).alpha(1f)
+                        .setDuration(160).start();
+            } else {
+                islandTicker.setAlpha(1f);
+                islandTicker.setTranslationY(0f);
+            }
+        }
+    }
+
+    private void showIslandRest() {
+        if (islandRest == null || islandTicker == null) return;
+        islandRestHiding = false;
+        islandRest.animate().cancel();
+        islandTickerRolling = false;
+        islandTicker.animate().cancel();
+        islandTicker.setVisibility(View.GONE);
+        islandTicker.setText("");
+        islandTickerText = "";
+        if (islandRest.getVisibility() != View.VISIBLE) {
+            islandRest.setVisibility(View.VISIBLE);
+            islandRest.setAlpha(0f);
+            islandRest.setTranslationY(-dp(8));
+            islandRest.animate().alpha(1f).translationY(0f).setDuration(160).start();
+        } else {
+            islandRest.setAlpha(1f);
+            islandRest.setTranslationY(0f);
+        }
+    }
+
+    private void syncIslandContent() {
+        if (!islandMode || islandBox == null || islandTicker == null) return;
+        if (islandNoticeShowing) return;
+
+        // 只接管 PenFix 内置播放器；外部 App 的通知拿不到可靠歌词。
+        if (!PlayerService.isAlive()
+                || (!Player.playing && !Player.preparing)) {
+            stopIslandLyricTicker();
+            showIslandRest();
+            return;
+        }
+
+        NetEase.Lyric lyric = Player.lyric;
+        if (lyric == null) {
+            showIslandTickerText("歌词加载中…", false);
+            startIslandLyricTicker();
+            return;
+        }
+        if (lyric.instrumental || lyric.lines.isEmpty()) {
+            showIslandTickerText("纯音乐", false);
+            startIslandLyricTicker();
+            return;
+        }
+
+        int pos = PlayerService.positionMs();
+        int idx = 0;
+        for (int i = 0; i < lyric.lines.size(); i++) {
+            if (lyric.lines.get(i).timeMs <= pos) idx = i;
+            else break;
+        }
+        showIslandTickerText(lyric.lines.get(idx).text, true);
+        startIslandLyricTicker();
+    }
+
+    private void startIslandLyricTicker() {
+        if (islandLyricTick != null) return;
+        islandLyricTick = new Runnable() {
+            @Override
+            public void run() {
+                if (!islandMode) {
+                    islandLyricTick = null;
+                    return;
+                }
+                syncIslandContent();
+                if (islandLyricTick != null) ui.postDelayed(this, 250);
+            }
+        };
+        ui.postDelayed(islandLyricTick, 250);
+    }
+
+    private void stopIslandLyricTicker() {
+        if (islandLyricTick != null) {
+            ui.removeCallbacks(islandLyricTick);
+            islandLyricTick = null;
+        }
+    }
+
+    private void resetIslandTicker() {
+        stopIslandLyricTicker();
+        islandNoticeShowing = false;
+        islandNotices.clear();
+        if (islandNoticeHide != null) {
+            ui.removeCallbacks(islandNoticeHide);
+            islandNoticeHide = null;
+        }
+        showIslandRest();
     }
 
     // ---------------- 气泡 ----------------
@@ -1696,7 +1945,7 @@ public class FloatingService extends Service {
 
     private void showBubble(String text, long durationMs) {
         if (islandMode) {
-            showIslandBubble(text, durationMs);
+            showIslandNotice(text);
             return;
         }
         if (bubble == null) return;
@@ -1796,6 +2045,7 @@ public class FloatingService extends Service {
         setHex(hexPenfix, penfixOn);
         setHex(hexKb, kbOn);
         updateMusic();
+        syncIslandContent();
     }
 
     private void updateMusic() {

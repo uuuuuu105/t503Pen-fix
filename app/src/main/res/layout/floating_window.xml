@@ -32,24 +32,52 @@
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/zz_island_dot" />
 
-            <TextView
-                android:id="@+id/island_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="PenFix"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:textColor="@color/text" />
-
-            <TextView
-                android:id="@+id/island_time"
+            <FrameLayout
+                android:id="@+id/island_content"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:text="--:--"
-                android:textSize="12sp"
-                android:textColor="@color/text_2" />
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:id="@+id/island_rest"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/island_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="PenFix"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:id="@+id/island_time"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:text="--:--"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_2" />
+                </LinearLayout>
+
+                <!-- 通知 / 歌词共用同一条岛内滚动位：一行、超长省略，换内容时向上滚出 -->
+                <TextView
+                    android:id="@+id/island_ticker"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:textSize="11sp"
+                    android:textColor="@color/text"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
 
         <FrameLayout

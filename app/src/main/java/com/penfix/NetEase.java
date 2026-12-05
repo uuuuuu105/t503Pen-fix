@@ -58,6 +58,26 @@ public final class NetEase {
         }
     }
 
+    public static class LyricLine {
+        public int timeMs;
+        public String text = "";
+        public String trans = "";
+    }
+
+    public static class Lyric {
+        public long id;
+        public String raw = "";
+        public String translated = "";
+        public boolean instrumental;
+        public String error = "";
+        public final List<LyricLine> lines = new ArrayList<LyricLine>();
+    }
+
+    private static final Pattern LRC_TS =
+            Pattern.compile("\\[(\\d{1,2}):(\\d{1,2})(?:[\\.:](\\d{1,3}))?\\]");
+    private static final android.util.LruCache<Long, Lyric> LYRIC_CACHE =
+            new android.util.LruCache<Long, Lyric>(32);
+
     public static class Playlist {
         public long id;
         public String name = "";
@@ -243,6 +263,93 @@ public final class NetEase {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /** 取当前曲目的 LRC；失败只填 error，不抛给播放链路。 */
+    public static Lyric lyric(Context c, long songId) {
+        Lyric hit = LYRIC_CACHE.get(songId);
+        if (hit != null) return hit;
+
+        Lyric out = new Lyric();
+        out.id = songId;
+        try {
+            String body = get("https://music.163.com/api/song/lyric?id=" + songId
+                    + "&lv=1&kv=1&tv=-1", cookie(c));
+            JSONObject root = new JSONObject(body);
+            JSONObject lrc = root.optJSONObject("lrc");
+            JSONObject tlyric = root.optJSONObject("tlyric");
+            out.raw = lrc == null ? "" : lrc.optString("lyric", "");
+            out.translated = tlyric == null ? "" : tlyric.optString("lyric", "");
+            out.instrumental = root.optBoolean("nolyric", false)
+                    || root.optBoolean("uncollected", false);
+            out.lines.addAll(parseLrc(out.raw));
+
+            if (out.translated.length() > 0) {
+                java.util.Map<Integer, String> tr =
+                        new java.util.HashMap<Integer, String>();
+                for (LyricLine x : parseLrc(out.translated)) {
+                    tr.put(x.timeMs, x.text);
+                }
+                for (LyricLine x : out.lines) {
+                    x.trans = tr.get(x.timeMs);
+                }
+            }
+
+            // 空歌词不缓存，下次播放同一首还可以重新试；纯音乐命中后缓存。
+            if (out.raw.length() > 0 || out.instrumental) {
+                LYRIC_CACHE.put(songId, out);
+            }
+        } catch (Throwable t) {
+            out.error = t.getMessage() == null ? t.toString() : t.getMessage();
+        }
+        return out;
+    }
+
+    /** 解析 [mm:ss]、[mm:ss.xx]、[mm:ss.xxx]，支持一行多个时间标签。 */
+    private static List<LyricLine> parseLrc(String raw) {
+        List<LyricLine> out = new ArrayList<LyricLine>();
+        if (raw == null || raw.length() == 0) return out;
+
+        for (String row : raw.split("\\r?\\n")) {
+            Matcher m = LRC_TS.matcher(row);
+            List<Integer> times = new ArrayList<Integer>();
+            int end = 0;
+            while (m.find()) {
+                int mm = Integer.parseInt(m.group(1));
+                int ss = Integer.parseInt(m.group(2));
+                String frac = m.group(3);
+                int ms = 0;
+                if (frac != null) {
+                    ms = Integer.parseInt(frac);
+                    if (frac.length() == 1) ms *= 100;
+                    else if (frac.length() == 2) ms *= 10;
+                }
+                times.add((mm * 60 + ss) * 1000 + ms);
+                end = m.end();
+            }
+            String text = row.substring(end).trim();
+            if (times.isEmpty() || text.length() == 0 || isCreditLine(text)) continue;
+            for (int time : times) {
+                LyricLine line = new LyricLine();
+                line.timeMs = time;
+                line.text = text;
+                out.add(line);
+            }
+        }
+
+        java.util.Collections.sort(out, new java.util.Comparator<LyricLine>() {
+            @Override
+            public int compare(LyricLine a, LyricLine b) {
+                return a.timeMs < b.timeMs ? -1 : (a.timeMs > b.timeMs ? 1 : 0);
+            }
+        });
+        return out;
+    }
+
+    /** 过滤 LRC 里带时间戳的作词/作曲等制作信息，避免岛内第一行变成署名。 */
+    private static boolean isCreditLine(String text) {
+        String t = text == null ? "" : text.trim();
+        return t.matches("^(作词|作曲|编曲|制作人|录音|混音|母带|和声|监制|出品|发行|词|曲|OP|SP)\\s*[:：].*$");
     }
 
     /** 取一条可播的直链；拿不到返回 null。先试 exhigh，失败退 standard。 */

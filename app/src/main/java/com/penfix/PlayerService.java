@@ -33,15 +33,32 @@ public class PlayerService extends Service {
     private int fails;
     private PowerManager.WakeLock wake;
     private AudioManager am;
+    private static volatile PlayerService live;
 
     @Override
     public IBinder onBind(Intent intent) {
         return null;
     }
 
+    public static boolean isAlive() {
+        return live != null;
+    }
+
+    /** 灵动岛取歌词进度；服务没起或播放器还没准备好时返回 0。 */
+    public static int positionMs() {
+        PlayerService s = live;
+        if (s == null || s.mp == null) return 0;
+        try {
+            return Math.max(0, s.mp.getCurrentPosition());
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        live = this;
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         mp = new MediaPlayer();
         mp.setAudioAttributes(new AudioAttributes.Builder()
@@ -217,10 +234,13 @@ public class PlayerService extends Service {
         final NetEase.Song s = Player.queue.get(Player.index);
         Player.title = s.name;
         Player.artist = s.artist;
+        // 歌词和封面一样，不能让上一首的残值挂到新歌上。
+        Player.lyric = null;
         // 封面：缓存命中先用，未命中先清空（别把上一首的图挂在新歌上）
         Bitmap cached = Player.artCache.get(s.id);
         Player.art = cached;
         if (cached == null) loadArt(s);
+        loadLyric(s);
         Player.preparing = true;
         Player.playing = false;
         Player.error = "";
@@ -252,6 +272,27 @@ public class PlayerService extends Service {
                 });
             }
         }, "penfix-song-url").start();
+    }
+
+    /** 歌词不影响起播：单独线程取，失败就显示“纯音乐”，不碰 Player.error。 */
+    private void loadLyric(final NetEase.Song s) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final NetEase.Lyric lyric = NetEase.lyric(PlayerService.this, s.id);
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (live != PlayerService.this) return;
+                        if (!Player.active()) return;
+                        NetEase.Song now = Player.queue.get(Player.index);
+                        if (now.id != s.id) return;
+                        Player.lyric = lyric;
+                        Player.poke(PlayerService.this);
+                    }
+                });
+            }
+        }, "penfix-lyric").start();
     }
 
     /** 封面单独一条线程，取流该多久还是多久，不被图片拖慢。 */
@@ -347,6 +388,7 @@ public class PlayerService extends Service {
 
     @Override
     public void onDestroy() {
+        if (live == this) live = null;
         try {
             mp.stop();
         } catch (Throwable ignored) {
@@ -369,6 +411,7 @@ public class PlayerService extends Service {
         }
         Player.playing = false;
         Player.preparing = false;
+        Player.lyric = null;
         Player.poke(this);
         super.onDestroy();
     }
