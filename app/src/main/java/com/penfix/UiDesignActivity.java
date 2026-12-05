@@ -97,6 +97,14 @@ public class UiDesignActivity extends Activity {
         super.onDestroy();
     }
 
+    @Override
+    protected void onUserLeaveHint() {
+        // 从编辑器按 Home / 最近任务离开，也算退出应用：DEV 状态立即清掉。
+        getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE)
+                .edit().putBoolean("dev_mode", false).apply();
+        super.onUserLeaveHint();
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
