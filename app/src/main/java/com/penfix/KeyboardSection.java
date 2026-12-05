@@ -56,6 +56,7 @@ public final class KeyboardSection {
 
     private final List<View[]> rows = new ArrayList<View[]>();
     private EditText lastField;
+    private boolean lastIsDst;
     private boolean polling = false;
 
     public KeyboardSection(Activity act) {
@@ -138,8 +139,26 @@ public final class KeyboardSection {
         row.setLayoutParams(rlp);
 
         final EditText etSrc = mkInput("源", true, "源键码");
+        etSrc.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean has) {
+                if (has) {
+                    lastField = etSrc;
+                    lastIsDst = false;
+                }
+            }
+        });
         etSrc.setText(src);
         final EditText etDst = mkInput("目标，可填 115,114", false, "目标键码");
+        etDst.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean has) {
+                if (has) {
+                    lastField = etDst;
+                    lastIsDst = true;
+                }
+            }
+        });
         etDst.setText(dst);
 
         TextView arrow = new TextView(act);
@@ -352,8 +371,11 @@ public final class KeyboardSection {
                     ClipboardManager cm = (ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("keycode", val));
                     if (lastField != null && lastField.getParent() != null) {
-                        lastField.setText(val);
-                        Toast.makeText(act, "已填入 " + k.name + " = " + val, Toast.LENGTH_SHORT).show();
+                        String old = lastField.getText().toString().trim();
+                        boolean append = lastIsDst && old.length() > 0;
+                        lastField.setText(append ? old + "," + val : val);
+                        Toast.makeText(act, (append ? "已追加 " : "已填入 ") + k.name + " = " + val,
+                                Toast.LENGTH_SHORT).show();
                         d.dismiss();
                     } else {
                         Toast.makeText(act, "已复制 " + k.name + " = " + val, Toast.LENGTH_SHORT).show();
@@ -400,12 +422,6 @@ public final class KeyboardSection {
         et.setBackgroundResource(R.drawable.bg_input);
         et.setPadding(dp(8), dp(8), dp(8), dp(8));
         et.setHeight(dp(48));
-        et.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View v, boolean has) {
-                if (has) lastField = (EditText) v;
-            }
-        });
         return et;
     }
 
