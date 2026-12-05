@@ -461,6 +461,7 @@ public class MainActivity extends Activity {
     private void enterDevMode() {
         sp.edit().putBoolean("dev_mode", true).apply();
         markDevMode();
+        if (modules != null) modules.refreshInstalled();
         Toast.makeText(this, "开发者模式已开启", Toast.LENGTH_SHORT).show();
         installDevModule();
     }

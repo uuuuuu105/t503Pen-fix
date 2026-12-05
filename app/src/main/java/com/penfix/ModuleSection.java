@@ -189,6 +189,7 @@ public class ModuleSection {
     public void refreshInstalled() {
         if (boxInstalled == null) return;
         boxInstalled.removeAllViews();
+        if (sp.getBoolean("dev_mode", false)) boxInstalled.addView(devEditorCard());
         List<ModuleInfo> list = ModuleManager.installed(act);
         if (list.isEmpty()) {
             TextView t = hint("还没装模块。可以从仓库拉，也可以本地装 jar。");
@@ -200,6 +201,63 @@ public class ModuleSection {
             Theme.applyTo(row);
             boxInstalled.addView(row);
         }
+    }
+
+
+    /** 只在开发者模式出现：图形化排版，导出 PNG 给人照着写模块。 */
+    private View devEditorCard() {
+        LinearLayout card = card();
+        LinearLayout head = new LinearLayout(act);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(act);
+        title.setText("模块 UI 编辑器");
+        title.setTextSize(14);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
+        title.setTextColor(Theme.text(act));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        head.addView(title, tlp);
+
+        TextView tag = new TextView(act);
+        tag.setText("DEV");
+        tag.setTextSize(9);
+        tag.setTextColor(Theme.accent(act));
+        tag.setBackground(Theme.ghost(act, 8));
+        tag.setPadding(dp(7), dp(3), dp(7), dp(3));
+        head.addView(tag);
+        card.addView(head);
+
+        TextView sub = new TextView(act);
+        sub.setText("拖控件、套内置模板，导出 PNG 发我照做");
+        sub.setTextSize(11);
+        sub.setTextColor(Theme.sub(act));
+        sub.setPadding(0, dp(6), 0, 0);
+        card.addView(sub);
+
+        Button open = ghost("打开编辑器");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
+        lp.topMargin = dp(10);
+        open.setLayoutParams(lp);
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    act.startActivity(new Intent(act, UiDesignActivity.class));
+                } catch (Exception e) {
+                    state("打不开编辑器：" + brief(e));
+                }
+            }
+        });
+        card.addView(open);
+        Theme.applyTo(card);
+        title.setTextColor(Theme.text(act));
+        sub.setTextColor(Theme.sub(act));
+        tag.setTextColor(Theme.accent(act));
+        return card;
     }
 
     private View installedRow(final ModuleInfo m) {

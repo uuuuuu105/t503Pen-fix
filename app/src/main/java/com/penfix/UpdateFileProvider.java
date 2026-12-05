@@ -51,6 +51,8 @@ public class UpdateFileProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
+        String n = uri == null ? "" : uri.getLastPathSegment();
+        if (n != null && n.toLowerCase().endsWith(".png")) return "image/png";
         return "application/vnd.android.package-archive";
     }
 

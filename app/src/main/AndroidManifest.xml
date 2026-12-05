@@ -29,6 +29,13 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".UiDesignActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:label="模块 UI 编辑器" />
+
         <!-- 插板入口：透明无界面，静默下发后自己退出 -->
         <activity
             android:name=".UsbAttachActivity"
