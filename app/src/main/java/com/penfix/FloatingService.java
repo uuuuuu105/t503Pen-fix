@@ -177,7 +177,21 @@ public class FloatingService extends Service {
     /** 窗口为了让出屏幕被临时上移的量（气泡/面板撑高时），不写回 ballY。 */
     private int winShiftY = 0;
     private static final int SNAP_TOP_DP = 24;
+    /** 贴边后多久没操作才收胶囊。 */
+    private static final int EDGE_IDLE_MS = 1800;
     private android.animation.ValueAnimator snapAnim;
+    private android.animation.ValueAnimator compactAnim;
+    private boolean touching;
+    private int dialFillColor, dialEdgeColor;
+    private int normalDialW, normalDialH;
+    private final Runnable dockRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (compact || touching) return;
+            if (!nearTop()) return;
+            snapToTop(root);
+        }
+    };
     private int ballSize;
     private int gap;
     private int panelWidth;
@@ -236,7 +250,7 @@ public class FloatingService extends Service {
         showOverlay();
         clampBall();
         relayout(false);
-        if (ballY + winShiftY <= topInset() + dp(SNAP_TOP_DP)) enterCompact();
+        scheduleDock();
         startTicker();
     }
 
@@ -370,6 +384,23 @@ public class FloatingService extends Service {
         musicNext = (android.widget.ImageView) root.findViewById(R.id.music_next);
         bubble = (TextView) root.findViewById(R.id.bubble);
 
+        if (root instanceof OverlayFrame) {
+            ((OverlayFrame) root).setTouchWatcher(new OverlayFrame.TouchWatcher() {
+                @Override
+                public void onTouchEvent(MotionEvent e) {
+                    int a = e.getActionMasked();
+                    if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) {
+                        touching = true;
+                        ui.removeCallbacks(dockRunnable);
+                    } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                        touching = false;
+                        persistPosition();
+                        scheduleDock();
+                    }
+                }
+            });
+        }
+
         compactW = dp(180);
         compactH = dp(48);
         if (header instanceof ViewGroup && ((ViewGroup) header).getChildCount() > 0) {
@@ -383,6 +414,8 @@ public class FloatingService extends Service {
         }
         if (dial != null && dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             normalDialGravity = ((FrameLayout.LayoutParams) dial.getLayoutParams()).gravity;
+            normalDialW = dial.getLayoutParams().width;
+            normalDialH = dial.getLayoutParams().height;
         }
         if (headerLeft != null && headerLeft.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             normalHeaderLeftGravity = ((FrameLayout.LayoutParams) headerLeft.getLayoutParams()).gravity;
@@ -594,15 +627,47 @@ public class FloatingService extends Service {
             int accent = Theme.accent(this);
             int fill = blendRgb(tint, accent, 0.30f);
             int edge = blendRgb(tint, 0x000000, 0.42f);
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            g.setColor((alpha << 24) | (fill & 0x00FFFFFF));
-            g.setStroke(dp(1), (Math.max(alpha, 150) << 24) | (edge & 0x00FFFFFF));
-            dial.setBackground(g);
+            dialFillColor = (alpha << 24) | (fill & 0x00FFFFFF);
+            dialEdgeColor = (Math.max(alpha, 150) << 24) | (edge & 0x00FFFFFF);
+            if (compact) {
+                applyCompactDial();
+            } else {
+                applyNormalDial();
+            }
             if (dialChev != null) dialChev.setColorFilter(Theme.contrast(fill));
         }
         updateHud();
         Theme.squircleize(root);
+    }
+
+    /** 吸顶胶囊里的扁按钮：56×28dp 的超椭圆小条，不再用正圆。 */
+    private void applyCompactDial() {
+        if (dial == null || !(dial.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dial.getLayoutParams();
+        lp.width = dp(56);
+        lp.height = dp(28);
+        lp.gravity = Gravity.CENTER_VERTICAL | Gravity.END;
+        dial.setLayoutParams(lp);
+        int fill = dialFillColor != 0 ? dialFillColor : 0x55FFFFFF;
+        int edge = dialEdgeColor != 0 ? dialEdgeColor : 0x88FFFFFF;
+        dial.setBackground(new SquircleDrawable(fill, edge, dp(1), dp(14)));
+    }
+
+    /** 恢复原版 48dp 圆钮。 */
+    private void applyNormalDial() {
+        if (dial == null || !(dial.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dial.getLayoutParams();
+        lp.width = normalDialW > 0 ? normalDialW : dp(48);
+        lp.height = normalDialH > 0 ? normalDialH : dp(48);
+        lp.gravity = normalDialGravity;
+        dial.setLayoutParams(lp);
+        int fill = dialFillColor != 0 ? dialFillColor : 0xF0201A2E;
+        int edge = dialEdgeColor != 0 ? dialEdgeColor : 0x7048D8B0;
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(fill);
+        g.setStroke(dp(1), edge);
+        dial.setBackground(g);
     }
 
     private void bindWindow() {
@@ -769,12 +834,9 @@ public class FloatingService extends Service {
                         if (!moved && onTap != null) {
                             onTap.run();
                         } else if (moved) {
-                            if (ballY + winShiftY <= topInset() + dp(SNAP_TOP_DP)) {
-                                snapToTop(view);
-                            } else {
-                                if (compact) exitCompact(false);
-                                persistPosition();
-                            }
+                            if (compact && !nearTop()) exitCompact(false);
+                            persistPosition();
+                            scheduleDock();
                         }
                         return true;
                 }
@@ -799,6 +861,18 @@ public class FloatingService extends Service {
         }
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+    }
+
+    private boolean nearTop() {
+        int y = lp != null ? lp.y : ballY + winShiftY;
+        return y <= topInset() + dp(SNAP_TOP_DP);
+    }
+
+    /** 贴边后开始计时；手指还在屏幕上、或已经收成胶囊时不排。 */
+    private void scheduleDock() {
+        ui.removeCallbacks(dockRunnable);
+        if (compact || touching || !nearTop()) return;
+        ui.postDelayed(dockRunnable, EDGE_IDLE_MS);
     }
 
     /** 靠近屏幕上沿松手：吸附到 edge，而不是停在离顶部几像素的尴尬位置。 */
@@ -862,12 +936,43 @@ public class FloatingService extends Service {
             }
         }
         header.setPadding(dp(10), 0, dp(4), 0);
-        if (dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) dial.getLayoutParams();
-            dlp.gravity = Gravity.CENTER_VERTICAL | Gravity.END;
-            dial.setLayoutParams(dlp);
+        int fromW = window.getWidth();
+        int fromH = window.getHeight();
+        if (fromW <= 0) fromW = normalW > 0 ? normalW : dp(240);
+        if (fromH <= 0) fromH = normalH > 0 ? normalH : dp(120);
+        ViewGroup.LayoutParams wlp = window.getLayoutParams();
+        wlp.width = fromW;
+        wlp.height = fromH;
+        window.setLayoutParams(wlp);
+        applyCompactDial();
+        animateCompactSize(fromW, fromH, compactW, compactH);
+    }
+
+    private void animateCompactSize(final int fromW, final int fromH,
+                                    final int toW, final int toH) {
+        if (compactAnim != null) compactAnim.cancel();
+        if (fromW == toW && fromH == toH) {
+            setWindowSize(toW, toH);
+            return;
         }
-        setWindowSize(compactW, compactH);
+        compactAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        compactAnim.setDuration(220);
+        compactAnim.setInterpolator(new PathInterpolator(0.23f, 1f, 0.32f, 1f));
+        compactAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                float t = (Float) a.getAnimatedValue();
+                setWindowSize(Math.round(fromW + (toW - fromW) * t),
+                        Math.round(fromH + (toH - fromH) * t));
+            }
+        });
+        compactAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                setWindowSize(toW, toH);
+            }
+        });
+        compactAnim.start();
     }
 
     /** 退出顶部胶囊；open=true 表示点圆钮后直接展开主窗。 */
@@ -890,11 +995,8 @@ public class FloatingService extends Service {
         if (header != null) {
             header.setPadding(normalPadL, normalPadT, normalPadR, normalPadB);
         }
-        if (dial != null && dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) dial.getLayoutParams();
-            dlp.gravity = normalDialGravity;
-            dial.setLayoutParams(dlp);
-        }
+        if (compactAnim != null) compactAnim.cancel();
+        applyNormalDial();
         if (window != null) {
             ViewGroup.LayoutParams wlp = window.getLayoutParams();
             wlp.width = normalW > 0 ? normalW : dp(240);
@@ -977,6 +1079,7 @@ public class FloatingService extends Service {
             wm.updateViewLayout(root, lp);
         } catch (Exception ignored) {
         }
+        scheduleDock();
     }
 
     // ---------------- 展开 / 收起：高度内卷 ----------------
