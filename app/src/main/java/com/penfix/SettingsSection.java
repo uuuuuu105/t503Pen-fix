@@ -177,6 +177,20 @@ public class SettingsSection {
                 }
             }
         });
+        final Button dnsBtn = (Button) root.findViewById(R.id.btn_dns_toggle);
+        if (dnsBtn != null) {
+            AliDns.load(act);
+            dnsBtn.setText("内置 DNS（阿里）：" + (AliDns.enabled() ? "开" : "关"));
+            dnsBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean on = !AliDns.enabled();
+                    AliDns.setEnabled(act, on);
+                    dnsBtn.setText("内置 DNS（阿里）：" + (on ? "开" : "关"));
+                }
+            });
+        }
+
         final TextView upState = (TextView) root.findViewById(R.id.tv_update_state);
         final EditText etUp = (EditText) root.findViewById(R.id.et_update_base);
         if (etUp != null) etUp.setText(sp.getString(UpdateChecker.P_BASE, ""));

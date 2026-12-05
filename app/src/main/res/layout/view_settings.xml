@@ -446,6 +446,12 @@
                 android:textSize="13sp" />
 
             <Button
+                android:id="@+id/btn_dns_toggle"
+                style="@style/GlassAction"
+                android:layout_marginTop="14dp"
+                android:text="内置 DNS（阿里）：开" />
+
+            <Button
                 android:id="@+id/btn_check_update"
                 style="@style/GlassAction"
                 android:layout_marginTop="14dp"

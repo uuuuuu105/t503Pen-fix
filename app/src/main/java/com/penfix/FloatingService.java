@@ -200,6 +200,7 @@ public class FloatingService extends Service {
     public void onCreate() {
         super.onCreate();
         inst = this;
+        AliDns.load(this);
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         device = sp.getString(KEY_DEVICE, "/dev/input/event17");
         timeoutSec = sp.getString(KEY_TIMEOUT, ScriptRunner.DEFAULT_TIMEOUT);

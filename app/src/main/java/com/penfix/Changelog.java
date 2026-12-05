@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.17.1", "内置 DNS 打不通时回落系统解析并冷却该域名；模块仓库默认改 raw；设置页可关内置 DNS");
         NOTES.put("3.17", "内置 DNS：默认走阿里 223.5.5.5/223.6.6.6，TCP 连解析出的 IP、TLS 仍按域名握手；更新器/模块/网易共用");
         NOTES.put("3.16", "悬浮窗收起时音乐条折成 26dp 细条（封面+曲名+播放），展开还原完整样式");
         NOTES.put("3.15.3", "模块下载破缓存；音乐模块升 v5（带宿主版本闸门）");

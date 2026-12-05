@@ -52,23 +52,38 @@ public final class AliTls extends SSLSocketFactory {
     }
 
     private Socket dial(String host, int port, InetAddress local, int localPort) throws IOException {
-        InetAddress[] ips = AliDns.lookup(host);
-        List<IOException> errs = new ArrayList<IOException>();
-        for (InetAddress ip : ips) {
+        List<InetAddress> ips = new ArrayList<InetAddress>();
+        int aliCount = 0;
+        if (AliDns.enabled()) {
+            for (InetAddress ip : AliDns.lookup(host)) {
+                if (!ips.contains(ip)) ips.add(ip);
+            }
+            aliCount = ips.size();
+        }
+        // 阿里那条路被墙/绕路时不能把整次请求拖死：后面补系统解析的地址
+        for (InetAddress ip : AliDns.system(host)) {
+            if (!ips.contains(ip)) ips.add(ip);
+        }
+
+        IOException last = null;
+        for (int i = 0; i < ips.size(); i++) {
+            boolean viaAli = i < aliCount;
             Socket raw = new Socket();
             try {
                 if (local != null) raw.bind(new InetSocketAddress(local, localPort));
-                raw.connect(new InetSocketAddress(ip, port), 12000);
-                raw.setSoTimeout(15000);
+                raw.connect(new InetSocketAddress(ips.get(i), port), viaAli ? 4000 : 8000);
+                raw.setSoTimeout(viaAli ? 6000 : 15000);
                 raw.setTcpNoDelay(true);
                 SSLSocket s = (SSLSocket) base.createSocket(raw, host, port, true);
                 SSLParameters p = s.getSSLParameters();
                 p.setEndpointIdentificationAlgorithm("HTTPS");
                 s.setSSLParameters(p);
                 s.startHandshake();
+                s.setSoTimeout(15000);
+                if (!viaAli && aliCount > 0) AliDns.markDead(host);
                 return s;
             } catch (IOException e) {
-                errs.add(e);
+                last = e;
                 try {
                     raw.close();
                 } catch (Throwable ignored) {
@@ -80,8 +95,10 @@ public final class AliTls extends SSLSocketFactory {
                 }
             }
         }
-        if (!errs.isEmpty()) throw errs.get(0);
-        throw new IOException("阿里 DNS 没有返回 " + host + " 的地址");
+        // 阿里的地址一个都没打通：这个域名先别用阿里了，省得每次先等 4 秒
+        if (aliCount > 0) AliDns.markDead(host);
+        if (last != null) throw last;
+        throw new IOException("解析不到 " + host + " 的地址");
     }
 
     @Override

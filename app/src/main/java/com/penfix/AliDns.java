@@ -1,5 +1,8 @@
 package com.penfix;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.net.DatagramPacket;
@@ -24,6 +27,9 @@ public final class AliDns {
     private static final String[] SERVERS = {"223.5.5.5", "223.6.6.6"};
     private static final int TIMEOUT_MS = 1500;
     private static final Map<String, Entry> CACHE = new HashMap<String, Entry>();
+    /** 阿里返回的 IP 连不上（被墙/绕路）时，这个域名先冷却，直接走系统解析。 */
+    private static final Map<String, Long> DEAD = new HashMap<String, Long>();
+    private static volatile boolean ENABLED = true;
 
     private static final class Entry {
         InetAddress[] ips;
@@ -33,8 +39,54 @@ public final class AliDns {
     private AliDns() {
     }
 
+    public static void load(Context c) {
+        try {
+            ENABLED = c.getSharedPreferences("penfix", Context.MODE_PRIVATE)
+                    .getBoolean("dns_ali", true);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static boolean enabled() {
+        return ENABLED;
+    }
+
+    public static void setEnabled(Context c, boolean on) {
+        ENABLED = on;
+        try {
+            SharedPreferences sp = c.getSharedPreferences("penfix", Context.MODE_PRIVATE);
+            sp.edit().putBoolean("dns_ali", on).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static InetAddress[] system(String host) {
+        try {
+            InetAddress[] ips = InetAddress.getAllByName(host);
+            return ips == null ? new InetAddress[0] : ips;
+        } catch (Throwable ignored) {
+            return new InetAddress[0];
+        }
+    }
+
+    /** 阿里这条路对某个域名失效，冷却 5 分钟。 */
+    static void markDead(String host) {
+        synchronized (DEAD) {
+            if (DEAD.size() > 32) DEAD.clear();
+            DEAD.put(host, System.currentTimeMillis() + 5 * 60 * 1000L);
+        }
+    }
+
+    private static boolean dead(String host) {
+        synchronized (DEAD) {
+            Long t = DEAD.get(host);
+            return t != null && t > System.currentTimeMillis();
+        }
+    }
+
     public static InetAddress[] lookup(String host) {
         if (host == null || host.length() == 0) return new InetAddress[0];
+        if (!ENABLED || dead(host)) return system(host);
         if (isIpv4(host)) {
             try {
                 return new InetAddress[]{InetAddress.getByName(host)};

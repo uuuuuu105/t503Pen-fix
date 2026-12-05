@@ -92,6 +92,7 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.17.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.1) | DNS 打不通回落系统；模块仓库默认 raw；设置页可关内置 DNS |
 | [v3.17](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17) | 内置 DNS 走阿里 223.5.5.5/223.6.6.6，TLS 仍按域名握手 |
 | [v3.16](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16) | 音乐条随窗口折叠（26dp 细条）+ music v6 |
 | [v3.15.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.3) | 模块 jar 下载破缓存；音乐模块 v5（宿主版本闸门） |
@@ -176,6 +177,7 @@ export KS_PASS='签名口令'
 - 连接：`AliTls` 是一个 `SSLSocketFactory`，TCP 连解析出的 IP，但 TLS 的 SNI/证书仍用原域名，`setEndpointIdentificationAlgorithm("HTTPS")` 二次校验。
 - 生效范围：更新器、模块索引/下载、网易歌单与取流、封面下载；不影响系统里其他 App。
 - 只在 `HttpsURLConnection` 上装；http 明文请求不经过它。
+- 3.17.1 起：阿里返回的 IP 连不上（被墙/绕路）会自动回落系统解析，并把该域名冷却 5 分钟；设置页有「内置 DNS（阿里）：开/关」。
 
 ## Release 资产
 

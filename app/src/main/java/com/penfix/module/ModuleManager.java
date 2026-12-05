@@ -38,7 +38,9 @@ import java.util.zip.ZipFile;
 public final class ModuleManager {
 
     public static final String DIR = "modules";
-    public static final String DEFAULT_REPO = "https://github.com/uuuuuu105/t503Pen-fix/raw/modules/";
+    /** 直接打 raw，别走 github.com 的 302：跳转那一跳会另开连接，内置 DNS 未必跟得过去。 */
+    public static final String DEFAULT_REPO = "https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/";
+    private static final String OLD_REPO = "https://github.com/uuuuuu105/t503Pen-fix/raw/modules/";
     public static final String P_REPO = "module_repo";
 
     private ModuleManager() {
@@ -57,6 +59,7 @@ public final class ModuleManager {
         if (s != null && s.trim().length() > 0) {
             String v = s.trim();
             while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
+            if (v.equals(OLD_REPO.substring(0, OLD_REPO.length() - 1))) return DEFAULT_REPO;
             return v;
         }
         // 没填专属仓库时，跟着更新器那个镜像前缀走，省得两处都填
