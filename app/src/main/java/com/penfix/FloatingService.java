@@ -189,6 +189,9 @@ public class FloatingService extends Service {
     private int normalW, normalH;
     private int normalPadL, normalPadT, normalPadR, normalPadB;
     private int normalDialGravity = Gravity.END | Gravity.CENTER_VERTICAL;
+    private int normalHeaderLeftGravity = Gravity.TOP;
+    private int normalVisMusic = -1, normalVisMusicSlot = -1;
+    private int normalVisPenfix = -1, normalVisKb = -1;
     private View headerLeft;
     private int compactW, compactH;
     /** 运行中的实例，模块要改自己的高度时用它请求窗口重排。 */
@@ -367,7 +370,7 @@ public class FloatingService extends Service {
         musicNext = (android.widget.ImageView) root.findViewById(R.id.music_next);
         bubble = (TextView) root.findViewById(R.id.bubble);
 
-        compactW = dp(64);
+        compactW = dp(180);
         compactH = dp(48);
         if (header instanceof ViewGroup && ((ViewGroup) header).getChildCount() > 0) {
             headerLeft = ((ViewGroup) header).getChildAt(0);
@@ -380,6 +383,9 @@ public class FloatingService extends Service {
         }
         if (dial != null && dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             normalDialGravity = ((FrameLayout.LayoutParams) dial.getLayoutParams()).gravity;
+        }
+        if (headerLeft != null && headerLeft.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            normalHeaderLeftGravity = ((FrameLayout.LayoutParams) headerLeft.getLayoutParams()).gravity;
         }
 
         int type = Build.VERSION.SDK_INT >= 26
@@ -834,16 +840,31 @@ public class FloatingService extends Service {
         compactWasExpanded = expanded;
         if (normalW <= 0) normalW = window.getWidth() > 0 ? window.getWidth() : dp(240);
         if (normalH == 0) normalH = window.getHeight();
+        if (normalVisMusic < 0 && rowMusic != null) normalVisMusic = rowMusic.getVisibility();
+        if (normalVisMusicSlot < 0 && musicSlot != null) normalVisMusicSlot = musicSlot.getVisibility();
+        if (normalVisPenfix < 0 && rowPenfix != null) normalVisPenfix = rowPenfix.getVisibility();
+        if (normalVisKb < 0 && rowKb != null) normalVisKb = rowKb.getVisibility();
         if (animating) {
             animating = false;
             if (body != null) body.animate().cancel();
         }
         if (body != null) body.setVisibility(View.GONE);
-        if (headerLeft != null) headerLeft.setVisibility(View.GONE);
-        header.setPadding(0, 0, 0, 0);
+        if (rowMusic != null) rowMusic.setVisibility(View.GONE);
+        if (musicSlot != null) musicSlot.setVisibility(View.GONE);
+        if (rowPenfix != null) rowPenfix.setVisibility(View.GONE);
+        if (rowKb != null) rowKb.setVisibility(View.GONE);
+        if (headerLeft != null) {
+            headerLeft.setVisibility(View.VISIBLE);
+            if (headerLeft.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) headerLeft.getLayoutParams();
+                hlp.gravity = Gravity.CENTER_VERTICAL;
+                headerLeft.setLayoutParams(hlp);
+            }
+        }
+        header.setPadding(dp(10), 0, dp(4), 0);
         if (dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) dial.getLayoutParams();
-            dlp.gravity = Gravity.CENTER;
+            dlp.gravity = Gravity.CENTER_VERTICAL | Gravity.END;
             dial.setLayoutParams(dlp);
         }
         setWindowSize(compactW, compactH);
@@ -854,7 +875,18 @@ public class FloatingService extends Service {
         if (!compact) return;
         compact = false;
         boolean want = open || compactWasExpanded;
-        if (headerLeft != null) headerLeft.setVisibility(View.VISIBLE);
+        if (headerLeft != null) {
+            headerLeft.setVisibility(View.VISIBLE);
+            if (headerLeft.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) headerLeft.getLayoutParams();
+                hlp.gravity = normalHeaderLeftGravity;
+                headerLeft.setLayoutParams(hlp);
+            }
+        }
+        if (rowMusic != null && normalVisMusic >= 0) rowMusic.setVisibility(normalVisMusic);
+        if (musicSlot != null && normalVisMusicSlot >= 0) musicSlot.setVisibility(normalVisMusicSlot);
+        if (rowPenfix != null && normalVisPenfix >= 0) rowPenfix.setVisibility(normalVisPenfix);
+        if (rowKb != null && normalVisKb >= 0) rowKb.setVisibility(normalVisKb);
         if (header != null) {
             header.setPadding(normalPadL, normalPadT, normalPadR, normalPadB);
         }
