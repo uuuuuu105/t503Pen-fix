@@ -1,0 +1,13 @@
+{
+ "modules": [
+  {
+   "id": "notes",
+   "name": "便签",
+   "version": 2,
+   "entry": "com.penfix.modules.notes.NotesModule",
+   "file": "notes-2.jar",
+   "size": 3661,
+   "sha256": "0625afc01dec961bf97b465038bfa23dbb164cf01fd3703974ead54d5956d893"
+  }
+ ]
+}
