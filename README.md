@@ -92,7 +92,8 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
-| [v3.16.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.5) | 底部导航图标/指示条跟随主题强调色 |
+| [v3.16.6](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.6) | 模块页动态卡片/按钮跟主题、字号对齐、SeekBar 强调色 |
+| [v3.16.5]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.5) | 底部导航图标/指示条跟随主题强调色 |
 | [v3.16.4]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.4) | 按钮/开关/滑杆/选色环跟主题强调色；模块输入框日间字色 |
 | [v3.16.3]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.3) | 模块曲库（多歌单合并）+ 独立音量 + 圆角列表卡 |
 | [v3.16.2]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.2) | 外部导入修：补 zip/octet-stream 打开方式、支持 ClipData/分享、回前台刷新模块列表 |

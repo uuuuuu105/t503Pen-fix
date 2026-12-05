@@ -128,7 +128,7 @@ public class ModuleSection {
         lW.setText("粗细 " + w + "dp");
         lS.setText("速度 " + spd + "%");
         toggle.setText(on[0] ? "灯带：开" : "灯带：关");
-        toggle.setTextColor(on[0] ? accent : act.getResources().getColor(R.color.text_3));
+        toggle.setTextColor(on[0] ? accent : Theme.sub(act));
 
         toggle.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -136,7 +136,7 @@ public class ModuleSection {
                 on[0] = !on[0];
                 sp.edit().putBoolean(FloatingService.P_RGB_ON, on[0]).apply();
                 toggle.setText(on[0] ? "灯带：开" : "灯带：关");
-                toggle.setTextColor(on[0] ? accent : act.getResources().getColor(R.color.text_3));
+                toggle.setTextColor(on[0] ? accent : Theme.sub(act));
                 FloatingService.notifyStyle(act);
             }
         });
@@ -196,7 +196,9 @@ public class ModuleSection {
             return;
         }
         for (final ModuleInfo m : list) {
-            boxInstalled.addView(installedRow(m));
+            View row = installedRow(m);
+            Theme.applyTo(row);
+            boxInstalled.addView(row);
         }
     }
 
@@ -208,16 +210,17 @@ public class ModuleSection {
 
         TextView title = new TextView(act);
         title.setText(m.label());
-        title.setTextSize(14);
-        title.setTextColor(act.getResources().getColor(R.color.text));
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setTextSize(13);
+        title.setTextColor(Theme.text(act));
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(title);
 
         TextView ver = new TextView(act);
         ver.setText("v" + m.version);
         ver.setTextSize(12);
-        ver.setTextColor(act.getResources().getColor(R.color.text_3));
+        ver.setTextColor(Theme.sub(act));
         head.addView(ver);
         card.addView(head);
 
@@ -339,7 +342,9 @@ public class ModuleSection {
         for (ModuleInfo i : ModuleManager.installed(act)) inst.put(i.id, i.version);
         for (final ModuleInfo m : list) {
             Integer cur = inst.get(m.id);
-            boxRemote.addView(remoteRow(m, cur == null ? 0 : cur));
+            View row = remoteRow(m, cur == null ? 0 : cur);
+            Theme.applyTo(row);
+            boxRemote.addView(row);
         }
     }
 
@@ -357,14 +362,16 @@ public class ModuleSection {
         LinearLayout card = card();
         TextView title = new TextView(act);
         title.setText(m.label() + "  v" + m.version);
-        title.setTextSize(14);
-        title.setTextColor(act.getResources().getColor(R.color.text));
+        title.setTextSize(13);
+        title.setTextColor(Theme.text(act));
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
         card.addView(title);
 
         TextView sub = new TextView(act);
         sub.setText(m.id + (m.size > 0 ? " · " + (m.size / 1024) + " KB" : ""));
         sub.setTextSize(11);
-        sub.setTextColor(act.getResources().getColor(R.color.text_3));
+        sub.setTextColor(Theme.sub(act));
         sub.setPadding(0, dp(4), 0, 0);
         card.addView(sub);
 
@@ -527,7 +534,7 @@ public class ModuleSection {
         b.setText(text);
         b.setAllCaps(false);
         b.setTextSize(12);
-        b.setTextColor(act.getResources().getColor(R.color.text));
+        b.setTextColor(Theme.text(act));
         b.setBackground(Theme.ghost(act, 14));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
@@ -544,7 +551,7 @@ public class ModuleSection {
         TextView t = new TextView(act);
         t.setText(s);
         t.setTextSize(12);
-        t.setTextColor(act.getResources().getColor(R.color.text_3));
+        t.setTextColor(Theme.sub(act));
         t.setPadding(0, dp(10), 0, dp(2));
         return t;
     }

@@ -62,6 +62,19 @@ public final class Theme {
         return c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE).getBoolean(P_DARK, true);
     }
 
+    /** 动态创建的视图用这三个，别直接 getColor(R.color.text)——那是夜间色。 */
+    public static int text(Context c) {
+        return dark(c) ? 0xFFEDF2F7 : 0xFF131A22;
+    }
+
+    public static int text2(Context c) {
+        return dark(c) ? 0xFFA6B1BD : 0xFF4C5866;
+    }
+
+    public static int sub(Context c) {
+        return dark(c) ? 0xFF8C96A4 : 0xFF6C7887;
+    }
+
     /** 给任意底色挑一个能看清的字色。 */
     public static int contrast(int c) {
         double l = (0.2126 * Color.red(c) + 0.7152 * Color.green(c) + 0.0722 * Color.blue(c)) / 255.0;
@@ -189,6 +202,13 @@ public final class Theme {
             sw.setTrackTintList(new ColorStateList(
                     new int[][]{{android.R.attr.state_checked}, {}},
                     new int[]{blend(on, 0xFF000000, 0.45f), dark ? 0xFF2A3340 : 0xFFD6DEE8}));
+        }
+        if (v instanceof android.widget.ProgressBar) {
+            // SeekBar 的 progressTint/thumbTint 写死 @color/mint，日间也是薄荷绿
+            ((android.widget.ProgressBar) v).setProgressTintList(ColorStateList.valueOf(accent));
+            if (v instanceof android.widget.SeekBar) {
+                ((android.widget.SeekBar) v).setThumbTintList(ColorStateList.valueOf(accent));
+            }
         }
         Drawable d = v.getBackground();
         if (d instanceof GradientDrawable) {
