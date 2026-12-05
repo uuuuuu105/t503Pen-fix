@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.11.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.1) | 修灯带把根容器撑到整屏（灯带不参与测量） |
 | [v3.11](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11) | RGB 灯带：悬浮窗四周描边，彩虹渐变流动，粗细/速度可调 |
 | [v3.10](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.10) | 模块系统：独立 dex 模块、本地安装、仓库热更新 |
 | [v3.9.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.9.3) | 更新检查破缓存，避免镜像/接口缓存把新版本看漏 |

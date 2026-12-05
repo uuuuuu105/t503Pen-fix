@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 三行信息胶囊：顶部一行是滚动信息位（电量/时间 ↔ 最近事件），右侧圆钮展开事件区 -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.penfix.OverlayFrame xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/float_root"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content">
@@ -196,4 +196,4 @@
         android:layout_height="match_parent"
         android:clickable="false"
         android:focusable="false" />
-</FrameLayout>
+</com.penfix.OverlayFrame>
