@@ -265,13 +265,6 @@ public class FloatingService extends Service {
     }
 
     @Override
-    public void onTaskRemoved(Intent rootIntent) {
-        // 划掉任务卡片也算退出：悬浮窗可能还在跑，但 DEV 状态不能留。
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("dev_mode", false).apply();
-        super.onTaskRemoved(rootIntent);
-    }
-
-    @Override
     public void onDestroy() {
         if (inst == this) inst = null;
         try {

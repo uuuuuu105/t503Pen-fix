@@ -368,15 +368,6 @@ public class MainActivity extends Activity {
         penfix.onPause();
     }
 
-    @Override
-    protected void onDestroy() {
-        // 真正退出（返回键/划掉任务）就关掉开发者模式；只是切到编辑器或分享面板不算。
-        if (isFinishing() && sp != null) {
-            sp.edit().putBoolean("dev_mode", false).apply();
-        }
-        super.onDestroy();
-    }
-
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
@@ -388,7 +379,14 @@ public class MainActivity extends Activity {
         View.OnClickListener l = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showDevDialog();
+                if (sp.getBoolean("dev_mode", false)) {
+                    // 已解锁过：PF 就是开发者模式入口，不再重复弹密钥。
+                    markDevMode();
+                    if (modules != null) modules.refreshInstalled();
+                    Toast.makeText(MainActivity.this, "开发者模式", Toast.LENGTH_SHORT).show();
+                } else {
+                    showDevDialog();
+                }
             }
         };
         View t = findViewById(R.id.tv_app_title);
