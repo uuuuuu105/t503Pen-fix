@@ -60,6 +60,8 @@ public class FloatingService extends Service {
     public static final String P_WIN_BG = "win_bg";
     public static final String P_WIN_W = "win_w";
     public static final String P_WIN_R = "win_r";
+    /** 3.16.43 首次启动把悬浮窗圆角迁移到 120dp；之后用户改过就尊重设置。 */
+    public static final String P_WIN_R_120 = "win_r_120";
     public static final String P_RGB_ON = "rgb_on";
     public static final String P_RGB_W = "rgb_w";
     public static final String P_RGB_SPEED = "rgb_speed";
@@ -73,6 +75,15 @@ public class FloatingService extends Service {
         int a = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(P_WIN_ALPHA, 55);
         if (a == 95) return 55;
         return Math.max(20, Math.min(100, a));
+    }
+
+    /** 3.16.43 起悬浮窗圆角默认 120dp；迁移只做一次，之后保留用户设置。 */
+    public static int winRadius(Context c) {
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!sp.getBoolean(P_WIN_R_120, false)) {
+            sp.edit().putInt(P_WIN_R, 120).putBoolean(P_WIN_R_120, true).apply();
+        }
+        return Math.max(0, Math.min(120, sp.getInt(P_WIN_R, 120)));
     }
 
     static final int[] PRESETS = {0xFF2B4A78, 0xFF4A2C6B, 0xFF1F5A49, 0xFF6B3226};
@@ -501,7 +512,7 @@ public class FloatingService extends Service {
     private void applyStyle() {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         int w = Math.max(180, Math.min(340, sp.getInt(P_WIN_W, 240)));
-        int r = Math.max(0, Math.min(40, sp.getInt(P_WIN_R, 24)));
+        int r = winRadius(this);
         int a = Math.max(20, Math.min(100, winAlpha(this)));
         int preset = Math.max(0, Math.min(PRESETS.length - 1, sp.getInt(P_WIN_PRESET, 0)));
         int customBase = sp.getInt(P_WIN_BASE, 0);
@@ -556,17 +567,10 @@ public class FloatingService extends Service {
             window.invalidate();
             if (wantBg) addEvent("背景图读取失败，已回退纯色");
         }
-        // 圆钮：描边比窗体深一档（不然和半透明底糊在一起），中心混 30% 主题强调色
+        // 悬浮窗按钮只留图标，透明底；按压反馈仍走 bindWindow 里的 scale 动画。
         if (dial != null) {
-            int accent = Theme.accent(this);
-            int fill = blendRgb(tint, accent, 0.30f);
-            int edge = blendRgb(tint, 0x000000, 0.42f);
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            g.setColor((alpha << 24) | (fill & 0x00FFFFFF));
-            g.setStroke(dp(1), (Math.max(alpha, 150) << 24) | (edge & 0x00FFFFFF));
-            dial.setBackground(g);
-            if (dialChev != null) dialChev.setColorFilter(Theme.contrast(fill));
+            dial.setBackground(null);
+            if (dialChev != null) dialChev.setColorFilter(Theme.contrast(tint));
         }
         updateHud();
         Theme.squircleize(root);

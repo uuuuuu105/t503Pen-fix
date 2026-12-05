@@ -138,13 +138,13 @@ public class SettingsSection {
         final EditText etR = (EditText) root.findViewById(R.id.et_r);
         final EditText etA = (EditText) root.findViewById(R.id.et_alpha);
         etW.setText(String.valueOf(sp.getInt(FloatingService.P_WIN_W, 240)));
-        etR.setText(String.valueOf(sp.getInt(FloatingService.P_WIN_R, 24)));
+        etR.setText(String.valueOf(FloatingService.winRadius(act)));
         etA.setText(String.valueOf(FloatingService.winAlpha(act)));
         root.findViewById(R.id.btn_apply_size).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 int w = clampInt(etW.getText().toString(), 240, 180, 340);
-                int r = clampInt(etR.getText().toString(), 24, 0, 40);
+                int r = clampInt(etR.getText().toString(), 120, 0, 120);
                 int a = clampInt(etA.getText().toString(), 55, 20, 100);
                 etW.setText(String.valueOf(w));
                 etR.setText(String.valueOf(r));
