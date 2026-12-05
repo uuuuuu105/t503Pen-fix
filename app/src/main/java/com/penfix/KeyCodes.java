@@ -117,7 +117,7 @@ public final class KeyCodes {
         add(g, "静音", "KEY_MUTE", 113);
         add(g, "电源", "KEY_POWER", 116);
         add(g, "播放/暂停", "KEY_PLAYPAUSE", 164);
-        add(g, "上一首", "KEY_PREVSONG", 165);
+        add(g, "上一首", "KEY_PREVIOUSSONG", 165);
         add(g, "下一首", "KEY_NEXTSONG", 163);
         add(g, "停止", "KEY_STOPCD", 166);
         add(g, "录音", "KEY_RECORD", 167);
@@ -137,7 +137,7 @@ public final class KeyCodes {
         add(g, "笔尖接触", "BTN_TOUCH", 330);
         add(g, "笔侧键 1", "BTN_STYLUS", 331);
         add(g, "笔侧键 2", "BTN_STYLUS2", 332);
-        add(g, "笔悬浮", "BTN_TOOL_PEN", 320);
+        add(g, "笔工具", "BTN_TOOL_PEN", 320);
         add(g, "橡皮擦", "BTN_TOOL_RUBBER", 321);
         add(g, "手指", "BTN_TOOL_FINGER", 325);
     }
