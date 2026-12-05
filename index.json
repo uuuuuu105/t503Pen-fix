@@ -1,6 +1,15 @@
 {
  "modules": [
   {
+   "id": "music",
+   "name": "音乐",
+   "version": 1,
+   "entry": "com.penfix.modules.music.MusicModule",
+   "file": "music-1.jar",
+   "size": 8168,
+   "sha256": "9bb163e1bbaf61a884331143a9eb2b5a802ff2cc8b717273ee3ff8319aa03183"
+  },
+  {
    "id": "notes",
    "name": "便签",
    "version": 2,
