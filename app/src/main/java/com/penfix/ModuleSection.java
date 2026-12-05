@@ -57,7 +57,26 @@ public class ModuleSection {
         boxInstalled = (LinearLayout) root.findViewById(R.id.module_installed);
         boxRemote = (LinearLayout) root.findViewById(R.id.module_remote);
 
-        if (etRepo != null) etRepo.setText(sp.getString(ModuleManager.P_REPO, ""));
+        if (etRepo != null) {
+            etRepo.setText(sp.getString(ModuleManager.P_REPO, ""));
+            // 以前只在失焦时保存，点"刷新"按钮不算失焦，填的地址经常白填。
+            // 现在边打边存（400ms 防抖），换页/杀进程都不丢。
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            final Runnable save = new Runnable() {
+                @Override
+                public void run() {
+                    saveRepo();
+                }
+            };
+            etRepo.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+                @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+                @Override public void afterTextChanged(android.text.Editable e) {
+                    h.removeCallbacks(save);
+                    h.postDelayed(save, 400);
+                }
+            });
+        }
 
         View refresh = root.findViewById(R.id.btn_module_refresh);
         if (refresh != null) refresh.setOnClickListener(new View.OnClickListener() {

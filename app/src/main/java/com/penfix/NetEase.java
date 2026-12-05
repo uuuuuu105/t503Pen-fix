@@ -99,30 +99,12 @@ public final class NetEase {
         JSONArray trackIds = p.optJSONArray("trackIds");
         if (trackIds != null && trackIds.length() > 0) {
             if (out.total <= 0) out.total = trackIds.length();
-            for (int off = 0; off < trackIds.length(); off += 200) {
-                int end = Math.min(off + 200, trackIds.length());
-                StringBuilder sb = new StringBuilder("[");
-                for (int i = off; i < end; i++) {
-                    JSONObject o = trackIds.optJSONObject(i);
-                    long sid = o == null ? 0 : o.optLong("id", 0);
-                    if (sid <= 0) continue;
-                    if (sb.length() > 1) sb.append(',');
-                    sb.append(sid);
-                }
-                sb.append(']');
-                if (sb.length() <= 2) continue;
-                try {
-                    String b = get("https://music.163.com/api/song/detail?ids=%5B"
-                            + sb.substring(1, sb.length() - 1) + "%5D", cookie(c));
-                    JSONArray songs = new JSONObject(b).optJSONArray("songs");
-                    if (songs == null) continue;
-                    for (int i = 0; i < songs.length(); i++) {
-                        Song s = parseOld(songs.optJSONObject(i));
-                        if (s != null) out.songs.add(s);
-                    }
-                } catch (Throwable ignored) {
-                    // 这一批失败就跳过去，最后还有 tracks 兜底
-                }
+            // 200 个 id 的 URL 能到 4KB，部分节点直接 414/截断，表现就是"只回来几首"。
+            // 50 个一批，失败就地拆成 20 个再试一次。
+            java.util.Set<Long> seen = new java.util.HashSet<Long>();
+            for (int off = 0; off < trackIds.length(); off += 50) {
+                int end = Math.min(off + 50, trackIds.length());
+                fetchBatch(c, trackIds, off, end, out, seen);
             }
         }
 
@@ -137,6 +119,40 @@ public final class NetEase {
         }
         if (out.total < out.songs.size()) out.total = out.songs.size();
         return out;
+    }
+
+    /** 拉一批 song/detail；失败时把这一批拆成 20 个一组再试。 */
+    private static void fetchBatch(Context c, JSONArray trackIds, int from, int to,
+                                   Playlist out, java.util.Set<Long> seen) {
+        StringBuilder sb = new StringBuilder("[");
+        int n = 0;
+        for (int i = from; i < to; i++) {
+            JSONObject o = trackIds.optJSONObject(i);
+            long sid = o == null ? 0 : o.optLong("id", 0);
+            if (sid <= 0 || seen.contains(sid)) continue;
+            if (n > 0) sb.append(',');
+            sb.append(sid);
+            n++;
+        }
+        sb.append(']');
+        if (n == 0) return;
+        try {
+            String b = get("https://music.163.com/api/song/detail?ids=%5B"
+                    + sb.substring(1, sb.length() - 1) + "%5D", cookie(c));
+            JSONArray songs = new JSONObject(b).optJSONArray("songs");
+            if (songs == null) throw new Exception("no songs");
+            for (int i = 0; i < songs.length(); i++) {
+                Song s = parseOld(songs.optJSONObject(i));
+                if (s != null && s.id > 0 && seen.add(s.id)) out.songs.add(s);
+            }
+        } catch (Throwable t) {
+            if (n > 20) {
+                int mid = from + (to - from) / 2;
+                fetchBatch(c, trackIds, from, mid, out, seen);
+                fetchBatch(c, trackIds, mid, to, out, seen);
+            }
+            // 20 个也失败就真跳过，最后还有 tracks 兜底
+        }
     }
 
     /** 新版 schema（v6 detail / track/all）：ar / al.picUrl / dt。 */

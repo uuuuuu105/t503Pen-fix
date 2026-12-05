@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.1", "歌单列表改 ListView（不再只露 8 行）；song/detail 改 50 个一批并失败重拆；模块页仓库地址与歌单链接边输边存");
         NOTES.put("3.16", "悬浮窗收起时音乐条折成 26dp 细条（封面+曲名+播放），展开还原完整样式");
         NOTES.put("3.15.3", "模块下载破缓存；音乐模块升 v5（带宿主版本闸门）");
         NOTES.put("3.15.2", "歌单按 trackIds 补全（detail 只给前 10 首）；封面进播放器；悬浮窗按钮/封面跟随内置播放");
