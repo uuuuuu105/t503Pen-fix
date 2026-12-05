@@ -47,6 +47,7 @@ public class PlayerService extends Service {
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build());
+        applyVolume();
         mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
             @Override
             public void onPrepared(MediaPlayer m) {
@@ -109,8 +110,19 @@ public class PlayerService extends Service {
             step(-1);
         } else if (Player.A_STOP.equals(a)) {
             stopSelf();
+        } else if (Player.A_VOLUME.equals(a)) {
+            applyVolume();
         }
         return START_NOT_STICKY;
+    }
+
+    /** 模块的音量滑杆走这里：只改本 MediaPlayer 的增益，不动系统音量。 */
+    private void applyVolume() {
+        try {
+            float v = Player.volume(this);
+            mp.setVolume(v, v);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void toggle() {

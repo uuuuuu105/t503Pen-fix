@@ -23,6 +23,8 @@ public final class Player {
     public static final String A_NEXT = "com.penfix.player.NEXT";
     public static final String A_PREV = "com.penfix.player.PREV";
     public static final String A_STOP = "com.penfix.player.STOP";
+    public static final String A_VOLUME = "com.penfix.player.VOLUME";
+    public static final String P_VOL = "player_vol";
 
     public static final List<NetEase.Song> queue = new ArrayList<NetEase.Song>();
     public static volatile int index = -1;
@@ -33,10 +35,35 @@ public final class Player {
     public static volatile String error = "";
     /** 当前曲目的封面；模块页与悬浮窗都读它，取流线程里补。 */
     public static volatile Bitmap art;
+    /** 模块自己的音量（0–1），只作用在 Player 的 MediaPlayer 上，不碰系统媒体音量。 */
+    public static volatile float volume = -1f;
+
     /** 封面小缓存：来回切上一首/下一首不至于每次都重新下。 */
     static final HashMap<Long, Bitmap> artCache = new HashMap<Long, Bitmap>();
 
     private Player() {
+    }
+
+    public static float volume(Context c) {
+        if (volume < 0) {
+            try {
+                volume = c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE)
+                        .getFloat(P_VOL, 1f);
+            } catch (Throwable t) {
+                volume = 1f;
+            }
+        }
+        return volume;
+    }
+
+    public static void setVolume(Context c, float v) {
+        volume = Math.max(0f, Math.min(1f, v));
+        try {
+            c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE)
+                    .edit().putFloat(P_VOL, volume).apply();
+        } catch (Throwable ignored) {
+        }
+        if (active()) send(c, A_VOLUME);
     }
 
     public static boolean active() {
