@@ -6,11 +6,13 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -19,6 +21,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -32,8 +35,7 @@ public class DesignSimulationActivity extends Activity {
 
     public static final String EXTRA_DESIGN = "design_json";
     private static final long EDGE_IDLE_MS = 1800;
-    private static final int COMPACT_W_DP = 114;
-    private static final int COMPACT_H_DP = 14;
+    private static final int COMPACT_H_DP = 46;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable dockTask = new Runnable() {
@@ -47,7 +49,7 @@ public class DesignSimulationActivity extends Activity {
     private ImageView preview;
     private FrameLayout pill;
     private RgbBorderView pillRgb;
-    private int dw, dh;
+    private int dw, dh, compactW, compactH;
     private float downRawX, downRawY, startX, startY, restoreX, restoreY;
     private boolean moved, docked;
     private int slop;
@@ -72,6 +74,8 @@ public class DesignSimulationActivity extends Activity {
             JSONObject o = new JSONObject(json);
             dw = Math.max(120, o.optInt("w", 240));
             dh = Math.max(80, o.optInt("h", 188));
+            compactW = Math.max(dp(180), Math.min(dp(320), dp(dw)));
+            compactH = dp(COMPACT_H_DP);
             JSONArray a = o.optJSONArray("nodes");
             final List<DesignNode> nodes = new ArrayList<>();
             for (int i = 0; a != null && i < a.length(); i++) {
@@ -222,8 +226,6 @@ public class DesignSimulationActivity extends Activity {
         docked = true;
         restoreX = preview.getX();
         restoreY = preview.getY();
-        final int compactW = dp(COMPACT_W_DP);
-        final int compactH = dp(COMPACT_H_DP);
         float targetX = Math.max(0, (stage.getWidth() - compactW) / 2f);
         float targetY = dp(2);
         preview.setPivotX(0f);
@@ -293,12 +295,14 @@ public class DesignSimulationActivity extends Activity {
         cancelDockAnim();
         if (pill != null) pill.setVisibility(View.GONE);
         preview.setVisibility(View.VISIBLE);
-        preview.setX(restoreX);
-        preview.setY(restoreY);
-        preview.setScaleX(1f);
-        preview.setScaleY(1f);
+        // 从屏幕中线展开，不再回到吸附前的 x/y。
+        preview.setX((stage.getWidth() - dp(dw)) / 2f);
+        preview.setY(dp(2));
+        preview.setScaleX(compactW / (float) Math.max(1, dp(dw)));
+        preview.setScaleY(compactH / (float) Math.max(1, dp(dh)));
         preview.setAlpha(0f);
-        preview.animate().alpha(1f).setDuration(220).setInterpolator(Anim.EASE).start();
+        preview.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                .setDuration(260).setInterpolator(Anim.EASE).start();
     }
 
     private void resetPreview() {
@@ -324,7 +328,8 @@ public class DesignSimulationActivity extends Activity {
         int edge = (0xCC000000) | (accent & 0x00FFFFFF);
         int fill = accent;
         pill = new FrameLayout(this);
-        pill.setBackground(new SquircleDrawable(0x00000000, edge, dp(1), dp(7)));
+        int radius = Math.max(dp(16), compactH / 2);
+        pill.setBackground(new SquircleDrawable(0x00000000, edge, dp(1), radius));
         pill.setClickable(true);
         pill.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -339,41 +344,87 @@ public class DesignSimulationActivity extends Activity {
         float rgbSpeed = Math.max(10, Math.min(200,
                 sp.getInt(FloatingService.P_RGB_SPEED, 60))) / 60f;
         pillRgb = new RgbBorderView(this);
-        pillRgb.configure(7, rgbW, rgbSpeed, rgbOn);
+        pillRgb.configure(Math.round(compactH / 2f / getResources().getDisplayMetrics().density),
+                rgbW, rgbSpeed, rgbOn);
         pillRgb.setAlpha(0f);
         pill.addView(pillRgb, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(6), 0, dp(5), 0);
+        pill.addView(row, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView badge = new TextView(this);
+        badge.setText("音乐");
+        badge.setTextSize(9);
+        badge.setGravity(Gravity.CENTER);
+        badge.setIncludeFontPadding(false);
+        badge.setTextColor(Theme.contrast(fill));
+        badge.setBackground(new SquircleDrawable(fill, edge, dp(1), dp(14)));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(34), dp(28));
+        blp.rightMargin = dp(7);
+        row.addView(badge, blp);
+
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setGravity(Gravity.CENTER_VERTICAL);
+        mid.setPadding(0, 0, dp(6), 0);
+        row.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
         TextView title = new TextView(this);
         title.setText("当前歌曲");
-        title.setTextSize(6.18f);
+        title.setTextSize(14);
         title.setTextColor(0xFFF472B6);
-        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         title.setIncludeFontPadding(false);
         title.setSingleLine(true);
-        title.setPadding(dp(2), 0, dp(19), 0);
-        pill.addView(title, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        title.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        title.setMarqueeRepeatLimit(-1);
+        title.setSelected(true);
+        mid.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(20)));
+
+        FrameLayout progressRow = new FrameLayout(this);
+        mid.addView(progressRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(14)));
+
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000);
+        progress.setProgress(420);
+        progress.setProgressDrawable(getResources().getDrawable(R.drawable.dock_progress));
+        progress.setProgressTintList(ColorStateList.valueOf(accent));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(4), Gravity.CENTER_VERTICAL);
+        plp.rightMargin = dp(64);
+        progressRow.addView(progress, plp);
+
+        TextView time = new TextView(this);
+        time.setText("00:00 / 99:99");
+        time.setTextSize(8);
+        time.setTextColor(0xCCFFFFFF);
+        time.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        time.setIncludeFontPadding(false);
+        progressRow.addView(time, new FrameLayout.LayoutParams(dp(64),
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
 
         TextView tilde = new TextView(this);
         tilde.setText("~");
-        tilde.setTextSize(12f);
+        tilde.setTextSize(16);
         tilde.setGravity(Gravity.CENTER);
         tilde.setIncludeFontPadding(false);
         tilde.setTextColor(Theme.contrast(fill));
-        tilde.setBackground(new SquircleDrawable(fill, edge, dp(1), dp(6)));
+        tilde.setBackground(new SquircleDrawable(fill, edge, dp(1), dp(16)));
         tilde.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 restorePreview();
             }
         });
-        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(dp(17), dp(12),
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        tlp.rightMargin = dp(1);
-        pill.addView(tilde, tlp);
+        row.addView(tilde, new LinearLayout.LayoutParams(dp(44), dp(32)));
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(COMPACT_W_DP), dp(COMPACT_H_DP));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(compactW, compactH);
         lp.topMargin = 0;
         lp.gravity = Gravity.TOP | Gravity.START;
         stage.addView(pill, lp);

@@ -38,6 +38,10 @@ public final class Music {
     public static volatile String artist = "";
     public static volatile String pkg = "";
     public static volatile Bitmap art;
+    /** 当前媒体时长/播放位置；未知时为 0。 */
+    public static volatile long durationMs;
+    public static volatile long positionMs;
+    private static volatile long positionAt;
 
     private Music() {
     }
@@ -165,6 +169,10 @@ public final class Music {
         artist = na;
         pkg = pkgName == null ? "" : pkgName;
         art = nb;
+        durationMs = md == null ? 0 : Math.max(0,
+                md.getLong(MediaMetadata.METADATA_KEY_DURATION));
+        positionMs = st == null ? 0 : Math.max(0, st.getPosition());
+        positionAt = SystemClock.elapsedRealtime();
         poke(c);
     }
 
@@ -176,7 +184,18 @@ public final class Music {
         artist = "";
         pkg = "";
         art = null;
+        durationMs = 0;
+        positionMs = 0;
+        positionAt = 0;
         if (had) poke(c);
+    }
+
+    /** 播放进度位置；播放中按 elapsedRealtime 继续走，暂停时停在最后一帧。 */
+    public static long currentPosition() {
+        long p = positionMs;
+        if (playing && positionAt > 0) p += SystemClock.elapsedRealtime() - positionAt;
+        if (durationMs > 0 && p > durationMs) p = durationMs;
+        return Math.max(0, p);
     }
 
     static String describe() {

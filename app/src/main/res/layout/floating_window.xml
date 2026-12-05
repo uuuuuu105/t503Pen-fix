@@ -234,12 +234,14 @@
                 android:textColor="@color/text_2" />
         </LinearLayout>
 
+        <!-- 贴顶大胶囊：音乐徽标 + 滚动歌名 + 进度/时长 + 圆角展开钮 -->
         <FrameLayout
             android:id="@+id/dock_pill"
-            android:layout_width="114dp"
-            android:layout_height="14dp"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
             android:clickable="true"
             android:focusable="true"
+            android:clipChildren="false"
             android:visibility="gone">
 
             <com.penfix.RgbBorderView
@@ -249,31 +251,88 @@
                 android:clickable="false"
                 android:focusable="false" />
 
-            <TextView
-                android:id="@+id/dock_title"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_marginStart="2dp"
-                android:layout_marginEnd="19dp"
-                android:gravity="start|center_vertical"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="当前歌曲"
-                android:textColor="#F472B6"
-                android:textSize="6.18sp" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="6dp"
+                android:paddingEnd="5dp">
 
-            <TextView
-                android:id="@+id/dock_tilde"
-                android:layout_width="17dp"
-                android:layout_height="12dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginEnd="1dp"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:text="~"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/dock_badge"
+                    android:layout_width="34dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="7dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="音乐"
+                    android:textColor="#FFFFFF"
+                    android:textSize="9sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:gravity="center_vertical"
+                    android:paddingEnd="6dp">
+
+                    <TextView
+                        android:id="@+id/dock_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="20dp"
+                        android:ellipsize="marquee"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:includeFontPadding="false"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:singleLine="true"
+                        android:text="当前歌曲"
+                        android:textColor="#F472B6"
+                        android:textSize="14sp" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="14dp">
+
+                        <ProgressBar
+                            android:id="@+id/dock_progress"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="4dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginEnd="64dp"
+                            android:indeterminate="false"
+                            android:max="1000"
+                            android:progress="0"
+                            android:progressDrawable="@drawable/dock_progress" />
+
+                        <TextView
+                            android:id="@+id/dock_time"
+                            android:layout_width="64dp"
+                            android:layout_height="match_parent"
+                            android:gravity="end|center_vertical"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="00:00 / --:--"
+                            android:textColor="#CCFFFFFF"
+                            android:textSize="8sp" />
+                    </FrameLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/dock_tilde"
+                    android:layout_width="44dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="2dp"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="~"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+            </LinearLayout>
         </FrameLayout>
 
         <TextView

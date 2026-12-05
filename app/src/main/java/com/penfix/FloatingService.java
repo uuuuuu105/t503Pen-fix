@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -18,6 +19,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -27,6 +29,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -164,6 +167,14 @@ public class FloatingService extends Service {
 
     private WindowManager.LayoutParams lp;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable dockTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!compact) return;
+            updateDockInfo();
+            ui.postDelayed(this, 500);
+        }
+    };
     private final ScriptRunner runner = new ScriptRunner();
 
     private String device = "/dev/input/event17";
@@ -208,10 +219,13 @@ public class FloatingService extends Service {
     private int compactW, compactH;
     private View dockPill;
     private RgbBorderView dockRgb;
-    private TextView dockTitle, dockTilde;
+    private TextView dockTitle, dockTilde, dockBadge, dockTime;
+    private ProgressBar dockProgress;
     private android.animation.ValueAnimator dockAnim;
     private android.animation.ValueAnimator dockXAnim;
+    private android.animation.ValueAnimator expandAnim;
     private int preCompactX = Integer.MIN_VALUE;
+    private long dockSuppressUntil = 0;
     private int normalRadiusPx;
     /** 运行中的实例，模块要改自己的高度时用它请求窗口重排。 */
     private static FloatingService inst;
@@ -392,6 +406,9 @@ public class FloatingService extends Service {
         dockRgb = (RgbBorderView) root.findViewById(R.id.dock_rgb);
         dockTitle = (TextView) root.findViewById(R.id.dock_title);
         dockTilde = (TextView) root.findViewById(R.id.dock_tilde);
+        dockBadge = (TextView) root.findViewById(R.id.dock_badge);
+        dockTime = (TextView) root.findViewById(R.id.dock_time);
+        dockProgress = (ProgressBar) root.findViewById(R.id.dock_progress);
         View.OnClickListener dockTap = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -599,6 +616,9 @@ public class FloatingService extends Service {
         if (rgbBorder != null) rgbBorder.configure(r, rgbW, rgbSpeed, rgbOn);
 
         normalW = dp(w);
+        // 贴顶大胶囊：用主窗宽度（上限 320dp），能放下歌曲/进度/时长/展开钮。
+        compactW = Math.max(dp(180), Math.min(dp(320), normalW));
+        compactH = dp(46);
         ViewGroup.LayoutParams wlp = window.getLayoutParams();
         if (wlp != null) {
             if (!compact) normalH = wlp.height;
@@ -657,20 +677,45 @@ public class FloatingService extends Service {
         Theme.squircleize(root);
     }
 
-    /** 贴顶胶囊的按钮和 RGB 边框，全部跟随当前主题/窗口风格。 */
+    /** 贴顶大胶囊：外圈左右全圆角，徽标/展开钮各自也是左右圆角。 */
     private void applyDockStyle(int tint, int alpha, boolean rgbOn, int rgbW, float rgbSpeed) {
         if (dockPill == null) return;
         int accent = Theme.accent(this);
         int edge = (Math.max(alpha, 170) << 24) | (blendRgb(tint, 0xFFFFFF, 0.55f) & 0x00FFFFFF);
         int fill = (0xFF << 24) | (blendRgb(tint, accent, 0.55f) & 0x00FFFFFF);
-        dockPill.setBackground(new SquircleDrawable(0x00000000, edge, dp(1), dp(7)));
+        int badgeFill = (0xFF << 24) | (blendRgb(tint, accent, 0.68f) & 0x00FFFFFF);
+        int dockRadius = compactH > 0 ? compactH / 2 : dp(23);
+        ViewGroup.LayoutParams dlp = dockPill.getLayoutParams();
+        if (dlp != null) {
+            dlp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            dlp.height = compactH > 0 ? compactH : dp(46);
+            dockPill.setLayoutParams(dlp);
+        }
+        dockPill.setBackground(new SquircleDrawable(0x00000000, edge, dp(1), dockRadius));
+        if (dockBadge != null) {
+            dockBadge.setBackground(new SquircleDrawable(badgeFill, edge, dp(1), dp(14)));
+            dockBadge.setTextColor(Theme.contrast(badgeFill));
+            dockBadge.setText("音乐");
+        }
+        if (dockTitle != null) {
+            dockTitle.setTextColor(0xFFF472B6);
+            dockTitle.setSelected(true);
+        }
+        if (dockTime != null) dockTime.setTextColor(0xCCFFFFFF);
+        if (dockProgress != null) {
+            dockProgress.setProgressTintList(ColorStateList.valueOf(accent));
+            dockProgress.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
+        }
         if (dockTilde != null) {
-            dockTilde.setBackground(new SquircleDrawable(fill, edge, dp(1), dp(6)));
+            dockTilde.setBackground(new SquircleDrawable(fill, edge, dp(1), Math.max(dp(14), dp(16))));
             dockTilde.setTextColor(Theme.contrast(fill));
         }
         if (dockRgb != null) {
-            dockRgb.configure(7, Math.max(1, Math.min(2, rgbW)), rgbSpeed, rgbOn);
+            int radiusDp = Math.max(1, Math.round(compactH / 2f
+                    / getResources().getDisplayMetrics().density));
+            dockRgb.configure(radiusDp, Math.max(1, Math.min(2, rgbW)), rgbSpeed, rgbOn);
         }
+        updateDockInfo();
     }
 
     /** 恢复原版 48dp 圆钮：只留环，中心透明。 */
@@ -891,6 +936,7 @@ public class FloatingService extends Service {
     private void scheduleDock() {
         ui.removeCallbacks(dockRunnable);
         if (compact || touching || !nearTop()) return;
+        if (SystemClock.uptimeMillis() < dockSuppressUntil) return;
         ui.postDelayed(dockRunnable, EDGE_IDLE_MS);
     }
 
@@ -926,7 +972,7 @@ public class FloatingService extends Service {
         va.start();
     }
 
-    /** 吸顶后收成设计稿里的「当前歌曲 + ~」透明胶囊，水平居中。 */
+    /** 吸顶后收成大胶囊：音乐徽标 + 滚动歌名 + 进度/时长 + 展开钮，水平居中。 */
     private void enterCompact() {
         if (compact || window == null || header == null || dockPill == null) return;
         compact = true;
@@ -963,6 +1009,15 @@ public class FloatingService extends Service {
         window.setLayoutParams(wlp);
         winWidthPx = compactW;
 
+        ViewGroup.LayoutParams dlp = dockPill.getLayoutParams();
+        if (dlp != null) {
+            dlp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            dlp.height = compactH;
+            dockPill.setLayoutParams(dlp);
+        }
+        updateDockInfo();
+        ui.removeCallbacks(dockTicker);
+        ui.postDelayed(dockTicker, 400);
         dockPill.setVisibility(View.VISIBLE);
         dockPill.setAlpha(0f);
         dockPill.setScaleX(0.92f);
@@ -1023,14 +1078,18 @@ public class FloatingService extends Service {
         compactAnim.start();
     }
 
-    /** 退出透明胶囊；open=true 表示点胶囊后展开主窗。 */
+    /** 退出胶囊；open=true 从屏幕中间向两侧展开，不再跳回吸附前的 x。 */
     private void exitCompact(boolean open) {
         if (!compact) return;
         compact = false;
         boolean want = open || compactWasExpanded;
         int restoreX = preCompactX != Integer.MIN_VALUE ? preCompactX : ballX;
         preCompactX = Integer.MIN_VALUE;
+        ui.removeCallbacks(dockTicker);
+        // 展开后别立刻又被 1.8s 空闲计时吸回去。
+        dockSuppressUntil = SystemClock.uptimeMillis() + EDGE_IDLE_MS + 1500;
         if (dockXAnim != null) dockXAnim.cancel();
+        if (expandAnim != null) expandAnim.cancel();
         if (dockPill != null) {
             dockPill.animate().cancel();
             dockPill.setVisibility(View.GONE);
@@ -1042,21 +1101,63 @@ public class FloatingService extends Service {
         }
         if (compactAnim != null) compactAnim.cancel();
         applyNormalDial();
-        if (window != null) {
-            ViewGroup.LayoutParams wlp = window.getLayoutParams();
-            wlp.width = normalW > 0 ? normalW : dp(240);
-            wlp.height = normalH != 0 ? normalH : ViewGroup.LayoutParams.WRAP_CONTENT;
-            window.setLayoutParams(wlp);
-            window.requestLayout();
-            winWidthPx = wlp.width > 0 ? wlp.width : dp(240);
-        }
         if (body != null) body.animate().cancel();
         animating = false;
         expanded = false;
+        int fromW = window != null ? window.getWidth() : compactW;
+        int fromH = window != null ? window.getHeight() : compactH;
+        if (fromW <= 0) fromW = compactW > 0 ? compactW : dp(200);
+        if (fromH <= 0) fromH = compactH > 0 ? compactH : dp(46);
+        int targetW = normalW > 0 ? normalW : dp(240);
+        int targetH = normalH > 0 ? normalH : dp(100);
         applyStyle();
-        setExpanded(want, true);
-        animateBallX(restoreX, 220);
-        relayout(expanded);
+        if (window != null) {
+            setWindowSize(fromW, fromH);
+            winWidthPx = fromW;
+        }
+        if (open) {
+            int[] ss = ScreenSize.get(this, wm);
+            animateCenterExpand(fromW, fromH, targetW, targetH, ss[0], want);
+        } else {
+            setWindowSize(targetW, targetH);
+            animateBallX(restoreX, 220);
+            if (want) setExpanded(true, true);
+            else relayout(false);
+        }
+    }
+
+    /**
+     * 从中心向左右展开：每帧保持窗口中心在屏幕中线，宽高从胶囊尺寸长到主窗尺寸。
+     */
+    private void animateCenterExpand(final int fromW, final int fromH,
+                                     final int toW, final int toH,
+                                     final int screenW, final boolean wantOpen) {
+        if (expandAnim != null) expandAnim.cancel();
+        expandAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        expandAnim.setDuration(260);
+        expandAnim.setInterpolator(Anim.EASE);
+        expandAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                float t = (Float) a.getAnimatedValue();
+                int w = Math.round(fromW + (toW - fromW) * t);
+                int h = Math.round(fromH + (toH - fromH) * t);
+                setWindowSize(w, h);
+                ballX = Math.max(dp(2), (screenW - w) / 2);
+                relayout(false);
+            }
+        });
+        expandAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                setWindowSize(toW, toH);
+                ballX = Math.max(dp(2), (screenW - toW) / 2);
+                relayout(false);
+                expandAnim = null;
+                if (wantOpen) setExpanded(true, true);
+            }
+        });
+        expandAnim.start();
     }
 
     private void setWindowSize(int w, int h) {
@@ -1442,6 +1543,7 @@ public class FloatingService extends Service {
         setHex(hexPenfix, penfixOn);
         setHex(hexKb, kbOn);
         updateMusic();
+        updateDockInfo();
     }
 
     private void updateMusic() {
@@ -1457,6 +1559,34 @@ public class FloatingService extends Service {
         }
         // 没授权只把圆盘压暗，三个按钮一直是可用的
         musicDisc.setAlpha(Music.granted(this) ? 1f : 0.55f);
+    }
+
+    /** 贴顶胶囊的滚动歌名、进度、时长；数据来自 MusicWatcher。 */
+    private void updateDockInfo() {
+        if (dockTitle == null) return;
+        String title = Music.title == null ? "" : Music.title.trim();
+        if (title.length() == 0) title = "当前歌曲";
+        if (!title.contentEquals(dockTitle.getText())) dockTitle.setText(title);
+        dockTitle.setSelected(true);
+        long duration = Math.max(0, Music.durationMs);
+        long position = Math.max(0, Music.currentPosition());
+        if (duration > 0 && position > duration) position = duration;
+        if (dockTime != null) {
+            dockTime.setText(fmtDuration(position) + " / "
+                    + (duration > 0 ? fmtDuration(duration) : "--:--"));
+        }
+        if (dockProgress != null) {
+            int p = duration > 0 ? Math.round(position * 1000f / duration) : 0;
+            dockProgress.setProgress(Math.max(0, Math.min(1000, p)));
+        }
+    }
+
+    private String fmtDuration(long ms) {
+        long sec = Math.max(0, ms / 1000L);
+        long m = sec / 60;
+        long s = sec % 60;
+        if (m > 99) m = 99;
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", m, s);
     }
 
     private void setHex(android.widget.ImageView v, boolean on) {
