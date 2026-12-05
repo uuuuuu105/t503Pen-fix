@@ -84,7 +84,9 @@ public class RgbBorderView extends View {
     protected void onDraw(Canvas canvas) {
         if (!running || widthPx <= 0 || shader == null || getWidth() == 0) return;
 
-        float inset = widthPx / 2f + 1f;
+        // 描边中心线压在视图边缘上，外半圈被裁掉，留下的带宽正好 = widthPx，
+        // 紧贴窗口外沿，不会在灯带外面再露出一圈底板。
+        float inset = -0.5f;
         rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
 
         // 一圈 6 秒，speed 倍率；限制到 30fps，60fps 对这层没意义
@@ -93,11 +95,11 @@ public class RgbBorderView extends View {
         matrix.setRotate(phase, getWidth() / 2f, getHeight() / 2f);
         shader.setLocalMatrix(matrix);
 
-        glow.setStrokeWidth(widthPx * 3.4f);
+        glow.setStrokeWidth(widthPx * 6f);
         glow.setAlpha(70);
         canvas.drawRoundRect(rect, radiusPx, radiusPx, glow);
 
-        core.setStrokeWidth(widthPx);
+        core.setStrokeWidth(widthPx * 2f);
         core.setAlpha(255);
         canvas.drawRoundRect(rect, radiusPx, radiusPx, core);
 
