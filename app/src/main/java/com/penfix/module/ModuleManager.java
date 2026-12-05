@@ -2,6 +2,10 @@ package com.penfix.module;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -10,6 +14,7 @@ import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -99,20 +104,42 @@ public final class ModuleManager {
 
     // ---------------- 安装 ----------------
 
-    /** 本地文件安装；sha 非空则校验。返回是否替换了同 id 的旧版本。 */
+    /** 本地文件安装；sha 非空则校验（加密包校验的是密文 sha）。返回是否替换了同 id 的旧版本。 */
     public static ModuleInfo install(Context c, File src, String expectSha) throws Exception {
         if (src == null || !src.exists() || src.length() == 0) throw new Exception("文件不存在或为空");
         String sha = sha256(src);
         if (expectSha != null && expectSha.length() > 0 && !expectSha.equalsIgnoreCase(sha)) {
             throw new Exception("sha256 不符：得到 " + sha.substring(0, 12) + "…");
         }
-        ModuleInfo m = readMeta(src);
+        File use = src;
+        File temp = null;
+        if (com.penfix.ModuleCrypto.isEncrypted(src)) {
+            try {
+                byte[] plain = com.penfix.ModuleCrypto.decrypt(moduleKey(c), readFile(src));
+                temp = new File(c.getCacheDir(), "mod_dec_" + System.nanoTime() + ".jar");
+                FileOutputStream fo = new FileOutputStream(temp);
+                fo.write(plain);
+                fo.close();
+                use = temp;
+            } catch (Exception e) {
+                throw new Exception("模块解密失败：" + e.getMessage());
+            }
+        }
+        try {
+            return installPlain(c, use, sha);
+        } finally {
+            if (temp != null) temp.delete();
+        }
+    }
+
+    private static ModuleInfo installPlain(Context c, File use, String sha) throws Exception {
+        ModuleInfo m = readMeta(use);
         if (m.id.length() == 0 || m.entry.length() == 0) throw new Exception("module.json 缺 id/entry");
         if (!m.id.matches("[a-z0-9_-]{1,32}")) throw new Exception("模块 id 不合法：" + m.id);
 
         File dst = new File(dir(c), m.id + "-" + m.version + ".jar");
         if (dst.exists()) dst.delete();
-        copy(src, dst);
+        copy(use, dst);
         m.jar = dst;
         m.sha256 = sha;
         m.size = dst.length();
@@ -134,6 +161,23 @@ public final class ModuleManager {
                 .putInt("mod." + m.id + ".version", m.version)
                 .apply();
         return m;
+    }
+
+    /** 模块密钥：本地 secret + APK 签名证书 SHA-256，换签名解不开。 */
+    private static byte[] moduleKey(Context c) throws Exception {
+        PackageManager pm = c.getPackageManager();
+        Signature[] sigs = null;
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageInfo pi = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            if (pi.signingInfo != null) sigs = pi.signingInfo.getApkContentsSigners();
+        }
+        if (sigs == null || sigs.length == 0) {
+            PackageInfo pi = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNATURES);
+            sigs = pi.signatures;
+        }
+        if (sigs == null || sigs.length == 0) throw new Exception("读不到签名证书");
+        byte[] sigSha = MessageDigest.getInstance("SHA-256").digest(sigs[0].toByteArray());
+        return com.penfix.ModuleCrypto.key(com.penfix.ModuleKey.secret(), sigSha);
     }
 
     /** codeCacheDir/mod_<id> 里的 oat 是上一版 dex 的，换版本/重装必须清。 */
@@ -309,7 +353,7 @@ public final class ModuleManager {
             // raw.githubusercontent 走 Fastly，index.json 同文件名会缓存 max-age=300，
             // 刚推的模块版本手机上要等最多 5 分钟。contents API 不经过那层缓存。
             try {
-                body = httpText("https://api.github.com/repos/uuuu105/t503Pen-fix/contents/index.json?ref=modules",
+                body = httpText("https://api.github.com/repos/uuuuuu105/t503Pen-fix/contents/index.json?ref=modules",
                         "application/vnd.github.raw");
             } catch (Throwable ignored) {
             }
@@ -334,6 +378,14 @@ public final class ModuleManager {
                 m.size = o.optLong("size", 0);
                 m.sha256 = o.optString("sha256", "");
                 m.url = base + "/" + m.file;
+                JSONObject enc = o.optJSONObject("enc");
+                if (enc != null) {
+                    m.encFile = enc.optString("file", "");
+                    m.encSize = enc.optLong("size", 0);
+                    m.encSha256 = enc.optString("sha256", "");
+                    m.encMinHost = enc.optString("min_host", "");
+                    m.encUrl = base + "/" + m.encFile;
+                }
                 if (m.id.length() > 0 && m.file.length() > 0) out.add(m);
             }
         }
@@ -341,9 +393,9 @@ public final class ModuleManager {
     }
 
     private static boolean isGitHubRepo(String base) {
-        return base.startsWith("https://github.com/uuuu105/t503Pen-fix/raw/modules")
-                || base.startsWith("https://raw.githubusercontent.com/uuuu105/t503Pen-fix/modules")
-                || base.startsWith("http://raw.githubusercontent.com/uuuu105/t503Pen-fix/modules");
+        return base.startsWith("https://github.com/uuuuuu105/t503Pen-fix/raw/modules")
+                || base.startsWith("https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules")
+                || base.startsWith("http://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules");
     }
 
     private static String httpText(String url, String accept) throws Exception {
@@ -369,6 +421,13 @@ public final class ModuleManager {
 
     /** 下载并安装；进度回调在子线程。 */
     public static ModuleInfo download(Context c, ModuleInfo m, Progress p) throws Exception {
+        // 宿主够新且仓库给了加密包，就拉加密版（老宿主仍然走明文 file，不会断）
+        if (m.encFile != null && m.encFile.length() > 0 && atLeast(appVersion(c), m.encMinHost)) {
+            m.file = m.encFile;
+            m.url = m.encUrl;
+            m.size = m.encSize;
+            m.sha256 = m.encSha256;
+        }
         File tmp = new File(c.getCacheDir(), "mod_" + m.id + ".part");
         // raw.githubusercontent 对同名 jar 有缓存，版本号不变内容变了会拿到旧包 → sha256 不符
         String dl = m.url + (m.url.indexOf('?') >= 0 ? "&" : "?")
@@ -409,6 +468,47 @@ public final class ModuleManager {
     }
 
     // ---------------- 工具 ----------------
+
+    private static String appVersion(Context c) {
+        try {
+            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return pi.versionName == null ? "" : pi.versionName;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** "3.16.10" >= "3.16.9"，逐段数字比较；min 为空视为不满足。 */
+    private static boolean atLeast(String v, String min) {
+        if (v == null || min == null || min.length() == 0) return false;
+        String[] a = v.split("\\.");
+        String[] b = min.split("\\.");
+        int n = Math.max(a.length, b.length);
+        for (int i = 0; i < n; i++) {
+            int x = i < a.length ? parseIntSafe(a[i]) : 0;
+            int y = i < b.length ? parseIntSafe(b[i]) : 0;
+            if (x != y) return x > y;
+        }
+        return true;
+    }
+
+    private static int parseIntSafe(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9].*$", ""));
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private static byte[] readFile(File f) throws IOException {
+        InputStream in = new FileInputStream(f);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        in.close();
+        return bos.toByteArray();
+    }
 
     public static String sha256(File f) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");

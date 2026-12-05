@@ -85,6 +85,18 @@ export KS_PASS='签名口令'
 
 ## 版本记录
 
+## 模块加密
+
+模块可以打成 `.pmod`：`PENFIXM1` + 12 字节 IV + AES-GCM 密文。密钥 = `SHA-256(本机 secret || APK 签名证书 SHA-256 || "v1")`，secret 只存在 `~/.config/penfix/module_secret`，构建时注入 `build/gen`，不进仓库/源码包。
+
+`index.json` 里每个模块可带：
+
+```json
+"enc": {"file": "music-13.pmod", "size": 18316, "sha256": "…", "min_host": "3.16.10"}
+```
+
+宿主 ≥ 3.16.10 优先拉 `enc.file`，装的时候验密文 sha 再解密；旧宿主只认 `file` 的明文 jar，不受影响。构建模块时 `build_module.sh` 会自动生成 `.pmod`，`tools/encrypt_module.py` 可单独加密。
+
 完整说明见 [Releases](https://github.com/uuuuuu105/t503Pen-fix/releases)，每个 tag 都有对应 APK。
 
 版本号约定：有新功能才进 `x.y`；只修 bug 的补丁版在版本号后追加 `.n`（`3.7.1`、`3.7.2`…），versionCode 照常递增。

@@ -66,6 +66,26 @@ open('build/AndroidManifest.xml', 'w', encoding='utf-8').write(s)
 PY
 
 "$BT/aapt2" compile --dir app/src/main/res -o build/res.zip
+# 模块加密密钥：只存在本机 ~/.config/penfix/module_secret，生成到 build/，不进仓库/源码包
+python3 - <<'PY'
+import os, secrets
+p = os.path.expanduser('~/.config/penfix/module_secret')
+os.makedirs(os.path.dirname(p), exist_ok=True)
+if not os.path.exists(p) or len(open(p).read().strip()) < 64:
+    open(p, 'w').write(secrets.token_hex(32) + "\n")
+sec = bytes.fromhex(open(p).read().strip())
+vals = ','.join(str(b ^ 0x5A) for b in sec)
+os.makedirs('build/gen/com/penfix', exist_ok=True)
+open('build/gen/com/penfix/ModuleKey.java', 'w').write(
+    'package com.penfix;\n\npublic final class ModuleKey {\n'
+    '    private static final int[] X = {%s};\n\n'
+    '    public static byte[] secret() {\n'
+    '        byte[] o = new byte[X.length];\n'
+    '        for (int i = 0; i < X.length; i++) o[i] = (byte) (X[i] ^ 0x5A);\n'
+    '        return o;\n'
+    '    }\n}\n' % vals)
+PY
+
 "$BT/aapt2" link -o build/base.apk -I "$AJ" \
   --manifest build/AndroidManifest.xml --java build/gen \
   --min-sdk-version 24 --target-sdk-version 33 \
@@ -76,7 +96,7 @@ PY
 java -jar "$CACHE/ecj.jar" -1.8 -source 1.8 -target 1.8 -encoding UTF-8 \
   -bootclasspath "$AJ" -cp "$AJ" -nowarn -proceedOnError \
   -d build/classes \
-  $(find app/src/main/java -name '*.java') build/gen/com/penfix/R.java
+  $(find app/src/main/java -name '*.java') build/gen/com/penfix/R.java build/gen/com/penfix/ModuleKey.java
 
 "$BT/d8" --min-api 24 --lib "$AJ" --output build/dex $(find build/classes -name '*.class')
 

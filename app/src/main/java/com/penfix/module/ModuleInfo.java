@@ -15,6 +15,12 @@ public final class ModuleInfo {
     public String sha256 = "";
     /** 远端下载地址（本地安装为空） */
     public String url = "";
+    /** 加密包（可选）：file/size/sha256/min_host，老宿主忽略 */
+    public String encFile = "";
+    public String encUrl = "";
+    public long encSize = 0;
+    public String encSha256 = "";
+    public String encMinHost = "";
 
     /** 已安装时的本地 jar */
     public File jar;

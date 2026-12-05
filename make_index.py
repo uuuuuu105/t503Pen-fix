@@ -20,7 +20,7 @@ for name in sorted(os.listdir(DIST)):
     if mid in best and best[mid]["version"] >= ver:
         continue
     h = hashlib.sha256(open(path, "rb").read()).hexdigest()
-    best[mid] = {
+    entry = {
         "id": mid,
         "name": meta.get("name", mid),
         "version": ver,
@@ -29,6 +29,15 @@ for name in sorted(os.listdir(DIST)):
         "size": os.path.getsize(path),
         "sha256": h,
     }
+    pmod = os.path.join(DIST, "%s-%s.pmod" % (mid, ver))
+    if os.path.exists(pmod):
+        entry["enc"] = {
+            "file": os.path.basename(pmod),
+            "size": os.path.getsize(pmod),
+            "sha256": hashlib.sha256(open(pmod, "rb").read()).hexdigest(),
+            "min_host": "3.16.10",
+        }
+    best[mid] = entry
 
 out = {"modules": [best[k] for k in sorted(best)]}
 open(os.path.join(DIST, "index.json"), "w", encoding="utf-8").write(

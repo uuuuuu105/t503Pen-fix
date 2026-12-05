@@ -47,5 +47,11 @@ PY
 echo "[3/3] 打包"
 rm -f "$DIST/$ID-$VER.jar"
 ( cd "$OUT" && zip -q "$DIST/$ID-$VER.jar" classes.dex module.json )
+# 同时出加密包：密钥只在本机，源码/仓库里都没有
+if [ -f "$HOME/.config/penfix/module_secret" ]; then
+  python3 "$HERE/tools/encrypt_module.py" "$DIST/$ID-$VER.jar" "$DIST/$ID-$VER.pmod"
+else
+  echo "  (跳过加密：没有 ~/.config/penfix/module_secret)"
+fi
 python3 "$HERE/make_index.py"
 echo "OK -> $DIST/$ID-$VER.jar"
