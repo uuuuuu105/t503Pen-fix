@@ -17,6 +17,7 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 | id | 名称 | 最新 | 类型 | 直接下载 |
 |---|---|---|---|---|
 | `music` | 音乐 | **v13** | 悬浮窗（OverlayModule）+ 歌单页 + 三种样式过渡 | [music-13.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/music-13.jar) · 18280 B · `6ad87f8f…` |
+| `netlogin` | 网易云登录 | **v1** | 页面（Module）：扫码 / 手机号 / 短信登录，Cookie 校验与导出，取流和歌词预览 | [netlogin-1.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/netlogin-1.jar) · 30094 B · `b7b40e09…` |
 | `quick` | 快捷悬浮窗 | **v1** | 独立悬浮窗（WindowModule）+ 抬笔/映射开关 | [quick-1.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/quick-1.jar) · 4683 B · `a4e99022…` |
 | `notes` | 便签 | v2 | 页面（Module） | [notes-2.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/notes-2.jar) · 3661 B · `0625afc0…` |
 
@@ -24,6 +25,7 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 
 | 模块 | 最低宿主 |
 |---|---|
+| netlogin v1 | 3.16.10（`NetEase` 加密存储） |
 | quick v1 | 3.16.9（`WindowModule`） |
 | music v13 | 3.16.8（封面补拉 + 圆钮样式） |
 | music v9–v11 | 3.16.0 |

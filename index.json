@@ -16,6 +16,21 @@
    }
   },
   {
+   "id": "netlogin",
+   "name": "网易云登录",
+   "version": 1,
+   "entry": "com.penfix.modules.netlogin.NeteaseLoginModule",
+   "file": "netlogin-1.jar",
+   "size": 30094,
+   "sha256": "b7b40e09678a79a0ec72097d7e77443bffc81979268fc14e22b9cea904a88349",
+   "enc": {
+    "file": "netlogin-1.pmod",
+    "size": 30130,
+    "sha256": "b7da84725dd62346f794f317a2c78681850345c206d685a0c5b4b11cf894423a",
+    "min_host": "3.16.10"
+   }
+  },
+  {
    "id": "notes",
    "name": "便签",
    "version": 2,
