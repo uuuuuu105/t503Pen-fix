@@ -17,12 +17,14 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 | id | 名称 | 最新 | 类型 | 直接下载 |
 |---|---|---|---|---|
 | `music` | 音乐 | **v13** | 悬浮窗（OverlayModule）+ 歌单页 + 三种样式过渡 | [music-13.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/music-13.jar) · 18280 B · `6ad87f8f…` |
+| `quick` | 快捷悬浮窗 | **v1** | 独立悬浮窗（WindowModule）+ 抬笔/映射开关 | [quick-1.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/quick-1.jar) · 4519 B · `d715c06e…` |
 | `notes` | 便签 | v2 | 页面（Module） | [notes-2.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/notes-2.jar) · 3661 B · `0625afc0…` |
 
 历史版本都在本分支根目录：`music-1.jar` … `music-13.jar`。版本要求：
 
 | 模块 | 最低宿主 |
 |---|---|
+| quick v1 | 3.16.9（`WindowModule`） |
 | music v13 | 3.16.8（封面补拉 + 圆钮样式） |
 | music v9–v11 | 3.16.0 |
 | music v6–v8 | 3.15.2 |

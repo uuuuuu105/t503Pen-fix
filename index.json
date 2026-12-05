@@ -17,6 +17,15 @@
    "file": "notes-2.jar",
    "size": 3661,
    "sha256": "0625afc01dec961bf97b465038bfa23dbb164cf01fd3703974ead54d5956d893"
+  },
+  {
+   "id": "quick",
+   "name": "快捷悬浮窗",
+   "version": 1,
+   "entry": "com.penfix.modules.quick.QuickModule",
+   "file": "quick-1.jar",
+   "size": 4519,
+   "sha256": "d715c06eedcdffccbe1dddcefc7709478d7e51277d8dc9f0c5a65b0c436f3b59"
   }
  ]
 }
