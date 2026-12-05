@@ -173,6 +173,8 @@ public class FloatingService extends Service {
     private int panelWidth;
 
     private boolean expanded = false;
+    /** 运行中的实例，模块要改自己的高度时用它请求窗口重排。 */
+    private static FloatingService inst;
     private FrostedGlass glass;
     private BallDrawable ball;
     private View grpPenfix, grpKb, grpArea;
@@ -197,6 +199,7 @@ public class FloatingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        inst = this;
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         device = sp.getString(KEY_DEVICE, "/dev/input/event17");
         timeoutSec = sp.getString(KEY_TIMEOUT, ScriptRunner.DEFAULT_TIMEOUT);
@@ -240,8 +243,21 @@ public class FloatingService extends Service {
         return START_STICKY;
     }
 
+    /** 模块内部改了高度（折叠/展开）后调用，让 WindowManager 一帧内跟上。 */
+    public static void relayoutNow() {
+        final FloatingService s = inst;
+        if (s == null) return;
+        s.ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (s.root != null) s.relayout(s.expanded);
+            }
+        });
+    }
+
     @Override
     public void onDestroy() {
+        if (inst == this) inst = null;
         try {
             if (stateRx != null) unregisterReceiver(stateRx);
         } catch (Throwable ignored) {
@@ -448,6 +464,7 @@ public class FloatingService extends Service {
             if (rowMusic != null) rowMusic.setVisibility(View.GONE);
             musicSlot.setVisibility(View.VISIBLE);
             overlayMod.mount(this, musicSlot);
+            applyMusicFold(!expanded);
         } catch (Throwable t) {
             overlayMod = null;
             musicSlot.removeAllViews();
@@ -762,6 +779,7 @@ public class FloatingService extends Service {
     private void setExpanded(final boolean on, boolean animate) {
         if (expanded == on && !animating) return;
         expanded = on;
+        applyMusicFold(!on);
         if (on) hideBubble();
         if (dialChev != null) {
             dialChev.animate().rotation(on ? 180f : 0f).setDuration(220)
@@ -1027,6 +1045,16 @@ public class FloatingService extends Service {
         blp.height = bubbleTargetH();
         bubble.setLayoutParams(blp);
         relayout(expanded);
+    }
+
+    /** 音乐模块可选实现 setFolded(boolean)；胶囊收起时让它折成细条，展开时还原。 */
+    private void applyMusicFold(boolean folded) {
+        if (overlayMod == null) return;
+        try {
+            overlayMod.getClass().getMethod("setFolded", boolean.class)
+                    .invoke(overlayMod, folded);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void startTicker() {
