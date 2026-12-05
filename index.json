@@ -3,11 +3,11 @@
   {
    "id": "music",
    "name": "音乐",
-   "version": 9,
+   "version": 10,
    "entry": "com.penfix.modules.music.MusicModule",
-   "file": "music-9.jar",
-   "size": 15352,
-   "sha256": "b63621dedd9d6dd8bcd783d13a5f6e001d93fe3b6d22f65cf0a279fcbfcc3c25"
+   "file": "music-10.jar",
+   "size": 17759,
+   "sha256": "e3696b88e6dbf473e70be202a6cda58f99bd48a4b1de578a8d2634ff4dce9cdc"
   },
   {
    "id": "notes",
