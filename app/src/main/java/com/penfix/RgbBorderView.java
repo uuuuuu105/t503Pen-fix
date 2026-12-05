@@ -21,9 +21,25 @@ import android.view.View;
  */
 public class RgbBorderView extends View {
 
+    /**
+     * 24 段等色相步长的彩虹（最后一位重复首位，闭合无缝）。
+     *
+     * 旧版是 8 个手挑颜色，逐段插值：黄绿青这些色相天生就亮
+     * （相对亮度 L = 0.2126R' + 0.7152G' + 0.0722B'，R' 是 sRGB 反伽马后的线性值），
+     * 纯黄的 L 能到 0.93，而红紫只有 0.24，差了近 4 倍。
+     * 整圈转起来，那块高亮区扫过去就像带子里有个东西在游。
+     *
+     * 这里每个 stop 都做了亮度归一，目标 L≈0.38：
+     *  - 天生偏亮的黄绿青：按 V = (L* / L)^(1/2.2) 压暗
+     *  - 天生偏暗的蓝紫：最多混入 55% 白提亮
+     * 归一下来最亮/最暗从 3.7 倍压到 1.8 倍，整圈亮度基本平。
+     */
     private static final int[] RAINBOW = {
-            0xFFFF3B30, 0xFFFF9500, 0xFFFFE100, 0xFF34C759,
-            0xFF00E5FF, 0xFF0A84FF, 0xFFAF52DE, 0xFFFF2D55, 0xFFFF3B30
+            0xFFFF7F7F, 0xFFFF8259, 0xFFFF850B, 0xFFD19D00, 0xFFAAAA00, 0xFF86B300,
+            0xFF5DBA00, 0xFF2FBE00, 0xFF00BF00, 0xFF00BF30, 0xFF00BD5F, 0xFF00BB8C,
+            0xFF00B7B7, 0xFF00B2ED, 0xFF55AAFF, 0xFF83A2FF, 0xFF8C8CFF, 0xFFA98CFF,
+            0xFFC68CFF, 0xFFDF7FFF, 0xFFFF66FF, 0xFFFF70DB, 0xFFFF77BB, 0xFFFF7C9C,
+            0xFFFF7F7F
     };
 
     private final Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -54,6 +70,9 @@ public class RgbBorderView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         core.setStyle(Paint.Style.FILL);
         glow.setStyle(Paint.Style.FILL);
+        // 8 位通道的扫描渐变本来就有马赫带，旋转时那些条纹看着也在爬，开抖动压掉
+        core.setDither(true);
+        glow.setDither(true);
     }
 
     /** on=false 时彻底不画、不重绘，省电。 */
@@ -112,8 +131,9 @@ public class RgbBorderView extends View {
 
         // 用「外圈减内圈」的环，整条带子都在 View 里面，不靠裁剪。
         // 之前把描边中心压在边界上，外侧半圈被裁掉，左右两侧和圆角就会缺。
-        glow.setAlpha(70);
-        canvas.drawPath(buildRing(ringGlow, widthPx * 3f), glow);
+        // 辉光别太狠：原来 3 倍宽、alpha 70，亮色段光晕明显比暗色段厚，也跟着一起游
+        glow.setAlpha(46);
+        canvas.drawPath(buildRing(ringGlow, widthPx * 2.4f), glow);
 
         core.setAlpha(255);
         canvas.drawPath(buildRing(ringCore, widthPx), core);

@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.11.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.5) | 灯带 24 段等亮度彩虹，去掉高亮游斑 |
 | [v3.11.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.4) | 灯带角度累加，改速度不跳变、持续循环 |
 | [v3.11.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.3) | 灯带改内环填充，四边/圆角不再被裁 |
 | [v3.11.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.2) | 灯带贴边：描边压在外沿，外半圈裁掉，不再露底板 |
