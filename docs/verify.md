@@ -9,7 +9,7 @@ aapt2 dump badging PenFix-v3.16.apk | head -1
 
 # 2. 签名（应始终是同一张证书，保证能覆盖安装）
 apksigner verify --print-certs PenFix-v3.16.apk | grep SHA-256
-# 3c73507b9ed0b325b4b4668c871cae91fb2a1fda8857abba83c6cc4715e4366
+# 3c73507b9ed0b325b4b4668c871cae91fb12a1fda8857abba83c6cc4715e4366
 
 # 3. 和 Release 资产比对
 sha256sum PenFix-v3.16.apk

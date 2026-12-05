@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.29", "内部改进与稳定性修复");
         NOTES.put("3.16.28", "内部改进与稳定性修复");
         NOTES.put("3.16.27", "内部改进与稳定性修复");
         NOTES.put("3.16.26", "编辑器：取消画布平移边界，放大后可向任意方向拖动；内部改进与稳定性修复");

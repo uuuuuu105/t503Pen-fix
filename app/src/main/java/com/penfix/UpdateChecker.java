@@ -40,7 +40,7 @@ public final class UpdateChecker {
 
     static final String API = "https://api.github.com/repos/uuuuuu105/t503Pen-fix/releases/latest";
     /** APK 签名证书 SHA-256，改签名就必须同步改这里，否则更新会被自己拒掉。 */
-    static final String CERT_SHA256 = "3c73507b9ed0b325b4b4668c871cae91fb2a1fda8857abba83c6cc4715e4366";
+    static final String CERT_SHA256 = "3c73507b9ed0b325b4b4668c871cae91fb12a1fda8857abba83c6cc4715e4366";
     static final String DIR = "updates";
     /** 自定义更新源前缀，例如 https://gh-proxy.com ；留空走官方。 */
     public static final String P_BASE = "update_base";
