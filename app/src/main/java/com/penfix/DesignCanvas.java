@@ -12,6 +12,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 
 import java.io.InputStream;
@@ -46,16 +47,65 @@ public class DesignCanvas extends View {
     private int dw = 320, dh = 200;
     private boolean grid = true;
     private float k = 1f, ox, oy;
+    /** 视图缩放（1=适配画布），pan 是相对居中位置的额外像素平移。 */
+    private float zoom = 1f, panX, panY;
+    private float fitK = 1f, fitOx, fitOy;
     private final float density;
+    private final ScaleGestureDetector scaler;
 
     private int mode; // 0 无 1 移动 2 缩放
     private float downX, downY, startX, startY, startW, startH, nodeX, nodeY;
-    private boolean moved, undoPushed;
+    private float resizeX, resizeY;
+    private boolean moved, undoPushed, transforming;
 
     public DesignCanvas(Context c) {
         super(c);
         density = c.getResources().getDisplayMetrics().density;
         stroke.setStyle(Paint.Style.STROKE);
+        scaler = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScaleBegin(ScaleGestureDetector d) {
+                transforming = true;
+                mode = 0;
+                moved = false;
+                return fitK > 0;
+            }
+
+            @Override
+            public boolean onScale(ScaleGestureDetector d) {
+                if (fitK <= 0) return true;
+                float oldK = fitK * zoom;
+                float fx = d.getFocusX();
+                float fy = d.getFocusY();
+                // 焦点下的设计坐标在缩放前后保持不动，同时把双指平移带进来
+                float dx = (fx - (fitOx + panX)) / oldK;
+                float dy = (fy - (fitOy + panY)) / oldK;
+                zoom = clamp(zoom * d.getScaleFactor(), 1f, 8f);
+                panX = fx - fitOx - dx * fitK * zoom;
+                panY = fy - fitOy - dy * fitK * zoom;
+                clampPan();
+                invalidate();
+                return true;
+            }
+
+            @Override
+            public void onScaleEnd(ScaleGestureDetector d) {
+                transforming = false;
+            }
+        });
+        scaler.setQuickScaleEnabled(false);
+    }
+
+    /** 复位到适配画布，双击/按钮用。 */
+    public void resetView() {
+        zoom = 1f;
+        panX = 0f;
+        panY = 0f;
+        invalidate();
+    }
+
+    public float zoom() {
+        return zoom;
     }
 
     public void setListener(Listener l) {
@@ -72,6 +122,9 @@ public class DesignCanvas extends View {
             n.y = Math.max(0, Math.min(n.y, dh - n.h));
         }
         selected = null;
+        zoom = 1f;
+        panX = 0f;
+        panY = 0f;
         invalidate();
     }
 
@@ -87,6 +140,9 @@ public class DesignCanvas extends View {
         nodes.clear();
         if (list != null) nodes.addAll(list);
         selected = null;
+        zoom = 1f;
+        panX = 0f;
+        panY = 0f;
         invalidate();
     }
 
@@ -169,9 +225,13 @@ public class DesignCanvas extends View {
         float s = Math.min(sx, sy);
         if (s <= 0) return;
         s = Math.min(s, 2.6f);
-        k = s * density;
-        ox = (getWidth() - dw * k) / 2f;
-        oy = (getHeight() - dh * k) / 2f;
+        fitK = s * density;
+        fitOx = (getWidth() - dw * fitK) / 2f;
+        fitOy = (getHeight() - dh * fitK) / 2f;
+        clampPan();
+        k = fitK * zoom;
+        ox = fitOx + panX;
+        oy = fitOy + panY;
 
         c.save();
         c.translate(ox, oy);
@@ -227,6 +287,10 @@ public class DesignCanvas extends View {
 
     private void drawNode(Canvas c, DesignNode n) {
         RectF r = new RectF(n.x, n.y, n.x + n.w, n.y + n.h);
+        c.save();
+        if (n.rotation != 0f) {
+            c.rotate(n.rotation, r.centerX(), r.centerY());
+        }
         switch (n.type) {
             case DesignNode.RECT: {
                 p.setStyle(Paint.Style.FILL);
@@ -347,6 +411,7 @@ public class DesignCanvas extends View {
             default:
                 break;
         }
+        c.restore();
     }
 
     private float ty(float cy) {
@@ -383,6 +448,10 @@ public class DesignCanvas extends View {
 
     private void drawSelection(Canvas c, DesignNode n) {
         int accent = Theme.accent(getContext());
+        c.save();
+        if (n.rotation != 0f) {
+            c.rotate(n.rotation, n.x + n.w / 2f, n.y + n.h / 2f);
+        }
         stroke.setStrokeWidth(1.1f);
         stroke.setColor(accent);
         stroke.setPathEffect(new DashPathEffect(new float[]{4, 3}, 0));
@@ -402,25 +471,45 @@ public class DesignCanvas extends View {
         c.drawCircle(n.x + n.w, n.y, 1.8f, p);
         c.drawCircle(n.x, n.y + n.h, 1.8f, p);
         c.drawCircle(n.x + n.w, n.y + n.h, 2.4f, p);
+        c.restore();
     }
 
     // ---------------- 触摸 ----------------
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        scaler.onTouchEvent(e);
+
+        // 双指期间不进入单指选中/拖动；等所有手指抬起后重新按下再操作。
+        if (transforming || e.getPointerCount() > 1) {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP
+                    || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                transforming = false;
+                mode = 0;
+            }
+            return true;
+        }
+
         float dx = (e.getX() - ox) / k;
         float dy = (e.getY() - oy) / k;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (selected != null && near(selected.x + selected.w, selected.y + selected.h, dx, dy, 16)) {
-                    mode = 2;
-                    downX = dx;
-                    downY = dy;
-                    startW = selected.w;
-                    startH = selected.h;
-                    moved = false;
-                    undoPushed = false;
-                    return true;
+                mode = 0;
+                moved = false;
+                undoPushed = false;
+                if (selected != null) {
+                    float[] lp = localPoint(selected, dx, dy);
+                    if (near(lp[0], lp[1], selected.x + selected.w,
+                            selected.y + selected.h, 16)) {
+                        mode = 2;
+                        downX = dx;
+                        downY = dy;
+                        startW = selected.w;
+                        startH = selected.h;
+                        resizeX = selected.x;
+                        resizeY = selected.y;
+                        return true;
+                    }
                 }
                 DesignNode hit = hitTest(dx, dy);
                 if (hit != null) {
@@ -430,13 +519,19 @@ public class DesignCanvas extends View {
                     downY = dy;
                     nodeX = hit.x;
                     nodeY = hit.y;
-                    moved = false;
-                    undoPushed = false;
                     return true;
                 }
                 select(null);
                 mode = 0;
                 return true;
+
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_POINTER_UP:
+                // 第二根手指落下/抬起时，丢掉单指拖动状态，避免抬指后跳一下。
+                mode = 0;
+                moved = false;
+                return true;
+
             case MotionEvent.ACTION_MOVE:
                 if (mode == 0 || selected == null) return true;
                 float ax = dx - downX, ay = dy - downY;
@@ -451,12 +546,34 @@ public class DesignCanvas extends View {
                 if (mode == 1) {
                     selected.x = clamp(nodeX + ax, 0, dw - selected.w);
                     selected.y = clamp(nodeY + ay, 0, dh - selected.h);
-                } else {
+                } else if (selected.rotation == 0f) {
                     selected.w = clamp(startW + ax, 8, dw - selected.x);
                     selected.h = clamp(startH + ay, 6, dh - selected.y);
+                } else {
+                    // 旋转后按节点本地轴缩放：把屏幕位移投到旋转坐标系，
+                    // 并保持本地左上角在世界坐标里不动。
+                    double rad = Math.toRadians(selected.rotation);
+                    float cos = (float) Math.cos(rad);
+                    float sin = (float) Math.sin(rad);
+                    float lx = ax * cos + ay * sin;
+                    float ly = -ax * sin + ay * cos;
+                    float nw = clamp(startW + lx, 8, dw);
+                    float nh = clamp(startH + ly, 6, dh);
+
+                    float scx = resizeX + startW / 2f;
+                    float scy = resizeY + startH / 2f;
+                    float anchorX = scx + (-startW / 2f) * cos - (-startH / 2f) * sin;
+                    float anchorY = scy + (-startW / 2f) * sin + (-startH / 2f) * cos;
+                    float ncx = anchorX + (nw / 2f) * cos - (nh / 2f) * sin;
+                    float ncy = anchorY + (nw / 2f) * sin + (nh / 2f) * cos;
+                    selected.w = nw;
+                    selected.h = nh;
+                    selected.x = ncx - nw / 2f;
+                    selected.y = ncy - nh / 2f;
                 }
                 invalidate();
                 return true;
+
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (moved) changed();
@@ -466,11 +583,39 @@ public class DesignCanvas extends View {
         return super.onTouchEvent(e);
     }
 
+    private void clampPan() {
+        if (getWidth() <= 0 || getHeight() <= 0 || fitK <= 0) return;
+        if (zoom <= 1.001f) {
+            panX = 0f;
+            panY = 0f;
+            return;
+        }
+        float maxX = Math.max(0f, (dw * fitK * zoom - getWidth()) / 2f + 18 * density);
+        float maxY = Math.max(0f, (dh * fitK * zoom - getHeight()) / 2f + 18 * density);
+        panX = Math.max(-maxX, Math.min(maxX, panX));
+        panY = Math.max(-maxY, Math.min(maxY, panY));
+    }
+
+    /** 屏幕坐标转节点本地坐标（绕中心反向旋转）。 */
+    private static float[] localPoint(DesignNode n, float x, float y) {
+        if (n.rotation == 0f) return new float[]{x, y};
+        double rad = Math.toRadians(n.rotation);
+        float cos = (float) Math.cos(rad);
+        float sin = (float) Math.sin(rad);
+        float cx = n.x + n.w / 2f;
+        float cy = n.y + n.h / 2f;
+        float dx = x - cx;
+        float dy = y - cy;
+        return new float[]{cx + dx * cos + dy * sin, cy - dx * sin + dy * cos};
+    }
+
     private DesignNode hitTest(float x, float y) {
         for (int i = nodes.size() - 1; i >= 0; i--) {
             DesignNode n = nodes.get(i);
             if (fullBleed(n)) continue; // 整块背景不参与点选，避免一拖就动整张画布
-            if (x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h) return n;
+            float[] lp = localPoint(n, x, y);
+            if (lp[0] >= n.x && lp[0] <= n.x + n.w
+                    && lp[1] >= n.y && lp[1] <= n.y + n.h) return n;
         }
         return null;
     }

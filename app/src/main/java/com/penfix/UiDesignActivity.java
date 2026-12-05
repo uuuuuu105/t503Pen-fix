@@ -226,6 +226,13 @@ public class UiDesignActivity extends Activity {
         });
         actionRow.addView(gridBtn);
 
+        actionRow.addView(action("复位", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                canvas.resetView();
+            }
+        }));
+
         actionRow.addView(action("清空", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -281,7 +288,7 @@ public class UiDesignActivity extends Activity {
         propPanel.addView(h2, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
 
         hintView = new TextView(this);
-        hintView.setText("拖动移动 · 右下角圆点缩放 · 属性栏改样式");
+        hintView.setText("拖动移动 · 双指缩放 · 右下角圆点缩放 · 属性栏改样式");
         hintView.setTextSize(9.5f);
         hintView.setTextColor(Theme.sub(this));
         hintView.setGravity(Gravity.CENTER);
@@ -325,12 +332,13 @@ public class UiDesignActivity extends Activity {
         propRow2.removeAllViews();
         if (n == null) {
             propPanel.setVisibility(View.INVISIBLE);
-            hintView.setText("拖动移动 · 右下角圆点缩放 · 属性栏改样式");
+            hintView.setText("拖动移动 · 双指缩放 · 右下角圆点缩放 · 属性栏改样式");
             return;
         }
         propPanel.setVisibility(View.VISIBLE);
         hintView.setText(typeName(n.type) + " · " + Math.round(n.w) + "×" + Math.round(n.h)
-                + " @" + Math.round(n.x) + "," + Math.round(n.y));
+                + " @" + Math.round(n.x) + "," + Math.round(n.y)
+                + " · " + Math.round(n.rotation) + "°");
 
         if (n.type != DesignNode.IMAGE && n.type != DesignNode.TOGGLE && n.type != DesignNode.PROGRESS
                 && n.type != DesignNode.LINE) {
@@ -441,6 +449,19 @@ public class UiDesignActivity extends Activity {
                 }
             }));
         }
+        propRow2.addView(action("旋转", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final DesignNode s = canvas.selected();
+                if (s == null) return;
+                editNumber("旋转角度 0–360°", s.rotation, 0, 360, new NumberPick() {
+                    @Override
+                    public void onPick(float v) {
+                        s.rotation = v;
+                    }
+                });
+            }
+        }));
         propRow2.addView(action("位置", new View.OnClickListener() {
             @Override
             public void onClick(View v) {

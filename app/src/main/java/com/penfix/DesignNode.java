@@ -32,6 +32,7 @@ public class DesignNode {
     public boolean on = true;  // 开关
     public float progress = 0.5f;
     public float stroke;
+    public float rotation;      // 角度，绕节点中心顺时针
     public String imageUri = "";
 
     public DesignNode(int type, float x, float y, float w, float h) {
@@ -54,6 +55,7 @@ public class DesignNode {
         n.on = on;
         n.progress = progress;
         n.stroke = stroke;
+        n.rotation = rotation;
         n.imageUri = imageUri;
         return n;
     }
@@ -75,6 +77,7 @@ public class DesignNode {
         o.put("on", on);
         o.put("p", round(progress));
         o.put("st", round(stroke));
+        o.put("rot", round(rotation));
         o.put("img", imageUri == null ? "" : imageUri);
         return o;
     }
@@ -93,6 +96,7 @@ public class DesignNode {
         n.on = o.optBoolean("on", true);
         n.progress = (float) o.optDouble("p", 0.5);
         n.stroke = (float) o.optDouble("st", 0);
+        n.rotation = (float) o.optDouble("rot", 0);
         n.imageUri = o.optString("img", "");
         return n;
     }
