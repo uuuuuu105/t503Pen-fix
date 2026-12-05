@@ -74,7 +74,7 @@ public class MusicWatcher extends NotificationListenerService {
         onNotificationPosted(sbn);
     }
 
-    static void refreshIfConnected() {
+    public static void refreshIfConnected() {
         MusicWatcher w = inst;
         if (w != null) w.refresh();
     }
@@ -87,15 +87,26 @@ public class MusicWatcher extends NotificationListenerService {
             List<MediaController> list = msm.getActiveSessions(
                     new ComponentName(this, MusicWatcher.class));
             MediaController pick = null;
+            String want = Music.srcPkg(this);   // 单选取值；空串=自动
             if (list != null) {
-                for (MediaController m : list) {
-                    PlaybackState st = m.getPlaybackState();
-                    if (st != null && st.getState() == PlaybackState.STATE_PLAYING) {
-                        pick = m;
-                        break;
+                if (want.length() == 0) {
+                    for (MediaController m : list) {
+                        PlaybackState st = m.getPlaybackState();
+                        if (st != null && st.getState() == PlaybackState.STATE_PLAYING) {
+                            pick = m;
+                            break;
+                        }
                     }
+                    if (pick == null && !list.isEmpty()) pick = list.get(0);
+                } else {
+                    for (MediaController m : list) {
+                        if (want.equals(m.getPackageName())) {
+                            pick = m;
+                            break;
+                        }
+                    }
+                    // 选定的 App 没在播就清空，别拿别的 App 顶上，否则单选取值等于没生效
                 }
-                if (pick == null && !list.isEmpty()) pick = list.get(0);
             }
             bind(pick);
         } catch (Throwable t) {

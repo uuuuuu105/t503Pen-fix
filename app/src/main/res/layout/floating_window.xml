@@ -70,7 +70,14 @@
                         android:visibility="invisible" />
                 </FrameLayout>
 
-                <!-- 音乐行：左边圆形封面（留声机自转），右边上一首/暂停/下一首 -->
+                <!-- 音乐模块槽位：装了 OverlayModule 的模块就挂这里，内置行让位 -->
+                <FrameLayout
+                    android:id="@+id/music_slot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <!-- 内置音乐行（模块没装时的兜底）：圆形封面 + 上一首/暂停/下一首 -->
                 <LinearLayout
                     android:id="@+id/row_music"
                     android:layout_width="match_parent"

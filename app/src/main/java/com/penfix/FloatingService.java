@@ -122,6 +122,8 @@ public class FloatingService extends Service {
     private RgbBorderView rgbBorder;
     private View header, body, rowPenfix, rowKb, dial;
     private View rowMusic;
+    private FrameLayout musicSlot;
+    private com.penfix.module.OverlayModule overlayMod;
     private DiscView musicDisc;
     private android.widget.ImageView musicPrev, musicPlay, musicNext;
     private Boolean musicPlayingShown;
@@ -249,6 +251,13 @@ public class FloatingService extends Service {
             bubbleHide = null;
         }
         ui.removeCallbacksAndMessages(null);
+        if (overlayMod != null) {
+            try {
+                overlayMod.unmount();
+            } catch (Throwable ignored) {
+            }
+            overlayMod = null;
+        }
         runner.stop(this);
         if (root != null && wm != null) {
             try {
@@ -302,6 +311,7 @@ public class FloatingService extends Service {
         rowPenfix = root.findViewById(R.id.row_penfix);
         rowKb = root.findViewById(R.id.row_kb);
         rowMusic = root.findViewById(R.id.row_music);
+        musicSlot = (FrameLayout) root.findViewById(R.id.music_slot);
         musicDisc = (DiscView) root.findViewById(R.id.music_disc);
         musicPrev = (android.widget.ImageView) root.findViewById(R.id.music_prev);
         musicPlay = (android.widget.ImageView) root.findViewById(R.id.music_play);
@@ -381,6 +391,33 @@ public class FloatingService extends Service {
         relayout(false);
         updateHud();
         MusicWatcher.refreshIfConnected();
+        mountOverlayModule();
+    }
+
+    /** 有 OverlayModule 就让位给它；没有/加载失败就退回内置那行。 */
+    private void mountOverlayModule() {
+        if (musicSlot == null) return;
+        try {
+            overlayMod = com.penfix.module.ModuleManager.loadOverlay(this);
+        } catch (Throwable t) {
+            overlayMod = null;
+        }
+        if (overlayMod == null) {
+            musicSlot.setVisibility(View.GONE);
+            if (rowMusic != null) rowMusic.setVisibility(View.VISIBLE);
+            return;
+        }
+        try {
+            if (rowMusic != null) rowMusic.setVisibility(View.GONE);
+            musicSlot.setVisibility(View.VISIBLE);
+            overlayMod.mount(this, musicSlot);
+        } catch (Throwable t) {
+            overlayMod = null;
+            musicSlot.removeAllViews();
+            musicSlot.setVisibility(View.GONE);
+            if (rowMusic != null) rowMusic.setVisibility(View.VISIBLE);
+            addEvent("音乐模块没挂上，先用内置样式");
+        }
     }
 
     /** 配色/圆角/宽度/透明度/背景图，全部来自设置页，改完发 ACTION_STYLE 立即生效。 */

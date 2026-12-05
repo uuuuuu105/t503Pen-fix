@@ -178,6 +178,33 @@ public final class ModuleManager {
 
     /** 用 DexClassLoader 实例化入口类。jar 路径在私有目录，DEX 优化产物放在 codeCache。 */
     public static Module load(Context c, ModuleInfo m) throws Exception {
+        Object o = instantiate(c, m);
+        if (!(o instanceof Module)) throw new Exception(m.entry + " 没有实现 com.penfix.module.Module");
+        return (Module) o;
+    }
+
+    /** 找第一个实现了 {@link OverlayModule} 的已装模块（悬浮窗用），没有就返回 null。 */
+    public static OverlayModule loadOverlay(Context c) {
+        for (ModuleInfo m : installed(c)) {
+            try {
+                Object o = instantiate(c, m);
+                if (o instanceof OverlayModule) return (OverlayModule) o;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    /** 指定 id 的模块是不是 OverlayModule，用来给模块页打标签。 */
+    public static boolean isOverlay(Context c, ModuleInfo m) {
+        try {
+            return instantiate(c, m) instanceof OverlayModule;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static Object instantiate(Context c, ModuleInfo m) throws Exception {
         if (m.jar == null || !m.jar.exists()) throw new Exception("jar 已丢失");
         File opt = new File(c.getCodeCacheDir(), "mod_" + m.id);
         if (!opt.exists()) opt.mkdirs();
@@ -185,9 +212,7 @@ public final class ModuleManager {
                 m.jar.getAbsolutePath(), opt.getAbsolutePath(), null,
                 Module.class.getClassLoader());
         Class<?> k = Class.forName(m.entry, true, cl);
-        Object o = k.newInstance();
-        if (!(o instanceof Module)) throw new Exception(m.entry + " 没有实现 com.penfix.module.Module");
-        return (Module) o;
+        return k.newInstance();
     }
 
     // ---------------- 远端索引 ----------------

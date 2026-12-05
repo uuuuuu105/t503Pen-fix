@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.13](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.13) | 音乐 UI 改 OverlayModule：三样式 + 来源单选；宿主加悬浮窗槽位 |
 | [v3.12](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.12) | 悬浮窗音乐行：圆形自转封面 + 上一首/暂停/下一首 |
 | [v3.11.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.5) | 灯带 24 段等亮度彩虹，去掉高亮游斑 |
 | [v3.11.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.4) | 灯带角度累加，改速度不跳变、持续循环 |
@@ -136,6 +137,16 @@ export KS_PASS='签名口令'
 - **控制**走 `AudioManager.dispatchMediaKeyEvent`，不需要任何权限，任何正在播放的 App 都吃。
 - **封面和曲名**要靠 `MediaSession`，需要用户在系统「通知使用权」里勾上 PenFix（`MusicWatcher`）。没授权时圆盘显示 ♪ 占位并压暗，点它会直接跳到授权页。
 - 授权后 `MusicWatcher` 只做一件事：挑正在播放的会话，读 metadata / playback state，转成静态状态发给悬浮窗，不碰任何通知内容、不上传。
+
+### 音乐 UI 是模块（3.13 起）
+
+界面不再写死在宿主里，`floating_window.xml` 里留了一个 `music_slot`，装到实现 `com.penfix.module.OverlayModule` 的模块时，内置行让位给模块；模块没装或加载失败就退回内置行。
+
+模块 `music` v1（`modules` 分支）：
+
+- 三套样式，长按封面轮换，存 `mod.music.style`：**唱片**（34dp 自转圆盘）/ **卡片**（36dp 方封面 + 曲名歌手）/ **紧凑**（22dp + 单行曲名，高 32dp）
+- 右侧小标签是**来源单选**：自动 → QQ → 酷狗 → Spotify → 网易 → 自动，存 `music_src`（int）。选定的 App 没在播就清空，不会拿别的 App 顶上
+- 注意：这里选的是「从哪个 App 的 MediaSession 取当前曲目」，不是抓对方歌单。安卓没有公开接口能读第三方 App 的播放队列，QQ/网易的 `getQueue()` 基本都返回空
 
 ## 已知限制
 

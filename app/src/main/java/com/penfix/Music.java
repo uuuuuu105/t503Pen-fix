@@ -23,6 +23,15 @@ public final class Music {
 
     public static final String ACTION_MUSIC = "com.penfix.action.MUSIC";
 
+    /** 歌单/曲目来源，单选取值；空串 = 跟随正在播放的那个会话。 */
+    public static final String P_SRC = "music_src";
+    public static final String[] SRC_PKG = {
+            "", "com.tencent.qqmusic", "com.kugou.android",
+            "com.spotify.music", "com.netease.cloudmusic"};
+    public static final String[] SRC_SHORT = {"自动", "QQ", "酷狗", "Spot", "网易"};
+    public static final String[] SRC_FULL = {
+            "自动（跟随正在播放）", "QQ音乐", "酷狗音乐", "Spotify", "网易云音乐"};
+
     public static volatile boolean playing;
     public static volatile boolean has;
     public static volatile String title = "";
@@ -89,8 +98,37 @@ public final class Music {
         }
     }
 
+    public static int srcIndex(Context c) {
+        try {
+            int i = c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE)
+                    .getInt(P_SRC, 0);
+            return (i < 0 || i >= SRC_PKG.length) ? 0 : i;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** 当前选中的来源包名；空串表示不限制。 */
+    public static String srcPkg(Context c) {
+        return SRC_PKG[srcIndex(c)];
+    }
+
+    public static String srcShort(Context c) {
+        return SRC_SHORT[srcIndex(c)];
+    }
+
+    /** 单选取值：点一下换下一个，存进 prefs，并让 watcher 重新挑会话。 */
+    public static int cycleSrc(Context c) {
+        int i = (srcIndex(c) + 1) % SRC_PKG.length;
+        c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE)
+                .edit().putInt(P_SRC, i).apply();
+        MusicWatcher.refreshIfConnected();
+        poke(c);
+        return i;
+    }
+
     /** 让悬浮窗重画音乐行。 */
-    static void poke(Context c) {
+    public static void poke(Context c) {
         try {
             c.sendBroadcast(new Intent(ACTION_MUSIC));
         } catch (Throwable ignored) {

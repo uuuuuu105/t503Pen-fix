@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.13", "音乐 UI 拆成 OverlayModule（悬浮窗槽位）：三样式可切，来源单选（自动/QQ/酷狗/Spotify/网易）；未装模块用内置行");
         NOTES.put("3.12", "悬浮窗新增音乐行：圆形封面自转 + 上一首/暂停/下一首；封面需通知使用权，媒体键不需要");
         NOTES.put("3.11.5", "灯带改 24 段等亮度彩虹，去掉游动的亮斑；开抖动消马赫带，辉光收敛");
         NOTES.put("3.11.4", "灯带改角度累加：改速度不再跳变、不再在 6 秒边界复位，动画持续循环");
