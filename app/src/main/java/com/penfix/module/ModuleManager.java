@@ -263,6 +263,7 @@ public final class ModuleManager {
         while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         String url = base + "/index.json?t=" + System.currentTimeMillis();
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        com.penfix.AliTls.tune(conn);
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setInstanceFollowRedirects(true);
@@ -304,6 +305,7 @@ public final class ModuleManager {
         String dl = m.url + (m.url.indexOf('?') >= 0 ? "&" : "?")
                 + "t=" + System.currentTimeMillis();
         HttpURLConnection conn = (HttpURLConnection) new URL(dl).openConnection();
+        com.penfix.AliTls.tune(conn);
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(30000);
         conn.setInstanceFollowRedirects(true);

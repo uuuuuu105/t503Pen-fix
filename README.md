@@ -92,6 +92,7 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.17](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17) | 内置 DNS 走阿里 223.5.5.5/223.6.6.6，TLS 仍按域名握手 |
 | [v3.16](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16) | 音乐条随窗口折叠（26dp 细条）+ music v6 |
 | [v3.15.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.3) | 模块 jar 下载破缓存；音乐模块 v5（宿主版本闸门） |
 | [v3.15.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.2) | 歌单补全（trackIds）、封面、悬浮窗状态跟随内置播放；模块 v4 |
@@ -168,6 +169,13 @@ export KS_PASS='签名口令'
 - 接口返回的是 `http://` 直链，代码统一改写成 `https://`（实测 CDN 206 可用，且 targetSdk 33 默认禁明文）
 
 不带 cookie 时只有免费曲目能拿到流；VIP / 版权曲目返回 `url: null`，会被跳过并继续下一首。QQ 音乐未做。
+
+## 内置 DNS（3.17 起）
+
+- 解析：`AliDns` 直接用 UDP 53 问 `223.5.5.5` / `223.6.6.6`，取 A 记录，带 5 分钟缓存；失败自动回落系统解析。
+- 连接：`AliTls` 是一个 `SSLSocketFactory`，TCP 连解析出的 IP，但 TLS 的 SNI/证书仍用原域名，`setEndpointIdentificationAlgorithm("HTTPS")` 二次校验。
+- 生效范围：更新器、模块索引/下载、网易歌单与取流、封面下载；不影响系统里其他 App。
+- 只在 `HttpsURLConnection` 上装；http 明文请求不经过它。
 
 ## Release 资产
 

@@ -231,6 +231,7 @@ public final class UpdateChecker {
 
     private static HttpURLConnection open(String u) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        AliTls.tune(c);
         c.setConnectTimeout(12000);
         c.setReadTimeout(20000);
         c.setInstanceFollowRedirects(true);

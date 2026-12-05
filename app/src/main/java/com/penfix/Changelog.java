@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.17", "内置 DNS：默认走阿里 223.5.5.5/223.6.6.6，TCP 连解析出的 IP、TLS 仍按域名握手；更新器/模块/网易共用");
         NOTES.put("3.16", "悬浮窗收起时音乐条折成 26dp 细条（封面+曲名+播放），展开还原完整样式");
         NOTES.put("3.15.3", "模块下载破缓存；音乐模块升 v5（带宿主版本闸门）");
         NOTES.put("3.15.2", "歌单按 trackIds 补全（detail 只给前 10 首）；封面进播放器；悬浮窗按钮/封面跟随内置播放");
