@@ -183,6 +183,14 @@ public class FloatingService extends Service {
     private int panelWidth;
 
     private boolean expanded = false;
+    /** 顶部吸附后的紧凑胶囊：只留原版圆钮，点一下恢复主窗。 */
+    private boolean compact = false;
+    private boolean compactWasExpanded = false;
+    private int normalW, normalH;
+    private int normalPadL, normalPadT, normalPadR, normalPadB;
+    private int normalDialGravity = Gravity.END | Gravity.CENTER_VERTICAL;
+    private View headerLeft;
+    private int compactW, compactH;
     /** 运行中的实例，模块要改自己的高度时用它请求窗口重排。 */
     private static FloatingService inst;
     private FrostedGlass glass;
@@ -225,6 +233,7 @@ public class FloatingService extends Service {
         showOverlay();
         clampBall();
         relayout(false);
+        if (ballY + winShiftY <= topInset() + dp(SNAP_TOP_DP)) enterCompact();
         startTicker();
     }
 
@@ -357,6 +366,21 @@ public class FloatingService extends Service {
         musicPlay = (android.widget.ImageView) root.findViewById(R.id.music_play);
         musicNext = (android.widget.ImageView) root.findViewById(R.id.music_next);
         bubble = (TextView) root.findViewById(R.id.bubble);
+
+        compactW = dp(64);
+        compactH = dp(48);
+        if (header instanceof ViewGroup && ((ViewGroup) header).getChildCount() > 0) {
+            headerLeft = ((ViewGroup) header).getChildAt(0);
+        }
+        if (header != null) {
+            normalPadL = header.getPaddingLeft();
+            normalPadT = header.getPaddingTop();
+            normalPadR = header.getPaddingRight();
+            normalPadB = header.getPaddingBottom();
+        }
+        if (dial != null && dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            normalDialGravity = ((FrameLayout.LayoutParams) dial.getLayoutParams()).gravity;
+        }
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -519,13 +543,16 @@ public class FloatingService extends Service {
             rgbBorder.configure(r, bw, bs / 60f, on);
         }
 
+        normalW = dp(w);
         ViewGroup.LayoutParams wlp = window.getLayoutParams();
         if (wlp != null) {
-            wlp.width = dp(w);
+            if (!compact) normalH = wlp.height;
+            wlp.width = compact ? compactW : normalW;
+            if (compact) wlp.height = compactH;
             window.setLayoutParams(wlp);
         }
-        if (lp != null) lp.width = dp(w);
-        winWidthPx = dp(w);
+        if (lp != null) lp.width = compact ? compactW : normalW;
+        winWidthPx = compact ? compactW : normalW;
 
         File f = new File(getFilesDir(), "win_bg.png");
         Bitmap bg = null;
@@ -605,6 +632,10 @@ public class FloatingService extends Service {
         bindTapToggle(header, new Runnable() {
             @Override
             public void run() {
+                if (compact) {
+                    exitCompact(true);
+                    return;
+                }
                 setExpanded(!expanded, true);
             }
         });
@@ -658,6 +689,10 @@ public class FloatingService extends Service {
         bindTapToggle(dial, new Runnable() {
             @Override
             public void run() {
+                if (compact) {
+                    exitCompact(true);
+                    return;
+                }
                 setExpanded(!expanded, true);
             }
         });
@@ -731,6 +766,7 @@ public class FloatingService extends Service {
                             if (ballY + winShiftY <= topInset() + dp(SNAP_TOP_DP)) {
                                 snapToTop(view);
                             } else {
+                                if (compact) exitCompact(false);
                                 persistPosition();
                             }
                         }
@@ -765,6 +801,7 @@ public class FloatingService extends Service {
         int to = topInset() + dp(2);
         if (from == to) {
             persistPosition();
+            enterCompact();
             return;
         }
         if (snapAnim != null) snapAnim.cancel();
@@ -783,10 +820,73 @@ public class FloatingService extends Service {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
                 persistPosition();
+                enterCompact();
             }
         });
         snapAnim = va;
         va.start();
+    }
+
+    /** 吸顶后收成只留圆钮的小胶囊；点圆钮恢复主窗。 */
+    private void enterCompact() {
+        if (compact || window == null || header == null || dial == null) return;
+        compact = true;
+        compactWasExpanded = expanded;
+        if (normalW <= 0) normalW = window.getWidth() > 0 ? window.getWidth() : dp(240);
+        if (normalH == 0) normalH = window.getHeight();
+        if (animating) {
+            animating = false;
+            if (body != null) body.animate().cancel();
+        }
+        if (body != null) body.setVisibility(View.GONE);
+        if (headerLeft != null) headerLeft.setVisibility(View.GONE);
+        header.setPadding(0, 0, 0, 0);
+        if (dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) dial.getLayoutParams();
+            dlp.gravity = Gravity.CENTER;
+            dial.setLayoutParams(dlp);
+        }
+        setWindowSize(compactW, compactH);
+    }
+
+    /** 退出顶部胶囊；open=true 表示点圆钮后直接展开主窗。 */
+    private void exitCompact(boolean open) {
+        if (!compact) return;
+        compact = false;
+        boolean want = open || compactWasExpanded;
+        if (headerLeft != null) headerLeft.setVisibility(View.VISIBLE);
+        if (header != null) {
+            header.setPadding(normalPadL, normalPadT, normalPadR, normalPadB);
+        }
+        if (dial != null && dial.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) dial.getLayoutParams();
+            dlp.gravity = normalDialGravity;
+            dial.setLayoutParams(dlp);
+        }
+        if (window != null) {
+            ViewGroup.LayoutParams wlp = window.getLayoutParams();
+            wlp.width = normalW > 0 ? normalW : dp(240);
+            if (normalH != 0) wlp.height = normalH;
+            window.setLayoutParams(wlp);
+            window.requestLayout();
+            winWidthPx = wlp.width > 0 ? wlp.width : dp(240);
+        }
+        if (body != null) body.animate().cancel();
+        animating = false;
+        expanded = false;
+        setExpanded(want, true);
+        relayout(expanded);
+    }
+
+    private void setWindowSize(int w, int h) {
+        if (window == null) return;
+        ViewGroup.LayoutParams wlp = window.getLayoutParams();
+        wlp.width = w;
+        wlp.height = h;
+        window.setLayoutParams(wlp);
+        window.requestLayout();
+        winWidthPx = w;
+        relayout(expanded);
     }
 
     private void persistPosition() {
