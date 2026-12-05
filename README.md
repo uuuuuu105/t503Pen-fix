@@ -16,14 +16,14 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 
 | id | 名称 | 最新 | 类型 | 直接下载 |
 |---|---|---|---|---|
-| `music` | 音乐 | **v12** | 悬浮窗（OverlayModule）+ 歌单页 | [music-12.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/music-12.jar) · 18096 B · `6ea71f83…` |
+| `music` | 音乐 | **v13** | 悬浮窗（OverlayModule）+ 歌单页 + 三种样式过渡 | [music-13.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/music-13.jar) · 18280 B · `6ad87f8f…` |
 | `notes` | 便签 | v2 | 页面（Module） | [notes-2.jar](https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/notes-2.jar) · 3661 B · `0625afc0…` |
 
-历史版本都在本分支根目录：`music-1.jar` … `music-12.jar`。版本要求：
+历史版本都在本分支根目录：`music-1.jar` … `music-13.jar`。版本要求：
 
 | 模块 | 最低宿主 |
 |---|---|
-| music v12 | 3.16.3（`Player.setVolume`） |
+| music v13 | 3.16.8（封面补拉 + 圆钮样式） |
 | music v9–v11 | 3.16.0 |
 | music v6–v8 | 3.15.2 |
 
@@ -34,8 +34,8 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 `index.json`：
 
 ```json
-{"modules":[{"id":"music","name":"音乐","version":12,"entry":"com.penfix.modules.music.MusicModule",
-             "file":"music-12.jar","size":18096,"sha256":"6ea71f83…"}]}
+{"modules":[{"id":"music","name":"音乐","version":13,"entry":"com.penfix.modules.music.MusicModule",
+             "file":"music-13.jar","size":18096,"sha256":"6ea71f83…"}]}
 ```
 
 - `id`：`[a-z0-9_-]{1,32}`，同 id 高版本覆盖低版本
@@ -50,7 +50,7 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 
 ```bash
 ./build_apk.sh 3.16.6 58                    # 先出宿主，模块要链接宿主的 Module / OverlayModule 接口
-./build_module.sh music 12 音乐 com.penfix.modules.music.MusicModule modules/music/v12/src
+./build_module.sh music 13 音乐 com.penfix.modules.music.MusicModule modules/music/v13/src
 ./build_module.sh notes 2 便签 com.penfix.modules.notes.NotesModule modules/notes/v2/src
 ```
 
