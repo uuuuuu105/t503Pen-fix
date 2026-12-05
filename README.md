@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.14](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.14) | PenFix 注册为 .jar 打开方式，点一下直接导入模块 |
 | [v3.13.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.13.2) | 修悬浮窗模块「打开」无反应；music v2 双接口支持页内预览 |
 | [v3.13.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.13.1) | 修卸载后无法重装（远端卡片不刷新）、模块换版清 oat、装/卸即时重挂悬浮窗 |
 | [v3.13](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.13) | 音乐 UI 改 OverlayModule：三样式 + 来源单选；宿主加悬浮窗槽位 |

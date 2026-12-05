@@ -42,6 +42,37 @@
                 android:resource="@xml/usb_device_filter" />
         </activity>
 
+        <!-- 模块导入：.jar 的「打开方式」，透明无界面，装完就退出 -->
+        <activity
+            android:name=".ModuleImportActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/java-archive" />
+                <data android:mimeType="application/x-java-archive" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:scheme="content"
+                    android:host="*"
+                    android:pathPattern=".*\.jar" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:scheme="file"
+                    android:host="*"
+                    android:pathPattern=".*\.jar" />
+            </intent-filter>
+        </activity>
+
         <!-- 更新器：只读暴露 cache/updates 里的 APK 给系统安装器 -->
         <provider
             android:name=".UpdateFileProvider"
