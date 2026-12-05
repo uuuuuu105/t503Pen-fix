@@ -92,6 +92,7 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.15.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.3) | 模块 jar 下载破缓存；音乐模块 v5（宿主版本闸门） |
 | [v3.15.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.2) | 歌单补全（trackIds）、封面、悬浮窗状态跟随内置播放；模块 v4 |
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡释放/回收动画 |
 | [v3.15](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15) | 内置网易云播放器：歌单载入 + cookie + 自己播；模块 v3 |

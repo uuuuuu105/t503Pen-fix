@@ -300,7 +300,10 @@ public final class ModuleManager {
     /** 下载并安装；进度回调在子线程。 */
     public static ModuleInfo download(Context c, ModuleInfo m, Progress p) throws Exception {
         File tmp = new File(c.getCacheDir(), "mod_" + m.id + ".part");
-        HttpURLConnection conn = (HttpURLConnection) new URL(m.url).openConnection();
+        // raw.githubusercontent 对同名 jar 有缓存，版本号不变内容变了会拿到旧包 → sha256 不符
+        String dl = m.url + (m.url.indexOf('?') >= 0 ? "&" : "?")
+                + "t=" + System.currentTimeMillis();
+        HttpURLConnection conn = (HttpURLConnection) new URL(dl).openConnection();
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(30000);
         conn.setInstanceFollowRedirects(true);
