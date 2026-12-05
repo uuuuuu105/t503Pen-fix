@@ -1,6 +1,8 @@
 package com.penfix;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -48,6 +50,7 @@ public final class NetEase {
         public String name = "";
         public String artist = "";
         public String album = "";
+        public String cover = "";
         public long durMs;
 
         public String label() {
@@ -89,37 +92,124 @@ public final class NetEase {
         out.id = id;
         out.name = p.optString("name", "歌单 " + id);
         out.cover = p.optString("coverImgUrl", "");
-        JSONArray tracks = p.optJSONArray("tracks");
-        if (tracks != null) {
-            for (int i = 0; i < tracks.length(); i++) {
-                JSONObject t = tracks.optJSONObject(i);
-                if (t == null) continue;
-                Song s = new Song();
-                s.id = t.optLong("id", 0);
-                s.name = t.optString("name", "?");
-                s.durMs = t.optLong("dt", 0);
-                JSONArray ar = t.optJSONArray("ar");
-                StringBuilder sb = new StringBuilder();
-                if (ar != null) {
-                    for (int k = 0; k < ar.length(); k++) {
-                        JSONObject a = ar.optJSONObject(k);
-                        if (a == null) continue;
-                        if (sb.length() > 0) sb.append('/');
-                        sb.append(a.optString("name", ""));
-                    }
+        out.total = p.optInt("trackCount", 0);
+
+        // v6 detail 的 tracks 现在只给前 10 首（匿名），真清单在 trackIds 里。
+        // 用 api/song/detail 按 id 批量补全，200 个一批，URL 长度安全。
+        JSONArray trackIds = p.optJSONArray("trackIds");
+        if (trackIds != null && trackIds.length() > 0) {
+            if (out.total <= 0) out.total = trackIds.length();
+            for (int off = 0; off < trackIds.length(); off += 200) {
+                int end = Math.min(off + 200, trackIds.length());
+                StringBuilder sb = new StringBuilder("[");
+                for (int i = off; i < end; i++) {
+                    JSONObject o = trackIds.optJSONObject(i);
+                    long sid = o == null ? 0 : o.optLong("id", 0);
+                    if (sid <= 0) continue;
+                    if (sb.length() > 1) sb.append(',');
+                    sb.append(sid);
                 }
-                s.artist = sb.toString();
-                JSONObject al = t.optJSONObject("al");
-                if (al != null) s.album = al.optString("name", "");
-                if (s.id > 0) out.songs.add(s);
+                sb.append(']');
+                if (sb.length() <= 2) continue;
+                try {
+                    String b = get("https://music.163.com/api/song/detail?ids=%5B"
+                            + sb.substring(1, sb.length() - 1) + "%5D", cookie(c));
+                    JSONArray songs = new JSONObject(b).optJSONArray("songs");
+                    if (songs == null) continue;
+                    for (int i = 0; i < songs.length(); i++) {
+                        Song s = parseOld(songs.optJSONObject(i));
+                        if (s != null) out.songs.add(s);
+                    }
+                } catch (Throwable ignored) {
+                    // 这一批失败就跳过去，最后还有 tracks 兜底
+                }
             }
         }
-        out.total = out.songs.size();
+
         if (out.songs.isEmpty()) {
-            JSONArray ids = p.optJSONArray("trackIds");
-            if (ids != null) out.total = ids.length();
+            JSONArray tracks = p.optJSONArray("tracks");
+            if (tracks != null) {
+                for (int i = 0; i < tracks.length(); i++) {
+                    Song s = parseNew(tracks.optJSONObject(i));
+                    if (s != null) out.songs.add(s);
+                }
+            }
         }
+        if (out.total < out.songs.size()) out.total = out.songs.size();
         return out;
+    }
+
+    /** 新版 schema（v6 detail / track/all）：ar / al.picUrl / dt。 */
+    private static Song parseNew(JSONObject t) {
+        if (t == null) return null;
+        Song s = new Song();
+        s.id = t.optLong("id", 0);
+        s.name = t.optString("name", "?");
+        s.durMs = t.optLong("dt", 0);
+        JSONArray ar = t.optJSONArray("ar");
+        StringBuilder sb = new StringBuilder();
+        if (ar != null) {
+            for (int k = 0; k < ar.length(); k++) {
+                JSONObject a = ar.optJSONObject(k);
+                if (a == null) continue;
+                if (sb.length() > 0) sb.append('/');
+                sb.append(a.optString("name", ""));
+            }
+        }
+        s.artist = sb.toString();
+        JSONObject al = t.optJSONObject("al");
+        if (al != null) {
+            s.album = al.optString("name", "");
+            s.cover = al.optString("picUrl", "");
+        }
+        return s.id > 0 ? s : null;
+    }
+
+    /** 旧版 schema（api/song/detail）：artists / album.picUrl / duration。 */
+    private static Song parseOld(JSONObject t) {
+        if (t == null) return null;
+        Song s = new Song();
+        s.id = t.optLong("id", 0);
+        s.name = t.optString("name", "?");
+        s.durMs = t.optLong("duration", 0);
+        JSONArray ar = t.optJSONArray("artists");
+        StringBuilder sb = new StringBuilder();
+        if (ar != null) {
+            for (int k = 0; k < ar.length(); k++) {
+                JSONObject a = ar.optJSONObject(k);
+                if (a == null) continue;
+                if (sb.length() > 0) sb.append('/');
+                sb.append(a.optString("name", ""));
+            }
+        }
+        s.artist = sb.toString();
+        JSONObject al = t.optJSONObject("album");
+        if (al != null) {
+            s.album = al.optString("name", "");
+            s.cover = al.optString("picUrl", "");
+        }
+        return s.id > 0 ? s : null;
+    }
+
+    /** 拉封面。图不大（几十 KB），直接读字节再按 maxPx 降采样，别整张原图进内存。 */
+    public static Bitmap bitmap(String url, int maxPx) {
+        if (url == null || url.length() == 0) return null;
+        try {
+            byte[] data = bytes(url);
+            if (data == null || data.length == 0) return null;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            int sample = 1;
+            int big = Math.max(o.outWidth, o.outHeight);
+            while (maxPx > 0 && big / sample > maxPx * 2) sample *= 2;
+            BitmapFactory.Options d = new BitmapFactory.Options();
+            d.inSampleSize = sample;
+            d.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            return BitmapFactory.decodeByteArray(data, 0, data.length, d);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** 取一条可播的直链；拿不到返回 null。先试 exhigh，失败退 standard。 */
@@ -165,6 +255,24 @@ public final class NetEase {
         if (code != 200) throw new Exception("网易 HTTP " + code);
         if (body == null || body.length() == 0) throw new Exception("网易返回空");
         return body;
+    }
+
+    private static byte[] bytes(String url) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(15000);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", UA);
+        conn.setRequestProperty("Referer", "https://music.163.com/");
+        if (conn.getResponseCode() != 200) return null;
+        InputStream in = conn.getInputStream();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        in.close();
+        conn.disconnect();
+        return bos.toByteArray();
     }
 
     private static String read(InputStream in) {

@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
@@ -155,6 +156,10 @@ public class PlayerService extends Service {
         final NetEase.Song s = Player.queue.get(Player.index);
         Player.title = s.name;
         Player.artist = s.artist;
+        // 封面：缓存命中先用，未命中先清空（别把上一首的图挂在新歌上）
+        Bitmap cached = Player.artCache.get(s.id);
+        Player.art = cached;
+        if (cached == null) loadArt(s);
         Player.preparing = true;
         Player.playing = false;
         Player.error = "";
@@ -186,6 +191,30 @@ public class PlayerService extends Service {
                 });
             }
         }, "penfix-song-url").start();
+    }
+
+    /** 封面单独一条线程，取流该多久还是多久，不被图片拖慢。 */
+    private void loadArt(final NetEase.Song s) {
+        if (s.cover == null || s.cover.length() == 0) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Bitmap b = NetEase.bitmap(s.cover, 240);
+                if (b == null) return;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!Player.active()) return;
+                        NetEase.Song now = Player.queue.get(Player.index);
+                        if (now.id != s.id) return;
+                        if (Player.artCache.size() > 24) Player.artCache.clear();
+                        Player.artCache.put(s.id, b);
+                        Player.art = b;
+                        Player.poke(PlayerService.this);
+                    }
+                });
+            }
+        }, "penfix-art").start();
     }
 
     private void playUrl(String url) {

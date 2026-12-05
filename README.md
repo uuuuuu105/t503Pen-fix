@@ -91,6 +91,9 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.15.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.2) | 歌单补全（trackIds）、封面、悬浮窗状态跟随内置播放；模块 v4 |
+| [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡释放/回收动画 |
 | [v3.15](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15) | 内置网易云播放器：歌单载入 + cookie + 自己播；模块 v3 |
 | [v3.14.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.14.1) | 音乐界面改为「默认不显示，启用模块才出现」，模块页可开关 |
 | [v3.14](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.14) | PenFix 注册为 .jar 打开方式，点一下直接导入模块 |
@@ -157,7 +160,7 @@ export KS_PASS='签名口令'
 
 模块页 → 音乐 → 打开，是一个「网易云歌单」面板：
 
-- 贴歌单链接或 id → `api/v6/playlist/detail` 拉元数据（公开歌单不需要登录）
+- 贴歌单链接或 id → `api/v6/playlist/detail` 拿 `trackIds`（detail 自带的 `tracks` 现在匿名只给前 10 首），再按 200 个一批走 `api/song/detail` 补全曲目与封面
 - 贴 `MUSIC_U=…` 那一段 cookie → 走 `AES/GCM` 存进 AndroidKeyStore，不落明文、不进日志
 - 点曲目 → `PlayerService`（前台服务 + MediaPlayer）自己播；悬浮窗那三个键在 PenFix 播放时接管
 - 接口返回的是 `http://` 直链，代码统一改写成 `https://`（实测 CDN 206 可用，且 targetSdk 33 默认禁明文）

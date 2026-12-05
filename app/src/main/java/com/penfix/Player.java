@@ -1,10 +1,12 @@
 package com.penfix;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.content.Intent;
 import android.os.Build;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -29,6 +31,10 @@ public final class Player {
     public static volatile String title = "";
     public static volatile String artist = "";
     public static volatile String error = "";
+    /** 当前曲目的封面；模块页与悬浮窗都读它，取流线程里补。 */
+    public static volatile Bitmap art;
+    /** 封面小缓存：来回切上一首/下一首不至于每次都重新下。 */
+    static final HashMap<Long, Bitmap> artCache = new HashMap<Long, Bitmap>();
 
     private Player() {
     }

@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.15.2", "歌单按 trackIds 补全（detail 只给前 10 首）；封面进播放器；悬浮窗按钮/封面跟随内置播放");
         NOTES.put("3.15.1", "气泡条改成高度释放/回收动画，状态更新时先收再放，不再硬切文字");
         NOTES.put("3.15", "网易云歌单：模块页贴链接载入、cookie 加密保存、点歌由 PenFix 自己播（PlayerService）");
         NOTES.put("3.14.1", "音乐界面默认不显示，装了并启用音乐模块才出现在悬浮窗；模块页可单独开关悬浮窗展示");
