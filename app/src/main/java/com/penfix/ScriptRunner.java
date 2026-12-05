@@ -26,6 +26,9 @@ public final class ScriptRunner {
     private String device = "/dev/input/event17";
     private volatile boolean running = false;
 
+    /** 跨进程内所有模块可读的抬笔运行态（脚本进程是同一个 App 进程起的）。 */
+    public static volatile boolean RUNNING = false;
+
     public boolean isRunning() {
         return running;
     }
@@ -119,11 +122,13 @@ public final class ScriptRunner {
                 .redirectErrorStream(true)
                 .start();
         running = true;
+        RUNNING = true;
         pump(process, listener);
     }
 
     public synchronized void stop(Context ctx) {
         running = false;
+        RUNNING = false;
         final String dev = device;
         killNow();
         new Thread(new Runnable() {
@@ -165,6 +170,7 @@ public final class ScriptRunner {
                 } catch (Exception ignored) {
                 } finally {
                     running = false;
+                    RUNNING = false;
                 }
             }
         });

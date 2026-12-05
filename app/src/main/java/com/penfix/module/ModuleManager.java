@@ -236,6 +236,49 @@ public final class ModuleManager {
         }
     }
 
+    /** 独立悬浮窗模块的实例 + id。 */
+    public static class WindowEntry {
+        public String id;
+        public WindowModule module;
+    }
+
+    /** 所有装了、且实现了 WindowModule 的模块（不管开关），宿主启动时逐个对开关。 */
+    public static List<WindowEntry> windowEntries(Context c) {
+        List<WindowEntry> out = new ArrayList<WindowEntry>();
+        for (ModuleInfo m : installed(c)) {
+            try {
+                Object o = instantiate(c, m);
+                if (o instanceof WindowModule) {
+                    WindowEntry e = new WindowEntry();
+                    e.id = m.id;
+                    e.module = (WindowModule) o;
+                    out.add(e);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return out;
+    }
+
+    /** 模块页判断要不要露「独立窗」按钮。 */
+    public static boolean isWindow(Context c, ModuleInfo m) {
+        try {
+            return instantiate(c, m) instanceof WindowModule;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static boolean windowEnabled(Context c, String id) {
+        return c.getSharedPreferences("penfix", Context.MODE_PRIVATE)
+                .getBoolean("mod." + id + ".window_on", false);
+    }
+
+    public static void setWindowEnabled(Context c, String id, boolean on) {
+        c.getSharedPreferences("penfix", Context.MODE_PRIVATE).edit()
+                .putBoolean("mod." + id + ".window_on", on).apply();
+    }
+
     /** 指定 id 的模块是不是 OverlayModule，用来给模块页打标签。 */
     public static boolean isOverlay(Context c, ModuleInfo m) {
         try {

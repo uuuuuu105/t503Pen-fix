@@ -47,6 +47,8 @@ public class FloatingService extends Service {
     public static final String ACTION_BUBBLE = "com.penfix.action.BUBBLE";
     /** 模块装/卸之后发这条，悬浮窗把槽位拆了重挂，不用重启悬浮窗。 */
     public static final String ACTION_MODULE = "com.penfix.action.MODULE";
+    /** 模块窗/其它入口请求切换抬笔，和点主窗「抬笔」行同一套逻辑。 */
+    public static final String ACTION_PEN_TOGGLE = "com.penfix.action.PEN_TOGGLE";
 
     /** 任何"该刷新了"的事件都发这条；悬浮窗不再靠定时轮询。 */
     public static final String ACTION_STATE = "com.penfix.action.STATE";
@@ -129,6 +131,12 @@ public class FloatingService extends Service {
     private View rowMusic;
     private FrameLayout musicSlot;
     private com.penfix.module.OverlayModule overlayMod;
+
+    /** 模块独立悬浮窗：id -> 壳 / 实例，宿主统一增删。 */
+    private final java.util.HashMap<String, ModuleWindowView> modWins =
+            new java.util.HashMap<String, ModuleWindowView>();
+    private final java.util.HashMap<String, com.penfix.module.WindowModule> modWinMods =
+            new java.util.HashMap<String, com.penfix.module.WindowModule>();
     private DiscView musicDisc;
     private android.widget.ImageView musicPrev, musicPlay, musicNext;
     private Boolean musicPlayingShown;
@@ -279,6 +287,7 @@ public class FloatingService extends Service {
             bubbleAnim = null;
         }
         ui.removeCallbacksAndMessages(null);
+        closeAllModuleWindows();
         if (overlayMod != null) {
             try {
                 overlayMod.unmount();
@@ -376,7 +385,10 @@ public class FloatingService extends Service {
                     updateHud();
                 } else if (ACTION_MODULE.equals(i.getAction())) {
                     remountOverlayModule();
+                    syncModuleWindows();
                     relayout(expanded);
+                } else if (ACTION_PEN_TOGGLE.equals(i.getAction())) {
+                    togglePen();
                 } else if (Music.ACTION_MUSIC.equals(i.getAction())) {
                     updateMusic();
                 } else {
@@ -388,6 +400,7 @@ public class FloatingService extends Service {
         sf.addAction(ACTION_STYLE);
         sf.addAction(Music.ACTION_MUSIC);
         sf.addAction(ACTION_MODULE);
+        sf.addAction(ACTION_PEN_TOGGLE);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(stateRx, sf, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -416,6 +429,7 @@ public class FloatingService extends Service {
         registerReceiver(rxTime, new IntentFilter(Intent.ACTION_TIME_TICK));
 
         bindWindow();
+        syncModuleWindows();
         ViewGroup.LayoutParams bl0 = body.getLayoutParams();
         bl0.height = 0;
         body.setLayoutParams(bl0);
@@ -558,16 +572,7 @@ public class FloatingService extends Service {
         bindTapToggle(rowPenfix, new Runnable() {
             @Override
             public void run() {
-                if (runner.isRunning()) {
-                    runner.stop(FloatingService.this);
-                    addEvent("抬笔 已关闭");
-                    toast("已停止抬笔");
-                } else {
-                    startFix();
-                    addEvent("抬笔 已开启");
-                }
-                updateHud();
-                notifyState(FloatingService.this);
+                togglePen();
             }
         });
         bindTapToggle(rowKb, new Runnable() {
@@ -1148,6 +1153,114 @@ public class FloatingService extends Service {
     }
 
     // ---------------- penfix 逻辑 ----------------
+
+    /** 抬笔开关：主窗行、模块独立窗都走这里。 */
+    private void togglePen() {
+        if (runner.isRunning()) {
+            runner.stop(this);
+            addEvent("抬笔 已关闭");
+            toast("已停止抬笔");
+        } else {
+            startFix();
+            addEvent("抬笔 已开启");
+        }
+        updateHud();
+        notifyState(this);
+    }
+
+    // ---------------- 模块独立悬浮窗 ----------------
+
+    /** 按各模块的 window_on 开关，补齐缺的、拆掉多余的。 */
+    private void syncModuleWindows() {
+        java.util.List<com.penfix.module.ModuleManager.WindowEntry> all;
+        try {
+            all = com.penfix.module.ModuleManager.windowEntries(this);
+        } catch (Throwable t) {
+            all = new java.util.ArrayList<com.penfix.module.ModuleManager.WindowEntry>();
+        }
+        java.util.HashSet<String> keep = new java.util.HashSet<String>();
+        boolean masterOn = enabled(this);
+        for (com.penfix.module.ModuleManager.WindowEntry e : all) {
+            if (!masterOn || !com.penfix.module.ModuleManager.windowEnabled(this, e.id)) continue;
+            keep.add(e.id);
+            if (modWins.containsKey(e.id)) continue;
+            try {
+                View v = e.module.createWindow(this);
+                if (v == null || !addModuleWindow(e.id, v)) {
+                    keep.remove(e.id);
+                    try {
+                        e.module.destroyWindow();
+                    } catch (Throwable ignored) {
+                    }
+                    continue;
+                }
+                modWinMods.put(e.id, e.module);
+            } catch (Throwable t) {
+                keep.remove(e.id);
+                addEvent("模块窗没拉起：" + e.id);
+            }
+        }
+        for (String id : new java.util.ArrayList<String>(modWins.keySet())) {
+            if (!keep.contains(id)) removeModuleWindow(id);
+        }
+    }
+
+    private boolean addModuleWindow(final String id, View content) {
+        final ModuleWindowView wrap = new ModuleWindowView(this, id);
+        wrap.setListener(new ModuleWindowView.Listener() {
+            @Override
+            public void onMoved(String mid, int x, int y) {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putInt("mod." + mid + ".winx", x)
+                        .putInt("mod." + mid + ".winy", y).apply();
+            }
+        });
+        wrap.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams wlp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT);
+        wlp.gravity = Gravity.TOP | Gravity.START;
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        wlp.x = sp.getInt("mod." + id + ".winx", dp(16));
+        wlp.y = sp.getInt("mod." + id + ".winy", dp(180));
+        try {
+            wm.addView(wrap, wlp);
+            modWins.put(id, wrap);
+            return true;
+        } catch (Throwable t) {
+            addEvent("模块窗添加失败：" + id);
+            return false;
+        }
+    }
+
+    private void removeModuleWindow(String id) {
+        ModuleWindowView v = modWins.remove(id);
+        if (v != null && wm != null) {
+            try {
+                wm.removeView(v);
+            } catch (Throwable ignored) {
+            }
+        }
+        com.penfix.module.WindowModule m = modWinMods.remove(id);
+        if (m != null) {
+            try {
+                m.destroyWindow();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void closeAllModuleWindows() {
+        for (String id : new java.util.ArrayList<String>(modWins.keySet())) removeModuleWindow(id);
+    }
 
     private void startFix() {
         new Thread(new Runnable() {

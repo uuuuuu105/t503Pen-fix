@@ -288,6 +288,30 @@ public class ModuleSection {
             });
             bar.addView(sw);
         }
+        // 实现了 WindowModule 的模块：可以自己开一个独立悬浮窗（3.16.9）
+        if (ModuleManager.isWindow(act, m)) {
+            final boolean[] won = {ModuleManager.windowEnabled(act, m.id)};
+            final Button wb = ghost(won[0] ? "独立窗：开" : "独立窗：关");
+            LinearLayout.LayoutParams wlp2 = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            wlp2.leftMargin = dp(8);
+            wb.setLayoutParams(wlp2);
+            wb.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!won[0] && !FloatingService.enabled(act)) {
+                        state("先在设置里打开悬浮窗总开关");
+                        return;
+                    }
+                    won[0] = !won[0];
+                    ModuleManager.setWindowEnabled(act, m.id, won[0]);
+                    wb.setText(won[0] ? "独立窗：开" : "独立窗：关");
+                    FloatingService.reloadModules(act);
+                    state(m.label() + (won[0] ? " 已开独立窗" : " 独立窗已关"));
+                }
+            });
+            bar.addView(wb);
+        }
         card.addView(bar);
 
         LinearLayout host = new LinearLayout(act);
