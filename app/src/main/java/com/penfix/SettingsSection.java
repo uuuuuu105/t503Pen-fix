@@ -200,6 +200,18 @@ public class SettingsSection {
             });
         }
         ((TextView) root.findViewById(R.id.tv_changelog)).setText(Changelog.all());
+        refreshDevMode();
+    }
+
+    /** 开发者模式可能在设置页绑定之后才开启，入口要跟着隐藏。 */
+    public void refreshDevMode() {
+        boolean dev = sp.getBoolean("dev_mode", false);
+        View check = act.findViewById(R.id.btn_check_update);
+        View base = act.findViewById(R.id.et_update_base);
+        TextView state = (TextView) act.findViewById(R.id.tv_update_state);
+        if (check != null) check.setVisibility(dev ? View.GONE : View.VISIBLE);
+        if (base != null) base.setVisibility(dev ? View.GONE : View.VISIBLE);
+        if (dev && state != null) state.setText("开发者模式：更新检查已屏蔽");
     }
 
     private void paintSwatches() {
