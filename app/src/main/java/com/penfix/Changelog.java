@@ -14,6 +14,8 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.12", "内部改进：若干稳定性修复");
+        NOTES.put("3.16.11", "内部改进：若干稳定性修复");
         NOTES.put("3.16.10", "模块包加密：AES-GCM + 签名绑定，仓库同时给明文/加密两份，老宿主不受影响；修 GitHub owner 拼写（4u→6u），索引 API 与更新检查恢复");
         NOTES.put("3.16.9", "模块能力：新增 WindowModule，模块可开自己的独立悬浮窗（宿主负责加窗/拖动/记住位置）；首个示例模块「快捷悬浮窗」带抬笔、映射开关");
         NOTES.put("3.16.8", "模块导航纳入主题配色（之前漏了 btn_nav_module）；封面从曲库 id 补拉；圆钮描边加深、中心混强调色；播放器换样式/折叠淡入+高度过渡");

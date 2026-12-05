@@ -8,7 +8,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.TextView;
@@ -141,6 +144,7 @@ public class MainActivity extends Activity {
         // 放在所有 bind 之后：动态创建的槽位、按钮才能一起被着色
         Theme.apply(this);
         maybeShowChangelog();
+        bindDevEntry();
 
         Intent it = getIntent();
         if (it != null && android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(it.getAction())) {
@@ -366,5 +370,136 @@ public class MainActivity extends Activity {
 
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    // ---------------- 开发者模式 ----------------
+
+    /** 左上角品牌字是隐藏入口：点一下弹密钥框，空密钥直接进。 */
+    private void bindDevEntry() {
+        View.OnClickListener l = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showDevDialog();
+            }
+        };
+        View t = findViewById(R.id.tv_app_title);
+        View s = findViewById(R.id.tv_app_sub);
+        if (t != null) t.setOnClickListener(l);
+        if (s != null) s.setOnClickListener(l);
+        if (sp.getBoolean("dev_mode", false)) markDevMode();
+    }
+
+    private void markDevMode() {
+        TextView sub = (TextView) findViewById(R.id.tv_app_sub);
+        if (sub != null) {
+            sub.setText("PENFIX · DEV MODE");
+            sub.setTextColor(Theme.accent(this));
+        }
+    }
+
+    private void showDevDialog() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        float den = getResources().getDisplayMetrics().density;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(18), dp(18), dp(14));
+        box.setBackground(Theme.ghost(this, 16));
+
+        final EditText et = new EditText(this);
+        et.setSingleLine(true);
+        et.setHint("密钥");
+        et.setHintTextColor(Theme.sub(this));
+        et.setTextColor(Theme.text(this));
+        et.setTextSize(14);
+        et.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        et.setBackground(Theme.ghost(this, 10));
+        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        box.addView(et, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        Button ok = new Button(this);
+        ok.setText("确认");
+        ok.setAllCaps(false);
+        ok.setTextSize(14);
+        ok.setTextColor(Theme.accent(this));
+        ok.setBackground(Theme.ghost(this, 10));
+        ok.setStateListAnimator(null);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        olp.topMargin = dp(12);
+        box.addView(ok, olp);
+
+        ok.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String expect = sp.getString("dev_key", "");
+                if (!et.getText().toString().equals(expect)) {
+                    Toast.makeText(MainActivity.this, "密钥不对", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                d.dismiss();
+                enterDevMode();
+            }
+        });
+
+        d.setContentView(box);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setLayout((int) (280 * den), ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        d.show();
+    }
+
+    private void enterDevMode() {
+        sp.edit().putBoolean("dev_mode", true).apply();
+        markDevMode();
+        Toast.makeText(this, "开发者模式已开启", Toast.LENGTH_SHORT).show();
+        installDevModule();
+    }
+
+    /** 开发者模块内置在 APK assets 里，本地安装，不走公开仓库。 */
+    private void installDevModule() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String msg;
+                try {
+                    com.penfix.module.ModuleInfo have = null;
+                    for (com.penfix.module.ModuleInfo m : com.penfix.module.ModuleManager.installed(MainActivity.this)) {
+                        if ("dev".equals(m.id)) have = m;
+                    }
+                    if (have != null) {
+                        msg = "开发者模块 v" + have.version + " 已在";
+                    } else {
+                        java.io.InputStream in = getAssets().open("modules/dev-1.pmod");
+                        java.io.File tmp = new java.io.File(getCacheDir(), "dev_builtin.pmod");
+                        java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                        fo.close();
+                        in.close();
+                        com.penfix.module.ModuleInfo m =
+                                com.penfix.module.ModuleManager.install(MainActivity.this, tmp, "");
+                        tmp.delete();
+                        msg = "开发者模块 v" + m.version + " 已就绪";
+                    }
+                } catch (Exception e) {
+                    msg = "开发者模块安装失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
+                }
+                final String fmsg = msg;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        Toast.makeText(MainActivity.this, fmsg, Toast.LENGTH_LONG).show();
+                        if (modules != null) modules.refreshInstalled();
+                    }
+                });
+            }
+        }, "penfix-dev-module").start();
     }
 }

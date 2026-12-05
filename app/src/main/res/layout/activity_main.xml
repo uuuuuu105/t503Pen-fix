@@ -23,12 +23,14 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/tv_app_title"
                 style="@style/AppTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="数位板修复" />
 
             <TextView
+                android:id="@+id/tv_app_sub"
                 style="@style/AppSub"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
