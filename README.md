@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.12](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.12) | 悬浮窗音乐行：圆形自转封面 + 上一首/暂停/下一首 |
 | [v3.11.5](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.5) | 灯带 24 段等亮度彩虹，去掉高亮游斑 |
 | [v3.11.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.4) | 灯带角度累加，改速度不跳变、持续循环 |
 | [v3.11.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.11.3) | 灯带改内环填充，四边/圆角不再被裁 |
@@ -127,6 +128,14 @@ export KS_PASS='签名口令'
 | [v2.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v2.1) | 多目标映射与多设备 |
 | [v2.0](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v2.0) | 双模块化：penfix + keyboardfix |
 | [v1.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v1.1) | 首个可用版本：抬笔修补 |
+
+## 音乐行
+
+悬浮窗里，信息行与「抬笔 / 映射」两行之间是一条 42dp 的音乐行：左边 34dp 圆形封面（播放时 33°/s 自转，像唱片），右边上一首 / 暂停 / 下一首。
+
+- **控制**走 `AudioManager.dispatchMediaKeyEvent`，不需要任何权限，任何正在播放的 App 都吃。
+- **封面和曲名**要靠 `MediaSession`，需要用户在系统「通知使用权」里勾上 PenFix（`MusicWatcher`）。没授权时圆盘显示 ♪ 占位并压暗，点它会直接跳到授权页。
+- 授权后 `MusicWatcher` 只做一件事：挑正在播放的会话，读 metadata / playback state，转成静态状态发给悬浮窗，不碰任何通知内容、不上传。
 
 ## 已知限制
 

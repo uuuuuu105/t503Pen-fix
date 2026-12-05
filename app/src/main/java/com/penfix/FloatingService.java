@@ -121,6 +121,10 @@ public class FloatingService extends Service {
     private android.widget.LinearLayout window;
     private RgbBorderView rgbBorder;
     private View header, body, rowPenfix, rowKb, dial;
+    private View rowMusic;
+    private DiscView musicDisc;
+    private android.widget.ImageView musicPrev, musicPlay, musicNext;
+    private Boolean musicPlayingShown;
     private TextView tvBattery, tvTime, tvPenfix, tvKb, tvEvents;
     private android.widget.ImageView hexPenfix, hexKb, dialChev;
     private BroadcastReceiver rxBattery, rxTime;
@@ -297,6 +301,11 @@ public class FloatingService extends Service {
         dialChev = (android.widget.ImageView) root.findViewById(R.id.dial_chev);
         rowPenfix = root.findViewById(R.id.row_penfix);
         rowKb = root.findViewById(R.id.row_kb);
+        rowMusic = root.findViewById(R.id.row_music);
+        musicDisc = (DiscView) root.findViewById(R.id.music_disc);
+        musicPrev = (android.widget.ImageView) root.findViewById(R.id.music_prev);
+        musicPlay = (android.widget.ImageView) root.findViewById(R.id.music_play);
+        musicNext = (android.widget.ImageView) root.findViewById(R.id.music_next);
         bubble = (TextView) root.findViewById(R.id.bubble);
 
         int type = Build.VERSION.SDK_INT >= 26
@@ -327,6 +336,8 @@ public class FloatingService extends Service {
                     applyStyle();
                     relayout(expanded);
                     updateHud();
+                } else if (Music.ACTION_MUSIC.equals(i.getAction())) {
+                    updateMusic();
                 } else {
                     updateHud();
                 }
@@ -334,6 +345,7 @@ public class FloatingService extends Service {
         };
         IntentFilter sf = new IntentFilter(ACTION_STATE);
         sf.addAction(ACTION_STYLE);
+        sf.addAction(Music.ACTION_MUSIC);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(stateRx, sf, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -368,6 +380,7 @@ public class FloatingService extends Service {
         body.setVisibility(View.GONE);
         relayout(false);
         updateHud();
+        MusicWatcher.refreshIfConnected();
     }
 
     /** 配色/圆角/宽度/透明度/背景图，全部来自设置页，改完发 ACTION_STYLE 立即生效。 */
@@ -477,6 +490,51 @@ public class FloatingService extends Service {
                 setExpanded(!expanded, true);
             }
         });
+        bindPress(musicDisc, new Runnable() {
+            @Override
+            public void run() {
+                if (!Music.granted(FloatingService.this)) {
+                    addEvent("打开通知使用权，授权后显示封面");
+                    toast("给 PenFix 通知使用权才能读封面");
+                    Music.openGrant(FloatingService.this);
+                    return;
+                }
+                Music.toggle(FloatingService.this);
+                ui.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateMusic();
+                    }
+                }, 260);
+            }
+        });
+        bindPress(musicPlay, new Runnable() {
+            @Override
+            public void run() {
+                Music.toggle(FloatingService.this);
+                if (!Music.granted(FloatingService.this)) {
+                    Music.playing = !Music.playing;
+                }
+                ui.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateMusic();
+                    }
+                }, 260);
+            }
+        });
+        bindPress(musicPrev, new Runnable() {
+            @Override
+            public void run() {
+                Music.prev(FloatingService.this);
+            }
+        });
+        bindPress(musicNext, new Runnable() {
+            @Override
+            public void run() {
+                Music.next(FloatingService.this);
+            }
+        });
         dial.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -493,6 +551,26 @@ public class FloatingService extends Service {
                     v.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
                 }
                 return false;
+            }
+        });
+    }
+
+    /** 小按钮的按压反馈：按下缩 0.9，抬起回弹并触发。 */
+    private void bindPress(View v, final Runnable onTap) {
+        if (v == null) return;
+        v.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View view, MotionEvent e) {
+                int a = e.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) {
+                    view.animate().scaleX(0.9f).scaleY(0.9f).setDuration(110).start();
+                } else if (a == MotionEvent.ACTION_UP) {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+                    if (onTap != null) onTap.run();
+                } else if (a == MotionEvent.ACTION_CANCEL) {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+                }
+                return true;
             }
         });
     }
@@ -811,6 +889,22 @@ public class FloatingService extends Service {
         if (tvKb != null) tvKb.setText(kbOn ? "映射 已开启" : "映射 已关闭");
         setHex(hexPenfix, penfixOn);
         setHex(hexKb, kbOn);
+        updateMusic();
+    }
+
+    private void updateMusic() {
+        if (musicDisc == null) return;
+        musicDisc.setArt(Music.art);
+        musicDisc.setSpin(Music.playing);
+        if (musicPlay != null) {
+            boolean showPause = Music.playing;
+            if (musicPlayingShown == null || musicPlayingShown != showPause) {
+                musicPlayingShown = showPause;
+                musicPlay.setImageResource(showPause ? R.drawable.ic_pause : R.drawable.ic_play);
+            }
+        }
+        // 没授权只把圆盘压暗，三个按钮一直是可用的
+        musicDisc.setAlpha(Music.granted(this) ? 1f : 0.55f);
     }
 
     private void setHex(android.widget.ImageView v, boolean on) {

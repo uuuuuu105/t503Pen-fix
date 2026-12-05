@@ -57,6 +57,17 @@
             android:name=".KbService"
             android:exported="false" />
 
+        <!-- 读媒体会话：需要用户在系统里给「通知使用权」，没授权也能用媒体键控制 -->
+        <service
+            android:name=".MusicWatcher"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
