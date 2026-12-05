@@ -155,6 +155,23 @@ public final class NetEase {
         }
     }
 
+    /** 曲库只存了 id 时，用 song/detail 把封面补回来。 */
+    public static String coverOf(Context c, long id) {
+        try {
+            String b = get("https://music.163.com/api/song/detail?ids=%5B" + id + "%5D", cookie(c));
+            JSONArray songs = new JSONObject(b).optJSONArray("songs");
+            if (songs == null || songs.length() == 0) return "";
+            JSONObject o = songs.optJSONObject(0);
+            if (o == null) return "";
+            JSONObject al = o.optJSONObject("al");
+            if (al != null) return al.optString("picUrl", "");
+            JSONObject album = o.optJSONObject("album");
+            return album == null ? "" : album.optString("picUrl", "");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     /** 新版 schema（v6 detail / track/all）：ar / al.picUrl / dt。 */
     private static Song parseNew(JSONObject t) {
         if (t == null) return null;

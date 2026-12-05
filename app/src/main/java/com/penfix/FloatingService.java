@@ -474,6 +474,13 @@ public class FloatingService extends Service {
     }
 
     /** 配色/圆角/宽度/透明度/背景图，全部来自设置页，改完发 ACTION_STYLE 立即生效。 */
+    private static int blendRgb(int from, int to, float k) {
+        int r = Math.round(((from >> 16) & 255) * (1 - k) + ((to >> 16) & 255) * k);
+        int g = Math.round(((from >> 8) & 255) * (1 - k) + ((to >> 8) & 255) * k);
+        int b = Math.round((from & 255) * (1 - k) + (to & 255) * k);
+        return (r << 16) | (g << 8) | b;
+    }
+
     private void applyStyle() {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         int w = Math.max(180, Math.min(340, sp.getInt(P_WIN_W, 240)));
@@ -531,6 +538,18 @@ public class FloatingService extends Service {
             window.setBackground(glass);
             window.invalidate();
             if (wantBg) addEvent("背景图读取失败，已回退纯色");
+        }
+        // 圆钮：描边比窗体深一档（不然和半透明底糊在一起），中心混 30% 主题强调色
+        if (dial != null) {
+            int accent = Theme.accent(this);
+            int fill = blendRgb(tint, accent, 0.30f);
+            int edge = blendRgb(tint, 0x000000, 0.42f);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            g.setColor((alpha << 24) | (fill & 0x00FFFFFF));
+            g.setStroke(dp(1), (Math.max(alpha, 150) << 24) | (edge & 0x00FFFFFF));
+            dial.setBackground(g);
+            if (dialChev != null) dialChev.setColorFilter(Theme.contrast(fill));
         }
         updateHud();
     }

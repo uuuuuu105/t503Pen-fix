@@ -92,6 +92,7 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.16.8](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.8) | 模块导航纳入主题（漏了 btn_nav_module）；封面按 id 补拉；圆钮描边加深、中心跟强调色；换样式/折叠淡入过渡 |
 | [v3.16.7](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.7) | 仓库索引走 contents API，绕 raw 5 分钟缓存 |
 | [v3.16.6]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.6) | 模块页动态卡片/按钮跟主题、字号对齐、SeekBar 强调色 |
 | [v3.16.5]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.5) | 底部导航图标/指示条跟随主题强调色 |

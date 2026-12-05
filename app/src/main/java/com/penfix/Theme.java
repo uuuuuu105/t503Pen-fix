@@ -131,7 +131,8 @@ public final class Theme {
     public static void navColors(Activity a, boolean dark) {
         int on = accent(a);
         int off = dark ? 0xFF8C96A4 : 0xFF6C7887;
-        int[] ids = {R.id.btn_nav_penfix, R.id.btn_nav_keyboard, R.id.btn_nav_area, R.id.btn_nav_settings};
+        int[] ids = {R.id.btn_nav_penfix, R.id.btn_nav_keyboard, R.id.btn_nav_area,
+                R.id.btn_nav_module, R.id.btn_nav_settings};
         for (int id : ids) {
             View item = a.findViewById(id);
             if (item == null) continue;

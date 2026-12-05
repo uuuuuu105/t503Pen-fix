@@ -207,11 +207,14 @@ public class PlayerService extends Service {
 
     /** 封面单独一条线程，取流该多久还是多久，不被图片拖慢。 */
     private void loadArt(final NetEase.Song s) {
-        if (s.cover == null || s.cover.length() == 0) return;
+        final boolean hasCover = s.cover != null && s.cover.length() > 0;
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final Bitmap b = NetEase.bitmap(s.cover, 240);
+                // 曲库持久化只存了 id/name/artist，老数据没有 cover —— 用 song/detail 补
+                String url = hasCover ? s.cover : NetEase.coverOf(PlayerService.this, s.id);
+                if (url == null || url.length() == 0) return;
+                final Bitmap b = NetEase.bitmap(url, 240);
                 if (b == null) return;
                 ui.post(new Runnable() {
                     @Override
