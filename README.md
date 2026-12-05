@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.15](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15) | 内置网易云播放器：歌单载入 + cookie + 自己播；模块 v3 |
 | [v3.14.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.14.1) | 音乐界面改为「默认不显示，启用模块才出现」，模块页可开关 |
 | [v3.14](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.14) | PenFix 注册为 .jar 打开方式，点一下直接导入模块 |
 | [v3.13.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.13.2) | 修悬浮窗模块「打开」无反应；music v2 双接口支持页内预览 |
@@ -151,6 +152,17 @@ export KS_PASS='签名口令'
 - 三套样式，长按封面轮换，存 `mod.music.style`：**唱片**（34dp 自转圆盘）/ **卡片**（36dp 方封面 + 曲名歌手）/ **紧凑**（22dp + 单行曲名，高 32dp）
 - 右侧小标签是**来源单选**：自动 → QQ → 酷狗 → Spotify → 网易 → 自动，存 `music_src`（int）。选定的 App 没在播就清空，不会拿别的 App 顶上
 - 注意：这里选的是「从哪个 App 的 MediaSession 取当前曲目」，不是抓对方歌单。安卓没有公开接口能读第三方 App 的播放队列，QQ/网易的 `getQueue()` 基本都返回空
+
+## 内置播放器（网易云，3.15 起）
+
+模块页 → 音乐 → 打开，是一个「网易云歌单」面板：
+
+- 贴歌单链接或 id → `api/v6/playlist/detail` 拉元数据（公开歌单不需要登录）
+- 贴 `MUSIC_U=…` 那一段 cookie → 走 `AES/GCM` 存进 AndroidKeyStore，不落明文、不进日志
+- 点曲目 → `PlayerService`（前台服务 + MediaPlayer）自己播；悬浮窗那三个键在 PenFix 播放时接管
+- 接口返回的是 `http://` 直链，代码统一改写成 `https://`（实测 CDN 206 可用，且 targetSdk 33 默认禁明文）
+
+不带 cookie 时只有免费曲目能拿到流；VIP / 版权曲目返回 `url: null`，会被跳过并继续下一首。QQ 音乐未做。
 
 ## 已知限制
 
