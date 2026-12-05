@@ -185,6 +185,13 @@ public class UiDesignActivity extends Activity {
             }
         }));
 
+        actionRow.addView(action("素材", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showAssetDialog();
+            }
+        }));
+
         actionRow.addView(action("模板", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -652,6 +659,25 @@ public class UiDesignActivity extends Activity {
                 pushUndo();
                 DesignNode n = DesignTemplates.widget(UiDesignActivity.this, i,
                         canvas.designW() / 2f, canvas.designH() / 2f);
+                canvas.add(n);
+                refreshProps();
+            }
+        });
+    }
+
+    /** 内置一套常用图标，点一下就当 ICON 节点放到画布中间。 */
+    private void showAssetDialog() {
+        final String[] glyphs = {"▶", "⏸", "⏮", "⏭", "⏹", "♪", "♫", "⚙", "✕", "✓",
+                "＋", "－", "☰", "⌂", "⌨", "▣", "◉", "☆", "♡", "⚡", "🔍", "↻", "⤢", "●"};
+        listDialog("内置素材", glyphs, new Pick() {
+            @Override
+            public void onPick(int i) {
+                pushUndo();
+                DesignNode n = new DesignNode(DesignNode.ICON,
+                        canvas.designW() / 2f - 16, canvas.designH() / 2f - 16, 32, 32);
+                n.text = glyphs[i];
+                n.textSize = 22;
+                n.color = Theme.accent(UiDesignActivity.this);
                 canvas.add(n);
                 refreshProps();
             }
