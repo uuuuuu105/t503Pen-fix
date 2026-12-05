@@ -24,8 +24,8 @@
    "version": 1,
    "entry": "com.penfix.modules.quick.QuickModule",
    "file": "quick-1.jar",
-   "size": 4519,
-   "sha256": "d715c06eedcdffccbe1dddcefc7709478d7e51277d8dc9f0c5a65b0c436f3b59"
+   "size": 4683,
+   "sha256": "a4e990222ad2b2b27640d1768c82cf7e07b87bd5b6d389fcf6f0e68583c1cc78"
   }
  ]
 }
