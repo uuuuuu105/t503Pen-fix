@@ -71,7 +71,9 @@ public final class ModuleManager {
         if (mirror != null && mirror.trim().length() > 0) {
             String v = mirror.trim();
             while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
-            return v + DEFAULT_REPO;
+            // 以前这里少了分隔斜杠，https://前缀 + https://地址 直接拼成非法 URL
+            if (!v.startsWith("http")) return MIRROR_INDEX;
+            return v + "/" + DEFAULT_REPO;
         }
         return DEFAULT_REPO;
     }
@@ -276,10 +278,19 @@ public final class ModuleManager {
                 try {
                     return fetchOne(c, DEFAULT_REPO);
                 } catch (Exception e2) {
-                    throw new Exception("镜像：" + msg(e) + " / GitHub：" + msg(e2));
+                    throw new Exception("镜像[" + host(base) + "]：" + msg(e)
+                            + " / GitHub[" + host(DEFAULT_REPO) + "]：" + msg(e2));
                 }
             }
             throw e;
+        }
+    }
+
+    private static String host(String url) {
+        try {
+            return new java.net.URL(url).getHost();
+        } catch (Throwable t) {
+            return url != null && url.length() > 30 ? url.substring(0, 30) : String.valueOf(url);
         }
     }
 
@@ -289,7 +300,9 @@ public final class ModuleManager {
     }
 
     private static List<ModuleInfo> fetchOne(Context c, String base) throws Exception {
-        boolean isIndexUrl = base.endsWith(".json");
+        // 豆包镜像是 aka 的短链，末尾没有 .json；只按后缀判断会拼成
+        // .../2XwXIFATUx/index.json 这种不存在的路径，然后一路走到 GitHub 被 reset。
+        boolean isIndexUrl = base.endsWith(".json") || base.equals(MIRROR_INDEX);
         String url = isIndexUrl
                 ? base + (base.indexOf('?') >= 0 ? "&" : "?") + "t=" + System.currentTimeMillis()
                 : base + "/index.json?t=" + System.currentTimeMillis();

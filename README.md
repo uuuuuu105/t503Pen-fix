@@ -92,6 +92,7 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.17.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.4) | 修仓库地址格式：aka 短链不再被当目录拼 /index.json |
 | [v3.17.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.3) | 国内 CDN 走系统 DNS，修 connection reset |
 | [v3.17.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.2) | 模块仓库内置豆包镜像，失败回落 GitHub raw |
 | [v3.17.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.1) | DNS 打不通回落系统；模块仓库默认 raw；设置页可关内置 DNS |
