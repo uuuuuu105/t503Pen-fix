@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.security.Key;
 import java.security.KeyStore;
 import java.security.MessageDigest;
+import java.text.Normalizer;
 import java.util.Arrays;
 
 import javax.crypto.Cipher;
@@ -43,7 +44,7 @@ public final class DevKey {
     private static final byte[] SALT =
             hex("4280ae16bed66b247d60994369766a8f");
     private static final byte[] VERIFIER =
-            hex("4fbfc5a3d3a1885a118df8f3928d809a5d4eb4751c70c3b07f83cc45289d34bf");
+            hex("8c0330fe7c124b513da554c8b05fb41b5347d20b467668ad246d373fff11c07c");
     private static final int ITERATIONS = 120000;
 
     // 内置文件校验：APK assets 里的随机 32 字节，签名 + 文件哈希双重校验。
@@ -51,38 +52,65 @@ public final class DevKey {
     private static final String ASSET_SHA =
             "4b5c0d4b294495118135b53bc371c179337f309bcb09138cfa947acb22d4c1f6";
 
-    private static final String TOKEN_FILE = "dev_bind.dat";
-    private static final String KEY_ALIAS = "penfix_dev_bind_v1";
+    private static final String TOKEN_FILE = "dev_bind_v2.dat";
+    private static final String KEY_ALIAS = "penfix_dev_bind_v2";
     private static final String TOKEN_VERSION = "v1";
+
+    public static final int OK = 0;
+    public static final int ERR_KEY = 1;
+    public static final int ERR_SOFTWARE = 2;
+    public static final int ERR_TOKEN = 3;
+    public static final int ERR_INTERNAL = 4;
 
     private DevKey() {
     }
 
-    public static boolean verify(Activity act, String input) {
-        if (act == null || input == null) return false;
-        String key = input.trim();
-        if (key.length() < 8 || key.length() > 128) return false;
+    /** 返回 OK / ERR_KEY / ERR_SOFTWARE / ERR_TOKEN / ERR_INTERNAL。 */
+    public static int verify(Activity act, String input) {
+        if (act == null || input == null) return ERR_KEY;
+        String key = normalize(input);
+        if (key.length() < 8 || key.length() > 128) return ERR_KEY;
+
         try {
-            if (!softwareOk(act)) return false;
+            if (!softwareOk(act)) return ERR_SOFTWARE;
 
             byte[] hash = pbkdf2(key.getBytes("UTF-8"), SALT, ITERATIONS, 32);
-            if (!MessageDigest.isEqual(hash, VERIFIER)) return false;
+            if (!MessageDigest.isEqual(hash, VERIFIER)) return ERR_KEY;
 
-            String device = deviceId(act);
-            byte[] token = hmac(hash,
-                    ("device|" + device + "|" + ASSET_SHA).getBytes("UTF-8"));
+            try {
+                String device = deviceId(act);
+                byte[] token = hmac(hash,
+                        ("device|" + device + "|" + ASSET_SHA).getBytes("UTF-8"));
 
-            File f = new File(act.getFilesDir(), TOKEN_FILE);
-            if (!f.exists()) {
-                writeToken(act, token);
-                return true;
+                File f = new File(act.getFilesDir(), TOKEN_FILE);
+                if (!f.exists()) {
+                    writeToken(act, token);
+                    return OK;
+                }
+                byte[] stored = readToken(act);
+                if (stored == null) return ERR_TOKEN;
+                return MessageDigest.isEqual(stored, token) ? OK : ERR_TOKEN;
+            } catch (Throwable e) {
+                Log.w(TAG, "device token failed", e);
+                return ERR_TOKEN;
             }
-            byte[] stored = readToken(act);
-            return stored != null && MessageDigest.isEqual(stored, token);
         } catch (Throwable e) {
             Log.w(TAG, "dev key verify failed", e);
-            return false;
+            return ERR_INTERNAL;
         }
+    }
+
+    /** 大小写不敏感，横线、空格、全角符号都忽略，避免输入法/手滑。 */
+    private static String normalize(String s) {
+        String n = Normalizer.normalize(s, Normalizer.Form.NFKC);
+        StringBuilder b = new StringBuilder(n.length());
+        for (int i = 0; i < n.length(); i++) {
+            char c = n.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+                b.append(Character.toUpperCase(c));
+            }
+        }
+        return b.toString();
     }
 
     // ---------------- 软件/内置文件校验 ----------------

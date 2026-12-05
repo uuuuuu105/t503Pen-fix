@@ -454,19 +454,22 @@ public class MainActivity extends Activity {
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
-                        final boolean pass = DevKey.verify(MainActivity.this, input);
+                        final int result = DevKey.verify(MainActivity.this, input);
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
                                 if (!d.isShowing()) return;
-                                if (pass) {
+                                if (result == DevKey.OK) {
                                     d.dismiss();
                                     enterDevMode();
                                 } else {
                                     ok.setEnabled(true);
                                     ok.setText("确认");
-                                    Toast.makeText(MainActivity.this,
-                                            "密钥或设备校验失败", Toast.LENGTH_SHORT).show();
+                                    String msg = result == DevKey.ERR_KEY ? "密钥不对"
+                                            : result == DevKey.ERR_SOFTWARE ? "签名/内置文件校验失败"
+                                            : result == DevKey.ERR_TOKEN ? "设备绑定校验失败"
+                                            : "校验异常";
+                                    Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
                                 }
                             }
                         });
