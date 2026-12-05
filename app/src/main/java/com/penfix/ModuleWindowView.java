@@ -98,11 +98,11 @@ public class ModuleWindowView extends FrameLayout {
     }
 
     private void clamp(WindowManager.LayoutParams lp) {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int[] ss = ScreenSize.get(getContext(), wm);
         int w = getWidth() > 0 ? getWidth() : dp(160);
         int h = getHeight() > 0 ? getHeight() : dp(48);
-        lp.x = Math.max(0, Math.min(lp.x, dm.widthPixels - w));
-        lp.y = Math.max(0, Math.min(lp.y, dm.heightPixels - h));
+        lp.x = Math.max(0, Math.min(lp.x, ss[0] - w));
+        lp.y = Math.max(0, Math.min(lp.y, ss[1] - h));
     }
 
     private int dp(int v) {

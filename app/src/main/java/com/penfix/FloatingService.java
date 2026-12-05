@@ -216,12 +216,13 @@ public class FloatingService extends Service {
         barW = dp(132);
         gap = dp(8);
         panelWidth = dp(300);
-        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int[] ss = ScreenSize.get(this, null);
         ballX = sp.getInt(P_BALL_X, dp(16));
-        ballY = sp.getInt(P_BALL_Y, Math.min(dp(220), dm.heightPixels / 3));
-        clampBall();
+        ballY = sp.getInt(P_BALL_Y, Math.min(dp(220), ss[1] / 3));
         startForegroundSafe();
         showOverlay();
+        clampBall();
+        relayout(false);
         startTicker();
     }
 
@@ -762,9 +763,9 @@ public class FloatingService extends Service {
     }
 
     private void clampBall() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int sw = dm.widthPixels;
-        int sh = dm.heightPixels;
+        int[] ss = ScreenSize.get(this, wm);
+        int sw = ss[0];
+        int sh = ss[1];
         int w = winWidthPx > 0 ? winWidthPx : dp(240);
         if (ballX < dp(2)) ballX = dp(2);
         if (ballY < dp(2)) ballY = dp(2);
@@ -775,9 +776,9 @@ public class FloatingService extends Service {
     /** 只负责位置；尺寸交给 WRAP_CONTENT + 子视图高度动画，这样收起才是"内卷"。 */
     private void relayout(boolean wantExpand) {
         if (root == null || wm == null) return;
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int sw = dm.widthPixels;
-        int sh = dm.heightPixels;
+        int[] ss = ScreenSize.get(this, wm);
+        int sw = ss[0];
+        int sh = ss[1];
 
         root.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
