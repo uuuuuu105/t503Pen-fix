@@ -431,8 +431,8 @@ public class FloatingService extends Service {
             overlayMod = null;
         }
         if (overlayMod == null) {
+            // 没有（或没启用）音乐模块就什么都不显示：3.14.1 起不再回退内置行
             musicSlot.setVisibility(View.GONE);
-            if (rowMusic != null) rowMusic.setVisibility(View.VISIBLE);
             return;
         }
         try {
@@ -443,8 +443,7 @@ public class FloatingService extends Service {
             overlayMod = null;
             musicSlot.removeAllViews();
             musicSlot.setVisibility(View.GONE);
-            if (rowMusic != null) rowMusic.setVisibility(View.VISIBLE);
-            addEvent("音乐模块没挂上，先用内置样式");
+            addEvent("音乐模块没挂上");
         }
     }
 

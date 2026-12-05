@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.14.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.14.1) | 音乐界面改为「默认不显示，启用模块才出现」，模块页可开关 |
 | [v3.14](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.14) | PenFix 注册为 .jar 打开方式，点一下直接导入模块 |
 | [v3.13.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.13.2) | 修悬浮窗模块「打开」无反应；music v2 双接口支持页内预览 |
 | [v3.13.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.13.1) | 修卸载后无法重装（远端卡片不刷新）、模块换版清 oat、装/卸即时重挂悬浮窗 |
@@ -143,7 +144,7 @@ export KS_PASS='签名口令'
 
 ### 音乐 UI 是模块（3.13 起）
 
-界面不再写死在宿主里，`floating_window.xml` 里留了一个 `music_slot`，装到实现 `com.penfix.module.OverlayModule` 的模块时，内置行让位给模块；模块没装或加载失败就退回内置行。
+界面不再写死在宿主里，`floating_window.xml` 里留了一个 `music_slot`。**3.14.1 起默认不显示音乐行**：只有装了实现 `com.penfix.module.OverlayModule` 的模块、并且在模块页把「悬浮窗」开关打开，才会出现；没装/关掉就什么都不显示，没有回退的内置行。
 
 模块 `music` v1（`modules` 分支）：
 

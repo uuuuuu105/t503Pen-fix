@@ -236,6 +236,27 @@ public class ModuleSection {
             }
         });
         bar.addView(del);
+
+        // 悬浮窗模块给一个开关：关掉只是不在悬浮窗显示，不用卸载
+        if (ModuleManager.isOverlay(act, m)) {
+            final boolean[] on = {ModuleManager.overlayEnabled(act, m.id)};
+            final Button sw = ghost(on[0] ? "悬浮窗：开" : "悬浮窗：关");
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.leftMargin = dp(8);
+            sw.setLayoutParams(slp);
+            sw.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    on[0] = !on[0];
+                    ModuleManager.setOverlayEnabled(act, m.id, on[0]);
+                    sw.setText(on[0] ? "悬浮窗：开" : "悬浮窗：关");
+                    FloatingService.reloadModules(act);
+                    state(m.label() + (on[0] ? " 已显示在悬浮窗" : " 已从悬浮窗移除"));
+                }
+            });
+            bar.addView(sw);
+        }
         card.addView(bar);
 
         LinearLayout host = new LinearLayout(act);

@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.14.1", "音乐界面默认不显示，装了并启用音乐模块才出现在悬浮窗；模块页可单独开关悬浮窗展示");
         NOTES.put("3.14", "注册 .jar 打开方式：文件管理器点模块 jar 选 PenFix 直接导入；模块仓库文档补 music");
         NOTES.put("3.13.2", "悬浮窗模块在模块页显示「挂到悬浮窗」；音乐模块 v2 支持页内预览");
         NOTES.put("3.13.1", "修卸载模块后远端卡片仍显示已安装、装不回去；装/卸后悬浮窗自动重挂模块");

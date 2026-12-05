@@ -77,9 +77,10 @@
                     android:layout_height="wrap_content"
                     android:visibility="gone" />
 
-                <!-- 内置音乐行（模块没装时的兜底）：圆形封面 + 上一首/暂停/下一首 -->
+                <!-- 旧内置音乐行：3.14.1 起默认不显示，音乐界面只由模块提供 -->
                 <LinearLayout
                     android:id="@+id/row_music"
+                    android:visibility="gone"
                     android:layout_width="match_parent"
                     android:layout_height="42dp"
                     android:orientation="horizontal"

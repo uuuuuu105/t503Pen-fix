@@ -206,6 +206,7 @@ public final class ModuleManager {
     /** 找第一个实现了 {@link OverlayModule} 的已装模块（悬浮窗用），没有就返回 null。 */
     public static OverlayModule loadOverlay(Context c) {
         for (ModuleInfo m : installed(c)) {
+            if (!overlayEnabled(c, m.id)) continue;
             try {
                 Object o = instantiate(c, m);
                 if (o instanceof OverlayModule) return (OverlayModule) o;
@@ -213,6 +214,17 @@ public final class ModuleManager {
             }
         }
         return null;
+    }
+
+    /** 悬浮窗展示开关：装了但不想显示时关掉，不用卸载。默认开。 */
+    public static boolean overlayEnabled(Context c, String id) {
+        return c.getSharedPreferences("penfix", Context.MODE_PRIVATE)
+                .getBoolean("mod." + id + ".overlay_on", true);
+    }
+
+    public static void setOverlayEnabled(Context c, String id, boolean on) {
+        c.getSharedPreferences("penfix", Context.MODE_PRIVATE).edit()
+                .putBoolean("mod." + id + ".overlay_on", on).apply();
     }
 
     /** 能不能在模块页里直接打开（实现 {@link Module}）。 */
