@@ -8,8 +8,10 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 /**
@@ -129,11 +131,28 @@ public final class Theme {
     }
 
     private static void colorize(View v, int on, int off) {
+        int[][] st = {{android.R.attr.state_selected}, {}};
         if (v instanceof TextView) {
             TextView t = (TextView) v;
             if (t.getId() == R.id.tv_nav_root) return;
-            int[][] st = {{android.R.attr.state_selected}, {}};
             t.setTextColor(new ColorStateList(st, new int[]{on, off}));
+        } else if (v instanceof ImageView) {
+            // 图标是 android:tint="@color/nav_tint" 的静态 selector，
+            // 选中态写死薄荷绿，日间主题下和深青强调色对不上——这里换成主题色。
+            ((ImageView) v).setImageTintList(new ColorStateList(st, new int[]{on, off}));
+        } else if (v.getClass() == View.class) {
+            // 底部指示条：2dp 的小 View，只认 selected
+            float d = v.getResources().getDisplayMetrics().density;
+            StateListDrawable sd = new StateListDrawable();
+            GradientDrawable a = new GradientDrawable();
+            a.setColor(on);
+            a.setCornerRadius(2 * d);
+            GradientDrawable b = new GradientDrawable();
+            b.setColor(Color.TRANSPARENT);
+            b.setCornerRadius(2 * d);
+            sd.addState(new int[]{android.R.attr.state_selected}, a);
+            sd.addState(new int[]{}, b);
+            v.setBackground(sd);
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
