@@ -108,6 +108,12 @@
                 style="@style/Ghost"
                 android:layout_marginTop="8dp"
                 android:text="添加槽位" />
+
+            <Button
+                android:id="@+id/btn_kb_ref"
+                style="@style/Ghost"
+                android:layout_marginTop="8dp"
+                android:text="内置键码对照表" />
         </LinearLayout>
 
         <!-- 运行 -->

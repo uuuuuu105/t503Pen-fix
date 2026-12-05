@@ -2,20 +2,30 @@ package com.penfix;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.text.method.ScrollingMovementMethod;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -45,6 +55,7 @@ public final class KeyboardSection {
     private Button btnToggle;
 
     private final List<View[]> rows = new ArrayList<View[]>();
+    private EditText lastField;
     private boolean polling = false;
 
     public KeyboardSection(Activity act) {
@@ -82,6 +93,12 @@ public final class KeyboardSection {
                 addRow("", "");
                 persist();
                 log("已添加槽位");
+            }
+        });
+        root.findViewById(R.id.btn_kb_ref).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showKeyRef();
             }
         });
         btnToggle.setOnClickListener(new View.OnClickListener() {
@@ -189,6 +206,174 @@ public final class KeyboardSection {
         rows.add(new View[]{row, etSrc, etDst});
     }
 
+    // ---------------- 内置对照表 ----------------
+
+    /** 常用 Linux input 键码；点条目填到最后光标的输入框，没有光标就复制。 */
+    private void showKeyRef() {
+        final Dialog d = new Dialog(act);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(14), dp(16), dp(12));
+        box.setBackground(Theme.ghost(act, 18));
+        box.setFocusableInTouchMode(true);
+        box.requestFocus();
+
+        TextView title = new TextView(act);
+        title.setText("键码对照表");
+        title.setTextSize(17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(Theme.text(act));
+        box.addView(title);
+
+        TextView note = new TextView(act);
+        note.setText("Linux input (evdev) 数值，不是 Android KeyEvent.KEYCODE_*。");
+        note.setTextSize(10);
+        note.setTextColor(Theme.sub(act));
+        note.setPadding(0, dp(4), 0, dp(10));
+        box.addView(note);
+
+        final EditText search = new EditText(act);
+        search.setHint("搜索：回车 / ENTER / 28 / 0x1C");
+        search.setHintTextColor(Theme.sub(act));
+        search.setTextColor(Theme.text(act));
+        search.setTextSize(12);
+        search.setSingleLine(true);
+        search.setBackground(Theme.ghost(act, 10));
+        search.setPadding(dp(10), dp(8), dp(10), dp(8));
+        box.addView(search, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final LinearLayout list = new LinearLayout(act);
+        list.setOrientation(LinearLayout.VERTICAL);
+        ScrollView sv = new ScrollView(act);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(list, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        slp.topMargin = dp(8);
+        box.addView(sv, slp);
+
+        TextView foot = new TextView(act);
+        foot.setText("点条目 → 填到最后点过的输入框；没有则复制到剪贴板");
+        foot.setTextSize(9.5f);
+        foot.setTextColor(Theme.sub(act));
+        foot.setGravity(Gravity.CENTER);
+        foot.setPadding(0, dp(8), 0, 0);
+        box.addView(foot);
+
+        renderKeyList(list, "", d);
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable e) {
+                renderKeyList(list, e.toString().trim(), d);
+            }
+        });
+
+        d.setContentView(box, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
+            android.util.DisplayMetrics dm = act.getResources().getDisplayMetrics();
+            int ww = Math.min((int) (dm.widthPixels * 0.92), dp(600));
+            w.setLayout(ww, (int) (dm.heightPixels * 0.82));
+        }
+        d.show();
+    }
+
+    private void renderKeyList(LinearLayout list, String q, final Dialog d) {
+        list.removeAllViews();
+        String group = "";
+        int n = 0;
+        for (final KeyCodes.K k : KeyCodes.all()) {
+            if (!KeyCodes.match(k, q)) continue;
+            if (!k.group.equals(group)) {
+                group = k.group;
+                TextView h = new TextView(act);
+                h.setText(group);
+                h.setTextSize(10);
+                h.setTypeface(Typeface.DEFAULT_BOLD);
+                h.setTextColor(Theme.accent(act));
+                h.setPadding(dp(4), dp(12), dp(4), dp(4));
+                list.addView(h);
+            }
+
+            LinearLayout row = new LinearLayout(act);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(8), dp(8), dp(8), dp(8));
+            row.setBackground(Theme.ghost(act, 9));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(4);
+            row.setLayoutParams(rlp);
+
+            LinearLayout texts = new LinearLayout(act);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView name = new TextView(act);
+            name.setText(k.name);
+            name.setTextSize(12);
+            name.setTextColor(Theme.text(act));
+            texts.addView(name);
+
+            TextView linux = new TextView(act);
+            linux.setText(k.linux);
+            linux.setTextSize(9);
+            linux.setTypeface(Typeface.MONOSPACE);
+            linux.setTextColor(Theme.sub(act));
+            texts.addView(linux);
+
+            TextView code = new TextView(act);
+            code.setText(k.code + "  " + k.hex());
+            code.setTextSize(11);
+            code.setTypeface(Typeface.MONOSPACE);
+            code.setTextColor(Theme.accent(act));
+            row.addView(code);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String val = String.valueOf(k.code);
+                    ClipboardManager cm = (ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("keycode", val));
+                    if (lastField != null && lastField.getParent() != null) {
+                        lastField.setText(val);
+                        Toast.makeText(act, "已填入 " + k.name + " = " + val, Toast.LENGTH_SHORT).show();
+                        d.dismiss();
+                    } else {
+                        Toast.makeText(act, "已复制 " + k.name + " = " + val, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+            list.addView(row);
+            n++;
+        }
+        if (n == 0) {
+            TextView empty = new TextView(act);
+            empty.setText("没有匹配的键名或数值");
+            empty.setTextSize(12);
+            empty.setTextColor(Theme.sub(act));
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(0, dp(30), 0, 0);
+            list.addView(empty);
+        }
+    }
+
     private Button mkMini(String text, View.OnClickListener l) {
         Button b = new Button(act);
         b.setText(text);
@@ -215,6 +400,12 @@ public final class KeyboardSection {
         et.setBackgroundResource(R.drawable.bg_input);
         et.setPadding(dp(8), dp(8), dp(8), dp(8));
         et.setHeight(dp(48));
+        et.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean has) {
+                if (has) lastField = (EditText) v;
+            }
+        });
         return et;
     }
 
