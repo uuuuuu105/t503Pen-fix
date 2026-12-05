@@ -43,6 +43,9 @@ public class FloatingService extends Service {
 
     public static final String ACTION_STOP = "com.penfix.action.STOP";
     public static final String ACTION_BUBBLE = "com.penfix.action.BUBBLE";
+    /** 模块装/卸之后发这条，悬浮窗把槽位拆了重挂，不用重启悬浮窗。 */
+    public static final String ACTION_MODULE = "com.penfix.action.MODULE";
+
     /** 任何"该刷新了"的事件都发这条；悬浮窗不再靠定时轮询。 */
     public static final String ACTION_STATE = "com.penfix.action.STATE";
     public static final String ACTION_STYLE = "com.penfix.action.STYLE";
@@ -346,6 +349,9 @@ public class FloatingService extends Service {
                     applyStyle();
                     relayout(expanded);
                     updateHud();
+                } else if (ACTION_MODULE.equals(i.getAction())) {
+                    remountOverlayModule();
+                    relayout(expanded);
                 } else if (Music.ACTION_MUSIC.equals(i.getAction())) {
                     updateMusic();
                 } else {
@@ -356,6 +362,7 @@ public class FloatingService extends Service {
         IntentFilter sf = new IntentFilter(ACTION_STATE);
         sf.addAction(ACTION_STYLE);
         sf.addAction(Music.ACTION_MUSIC);
+        sf.addAction(ACTION_MODULE);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(stateRx, sf, Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -392,6 +399,27 @@ public class FloatingService extends Service {
         updateHud();
         MusicWatcher.refreshIfConnected();
         mountOverlayModule();
+    }
+
+    /** 模块装/卸后重挂槽位：先拆旧的，再按当前已装模块重新决定。 */
+    private void remountOverlayModule() {
+        if (overlayMod != null) {
+            try {
+                overlayMod.unmount();
+            } catch (Throwable ignored) {
+            }
+            overlayMod = null;
+        }
+        if (musicSlot != null) musicSlot.removeAllViews();
+        mountOverlayModule();
+        MusicWatcher.refreshIfConnected();
+    }
+
+    public static void reloadModules(android.content.Context c) {
+        try {
+            c.sendBroadcast(new Intent(ACTION_MODULE));
+        } catch (Throwable ignored) {
+        }
     }
 
     /** 有 OverlayModule 就让位给它；没有/加载失败就退回内置那行。 */

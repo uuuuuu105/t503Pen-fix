@@ -38,6 +38,8 @@ public class ModuleSection {
     private EditText etRepo;
     private LinearLayout boxInstalled;
     private LinearLayout boxRemote;
+    /** 最近一次拉到的仓库列表；卸载/本地装完就地重渲染，不用再联网。 */
+    private java.util.List<ModuleInfo> lastRemote;
 
     private String openId;
     private ViewGroup openBox;
@@ -222,6 +224,8 @@ public class ModuleSection {
                 ModuleManager.uninstall(act, m.id);
                 state("已卸载 " + m.label());
                 refreshInstalled();
+                rerenderRemote();
+                FloatingService.reloadModules(act);
             }
         });
         bar.addView(del);
@@ -269,6 +273,7 @@ public class ModuleSection {
     }
 
     private void renderRemote(List<ModuleInfo> list) {
+        lastRemote = list;
         boxRemote.removeAllViews();
         if (list.isEmpty()) {
             boxRemote.addView(hint("仓库里没有模块。"));
@@ -279,6 +284,16 @@ public class ModuleSection {
         for (final ModuleInfo m : list) {
             Integer cur = inst.get(m.id);
             boxRemote.addView(remoteRow(m, cur == null ? 0 : cur));
+        }
+    }
+
+    /** 已装/卸载后只重画远端卡片，不再拉一次网络。 */
+    private void rerenderRemote() {
+        if (boxRemote == null) return;
+        if (lastRemote == null) {
+            refreshRemote();
+        } else {
+            renderRemote(lastRemote);
         }
     }
 
@@ -343,7 +358,8 @@ public class ModuleSection {
                         public void run() {
                             state(msg);
                             refreshInstalled();
-                            refreshRemote();
+                            rerenderRemote();
+                            FloatingService.reloadModules(act);
                         }
                     });
                 } catch (final Exception e) {
@@ -385,6 +401,8 @@ public class ModuleSection {
                         public void run() {
                             state("已装 " + m.label() + " v" + m.version);
                             refreshInstalled();
+                            rerenderRemote();
+                            FloatingService.reloadModules(act);
                         }
                     });
                 } catch (final Exception e) {

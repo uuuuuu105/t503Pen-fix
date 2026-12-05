@@ -125,6 +125,7 @@ public final class ModuleManager {
             File of = new File(dir(c), old);
             if (of.exists()) of.delete();
         }
+        wipeCacheDir(c, m.id);
         sp.edit()
                 .putString("mod." + m.id + ".file", m.file)
                 .putString("mod." + m.id + ".name", m.name)
@@ -135,6 +136,23 @@ public final class ModuleManager {
         return m;
     }
 
+    /** codeCacheDir/mod_<id> 里的 oat 是上一版 dex 的，换版本/重装必须清。 */
+    private static void wipeCacheDir(Context c, String id) {
+        try {
+            deleteTree(new File(c.getCodeCacheDir(), "mod_" + id));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] kids = f.listFiles();
+        if (kids != null) {
+            for (File k : kids) deleteTree(k);
+        }
+        f.delete();
+    }
+
     public static void uninstall(Context c, String id) {
         SharedPreferences sp = c.getSharedPreferences("penfix", Context.MODE_PRIVATE);
         String f = sp.getString("mod." + id + ".file", "");
@@ -142,6 +160,8 @@ public final class ModuleManager {
             File of = new File(dir(c), f);
             if (of.exists()) of.delete();
         }
+        // dex 优化产物一起清掉，免得同版本重装时用回旧的 oat
+        wipeCacheDir(c, id);
         sp.edit()
                 .remove("mod." + id + ".file")
                 .remove("mod." + id + ".name")
