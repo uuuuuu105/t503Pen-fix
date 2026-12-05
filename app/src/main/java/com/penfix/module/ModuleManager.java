@@ -38,9 +38,11 @@ import java.util.zip.ZipFile;
 public final class ModuleManager {
 
     public static final String DIR = "modules";
-    /** 直接打 raw，别走 github.com 的 302：跳转那一跳会另开连接，内置 DNS 未必跟得过去。 */
+    /** 备用源：直接打 raw，别走 github.com 的 302。 */
     public static final String DEFAULT_REPO = "https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/";
     private static final String OLD_REPO = "https://github.com/uuuuuu105/t503Pen-fix/raw/modules/";
+    /** 内置豆包镜像：index.json 里每个模块带绝对 url，不依赖同目录。 */
+    public static final String MIRROR_INDEX = "https://aka.doubaocdn.com/s/2XwXIFATUx";
     public static final String P_REPO = "module_repo";
 
     private ModuleManager() {
@@ -60,6 +62,8 @@ public final class ModuleManager {
             String v = s.trim();
             while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
             if (v.equals(OLD_REPO.substring(0, OLD_REPO.length() - 1))) return DEFAULT_REPO;
+            if (v.equals("https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules"))
+                return MIRROR_INDEX;
             return v;
         }
         // 没填专属仓库时，跟着更新器那个镜像前缀走，省得两处都填
@@ -264,7 +268,20 @@ public final class ModuleManager {
     public static List<ModuleInfo> fetchIndex(Context c, String repo) throws Exception {
         String base = repo == null || repo.length() == 0 ? repo(c) : repo;
         while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-        String url = base + "/index.json?t=" + System.currentTimeMillis();
+        try {
+            return fetchOne(c, base);
+        } catch (Exception e) {
+            // 豆包镜像挂了就回 GitHub raw，别让更新链断在一处
+            if (base.equals(MIRROR_INDEX)) return fetchOne(c, DEFAULT_REPO);
+            throw e;
+        }
+    }
+
+    private static List<ModuleInfo> fetchOne(Context c, String base) throws Exception {
+        boolean isIndexUrl = base.endsWith(".json");
+        String url = isIndexUrl
+                ? base + (base.indexOf('?') >= 0 ? "&" : "?") + "t=" + System.currentTimeMillis()
+                : base + "/index.json?t=" + System.currentTimeMillis();
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         com.penfix.AliTls.tune(conn);
         conn.setConnectTimeout(12000);
@@ -294,7 +311,11 @@ public final class ModuleManager {
                 m.version = o.optInt("version", 1);
                 m.size = o.optLong("size", 0);
                 m.sha256 = o.optString("sha256", "");
-                m.url = base + "/" + m.file;
+                m.url = o.optString("url", "");
+                if (m.url.length() == 0) {
+                    String dir = isIndexUrl ? base.substring(0, base.lastIndexOf('/')) : base;
+                    m.url = dir + "/" + m.file;
+                }
                 if (m.id.length() > 0 && m.file.length() > 0) out.add(m);
             }
         }

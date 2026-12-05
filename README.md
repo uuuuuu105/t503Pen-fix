@@ -92,6 +92,7 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
+| [v3.17.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.2) | 模块仓库内置豆包镜像，失败回落 GitHub raw |
 | [v3.17.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.1) | DNS 打不通回落系统；模块仓库默认 raw；设置页可关内置 DNS |
 | [v3.17](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17) | 内置 DNS 走阿里 223.5.5.5/223.6.6.6，TLS 仍按域名握手 |
 | [v3.16](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16) | 音乐条随窗口折叠（26dp 细条）+ music v6 |
@@ -170,6 +171,13 @@ export KS_PASS='签名口令'
 - 接口返回的是 `http://` 直链，代码统一改写成 `https://`（实测 CDN 206 可用，且 targetSdk 33 默认禁明文）
 
 不带 cookie 时只有免费曲目能拿到流；VIP / 版权曲目返回 `url: null`，会被跳过并继续下一首。QQ 音乐未做。
+
+## 模块镜像
+
+- 默认仓库是豆包 CDN 上的 `index.json`（`aka.doubaocdn.com`），索引里每个模块带绝对 `url`，不要求同目录。
+- 镜像取不到时自动回落 `raw.githubusercontent.com` 的 `modules` 分支。
+- 模块页的「仓库」留空就用镜像；填自定义前缀则完全走自定义。
+- 镜像索引是快照：发新模块版本时要重新上传 index 和对应 jar。
 
 ## 内置 DNS（3.17 起）
 
