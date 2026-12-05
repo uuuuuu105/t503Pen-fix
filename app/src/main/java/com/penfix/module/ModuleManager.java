@@ -1,0 +1,307 @@
+package com.penfix.module;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * 模块仓库：安装 / 列表 / 加载 / 卸载。
+ *
+ * 模块格式：普通 zip(jar)，根目录下
+ *   classes.dex   —— d8 产物
+ *   module.json   —— {"id","name","version","entry"}
+ *
+ * 没有 XXXXX 签名/资源表：模块不打包资源，UI 全用代码建；
+ * 完整性靠 index.json 里的 sha256（HTTPS 下发）。
+ */
+public final class ModuleManager {
+
+    public static final String DIR = "modules";
+    public static final String DEFAULT_REPO = "https://github.com/uuuuuu105/t503Pen-fix/raw/modules/";
+    public static final String P_REPO = "module_repo";
+
+    private ModuleManager() {
+    }
+
+    public static File dir(Context c) {
+        File d = new File(c.getFilesDir(), DIR);
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /** 仓库地址：优先用设置页填的镜像前缀，再拼默认地址。 */
+    public static String repo(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("penfix", Context.MODE_PRIVATE);
+        String s = sp.getString(P_REPO, "");
+        if (s != null && s.trim().length() > 0) {
+            String v = s.trim();
+            while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
+            return v;
+        }
+        // 没填专属仓库时，跟着更新器那个镜像前缀走，省得两处都填
+        String mirror = sp.getString("update_base", "");
+        if (mirror != null && mirror.trim().length() > 0) {
+            String v = mirror.trim();
+            while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
+            return v + DEFAULT_REPO;
+        }
+        return DEFAULT_REPO;
+    }
+
+    // ---------------- 已安装 ----------------
+
+    public static List<ModuleInfo> installed(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("penfix", Context.MODE_PRIVATE);
+        List<ModuleInfo> out = new ArrayList<ModuleInfo>();
+        for (Map.Entry<String, ?> e : sp.getAll().entrySet()) {
+            String k = e.getKey();
+            if (!k.startsWith("mod.") || !k.endsWith(".file")) continue;
+            String id = k.substring(4, k.length() - 5);
+            ModuleInfo m = new ModuleInfo();
+            m.id = id;
+            m.file = String.valueOf(e.getValue());
+            m.name = sp.getString("mod." + id + ".name", id);
+            m.entry = sp.getString("mod." + id + ".entry", "");
+            m.version = sp.getInt("mod." + id + ".version", 0);
+            m.sha256 = sp.getString("mod." + id + ".sha256", "");
+            m.jar = new File(dir(c), m.file);
+            if (m.jar.exists()) out.add(m);
+        }
+        Collections.sort(out, new Comparator<ModuleInfo>() {
+            @Override
+            public int compare(ModuleInfo a, ModuleInfo b) {
+                return a.label().compareToIgnoreCase(b.label());
+            }
+        });
+        return out;
+    }
+
+    // ---------------- 安装 ----------------
+
+    /** 本地文件安装；sha 非空则校验。返回是否替换了同 id 的旧版本。 */
+    public static ModuleInfo install(Context c, File src, String expectSha) throws Exception {
+        if (src == null || !src.exists() || src.length() == 0) throw new Exception("文件不存在或为空");
+        String sha = sha256(src);
+        if (expectSha != null && expectSha.length() > 0 && !expectSha.equalsIgnoreCase(sha)) {
+            throw new Exception("sha256 不符：得到 " + sha.substring(0, 12) + "…");
+        }
+        ModuleInfo m = readMeta(src);
+        if (m.id.length() == 0 || m.entry.length() == 0) throw new Exception("module.json 缺 id/entry");
+        if (!m.id.matches("[a-z0-9_-]{1,32}")) throw new Exception("模块 id 不合法：" + m.id);
+
+        File dst = new File(dir(c), m.id + "-" + m.version + ".jar");
+        if (dst.exists()) dst.delete();
+        copy(src, dst);
+        m.jar = dst;
+        m.sha256 = sha;
+        m.size = dst.length();
+        m.file = dst.getName();
+
+        SharedPreferences sp = c.getSharedPreferences("penfix", Context.MODE_PRIVATE);
+        // 旧版本文件删掉，避免 codeCache 里越堆越多
+        String old = sp.getString("mod." + m.id + ".file", "");
+        if (old.length() > 0 && !old.equals(m.file)) {
+            File of = new File(dir(c), old);
+            if (of.exists()) of.delete();
+        }
+        sp.edit()
+                .putString("mod." + m.id + ".file", m.file)
+                .putString("mod." + m.id + ".name", m.name)
+                .putString("mod." + m.id + ".entry", m.entry)
+                .putString("mod." + m.id + ".sha256", sha)
+                .putInt("mod." + m.id + ".version", m.version)
+                .apply();
+        return m;
+    }
+
+    public static void uninstall(Context c, String id) {
+        SharedPreferences sp = c.getSharedPreferences("penfix", Context.MODE_PRIVATE);
+        String f = sp.getString("mod." + id + ".file", "");
+        if (f.length() > 0) {
+            File of = new File(dir(c), f);
+            if (of.exists()) of.delete();
+        }
+        sp.edit()
+                .remove("mod." + id + ".file")
+                .remove("mod." + id + ".name")
+                .remove("mod." + id + ".entry")
+                .remove("mod." + id + ".sha256")
+                .remove("mod." + id + ".version")
+                .apply();
+    }
+
+    private static ModuleInfo readMeta(File jar) throws Exception {
+        ZipFile z = new ZipFile(jar);
+        try {
+            ZipEntry e = z.getEntry("module.json");
+            if (e == null) throw new Exception("不是模块包：缺 module.json");
+            InputStream in = z.getInputStream(e);
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            in.close();
+            JSONObject o = new JSONObject(new String(bos.toByteArray(), "UTF-8"));
+            ModuleInfo m = new ModuleInfo();
+            m.id = o.optString("id", "");
+            m.name = o.optString("name", m.id);
+            m.entry = o.optString("entry", "");
+            m.version = o.optInt("version", 1);
+            return m;
+        } finally {
+            z.close();
+        }
+    }
+
+    // ---------------- 加载 ----------------
+
+    /** 用 DexClassLoader 实例化入口类。jar 路径在私有目录，DEX 优化产物放在 codeCache。 */
+    public static Module load(Context c, ModuleInfo m) throws Exception {
+        if (m.jar == null || !m.jar.exists()) throw new Exception("jar 已丢失");
+        File opt = new File(c.getCodeCacheDir(), "mod_" + m.id);
+        if (!opt.exists()) opt.mkdirs();
+        dalvik.system.DexClassLoader cl = new dalvik.system.DexClassLoader(
+                m.jar.getAbsolutePath(), opt.getAbsolutePath(), null,
+                Module.class.getClassLoader());
+        Class<?> k = Class.forName(m.entry, true, cl);
+        Object o = k.newInstance();
+        if (!(o instanceof Module)) throw new Exception(m.entry + " 没有实现 com.penfix.module.Module");
+        return (Module) o;
+    }
+
+    // ---------------- 远端索引 ----------------
+
+    public static List<ModuleInfo> fetchIndex(Context c, String repo) throws Exception {
+        String base = repo == null || repo.length() == 0 ? repo(c) : repo;
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        String url = base + "/index.json?t=" + System.currentTimeMillis();
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(15000);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", "PenFix-Module");
+        conn.setRequestProperty("Cache-Control", "no-cache");
+        int code = conn.getResponseCode();
+        if (code != 200) {
+            conn.disconnect();
+            throw new Exception("仓库 HTTP " + code);
+        }
+        String body = readAll(conn.getInputStream(), 512 * 1024);
+        conn.disconnect();
+        JSONObject root = new JSONObject(body);
+        JSONArray arr = root.optJSONArray("modules");
+        List<ModuleInfo> out = new ArrayList<ModuleInfo>();
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                ModuleInfo m = new ModuleInfo();
+                m.id = o.optString("id", "");
+                m.name = o.optString("name", m.id);
+                m.entry = o.optString("entry", "");
+                m.file = o.optString("file", "");
+                m.version = o.optInt("version", 1);
+                m.size = o.optLong("size", 0);
+                m.sha256 = o.optString("sha256", "");
+                m.url = base + "/" + m.file;
+                if (m.id.length() > 0 && m.file.length() > 0) out.add(m);
+            }
+        }
+        return out;
+    }
+
+    /** 下载并安装；进度回调在子线程。 */
+    public static ModuleInfo download(Context c, ModuleInfo m, Progress p) throws Exception {
+        File tmp = new File(c.getCacheDir(), "mod_" + m.id + ".part");
+        HttpURLConnection conn = (HttpURLConnection) new URL(m.url).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(30000);
+        conn.setInstanceFollowRedirects(true);
+        conn.setRequestProperty("User-Agent", "PenFix-Module");
+        int code = conn.getResponseCode();
+        if (code != 200) {
+            conn.disconnect();
+            throw new Exception("下载 HTTP " + code);
+        }
+        long total = m.size > 0 ? m.size : conn.getContentLength();
+        InputStream in = new BufferedInputStream(conn.getInputStream());
+        FileOutputStream out = new FileOutputStream(tmp);
+        byte[] buf = new byte[8192];
+        long got = 0;
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            out.write(buf, 0, n);
+            got += n;
+            if (p != null && total > 0) p.onProgress((int) (got * 100 / total));
+        }
+        out.close();
+        in.close();
+        conn.disconnect();
+        try {
+            return install(c, tmp, m.sha256);
+        } finally {
+            tmp.delete();
+        }
+    }
+
+    public interface Progress {
+        void onProgress(int pct);
+    }
+
+    // ---------------- 工具 ----------------
+
+    public static String sha256(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        InputStream in = new java.io.FileInputStream(f);
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        in.close();
+        StringBuilder sb = new StringBuilder();
+        for (byte b : md.digest()) sb.append(String.format("%02x", b & 0xFF));
+        return sb.toString();
+    }
+
+    private static void copy(File src, File dst) throws IOException {
+        InputStream in = new java.io.FileInputStream(src);
+        FileOutputStream out = new FileOutputStream(dst);
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        out.close();
+        in.close();
+    }
+
+    private static String readAll(InputStream in, int max) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            bos.write(buf, 0, n);
+            if (bos.size() >= max) break;
+        }
+        in.close();
+        return new String(bos.toByteArray(), "UTF-8");
+    }
+}

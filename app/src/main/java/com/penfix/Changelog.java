@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.10", "模块页上线：本地安装/卸载/打开，仓库热更新（独立 dex，换 jar 不重装）");
         NOTES.put("3.9.3", "检查更新破缓存（每次带时间戳），「已是最新」同时显示远端版本");
         NOTES.put("3.9.2", "修 3.9 误报签名不一致：取证书改用 SIGNING_CERTIFICATES + META-INF 兜底，并开 v1 签名");
         NOTES.put("3.9.1", "更新器支持自定义更新源前缀（镜像），填了就不碰 api.github.com");

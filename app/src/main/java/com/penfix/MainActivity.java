@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private KeyboardSection keyboard;
     private AreaSection area;
     private SettingsSection settings;
+    private ModuleSection modules;
     private SharedPreferences sp;
 
     @Override
@@ -91,6 +92,9 @@ public class MainActivity extends Activity {
 
         settings = new SettingsSection(this);
         if (panelSettings != null) settings.bind(panelSettings);
+
+        modules = new ModuleSection(this);
+        if (panelModule != null) modules.bind(panelModule);
 
         navPenfix.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -194,6 +198,7 @@ public class MainActivity extends Activity {
             area.refreshInfo();
             area.refreshStatus();
         }
+        if (which == MODULE && modules != null) modules.refreshInstalled();
         View shown = which == PENFIX ? panelPenfix
                 : which == KEYBOARD ? panelKeyboard
                 : which == AREA ? panelArea
@@ -241,6 +246,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (settings != null) settings.onActivityResult(req, res, data);
+        if (modules != null) modules.onActivityResult(req, res, data);
         if (req != REQ_BALL_IMG || res != RESULT_OK || data == null || data.getData() == null) return;
         try {
             java.io.InputStream in = getContentResolver().openInputStream(data.getData());

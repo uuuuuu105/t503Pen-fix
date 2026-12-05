@@ -28,30 +28,86 @@
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_card"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="18dp"
-            android:paddingBottom="18dp">
+            android:padding="16dp">
 
             <TextView
                 style="@style/CardTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="空槽位" />
+                android:text="热更新" />
 
             <TextView
                 style="@style/Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="这块还没放东西，先留个位置。" />
+                android:text="模块是独立的 dex 包，换版本只换 jar，不用重装应用。" />
 
-            <!-- 之后要加的内容挂在这里，现在留空 -->
-            <LinearLayout
-                android:id="@+id/module_host"
+            <TextView
+                android:id="@+id/tv_module_state"
+                style="@style/Status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="vertical" />
+                android:text="未检查" />
+
+            <EditText
+                android:id="@+id/et_module_repo"
+                style="@style/FieldMono"
+                android:layout_marginTop="10dp"
+                android:hint="仓库地址，留空用默认"
+                android:inputType="textUri"
+                android:maxLines="1" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_module_refresh"
+                    style="@style/GlassAction"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="0dp"
+                    android:text="刷新仓库" />
+
+                <Button
+                    android:id="@+id/btn_module_local"
+                    style="@style/GlassAction"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginTop="0dp"
+                    android:text="本地安装" />
+            </LinearLayout>
         </LinearLayout>
+
+        <TextView
+            style="@style/CardLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="已安装" />
+
+        <LinearLayout
+            android:id="@+id/module_installed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical" />
+
+        <TextView
+            style="@style/CardLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="仓库" />
+
+        <LinearLayout
+            android:id="@+id/module_remote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical" />
     </LinearLayout>
 </ScrollView>

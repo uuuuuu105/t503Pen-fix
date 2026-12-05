@@ -1,0 +1,424 @@
+package com.penfix;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.penfix.module.Module;
+import com.penfix.module.ModuleInfo;
+import com.penfix.module.ModuleManager;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 模块页：装模块、开模块、从仓库热更新。
+ * 模块是独立 dex，换版本只换 jar，宿主不用重装。
+ */
+public class ModuleSection {
+
+    public static final int REQ_MODULE = 73;
+
+    private final Activity act;
+    private final SharedPreferences sp;
+
+    private TextView state;
+    private EditText etRepo;
+    private LinearLayout boxInstalled;
+    private LinearLayout boxRemote;
+
+    private String openId;
+    private ViewGroup openBox;
+    private Module openMod;
+
+    public ModuleSection(Activity a) {
+        act = a;
+        sp = a.getSharedPreferences(FloatingService.PREFS, Activity.MODE_PRIVATE);
+    }
+
+    public void bind(View root) {
+        if (root == null) return;
+        state = (TextView) root.findViewById(R.id.tv_module_state);
+        etRepo = (EditText) root.findViewById(R.id.et_module_repo);
+        boxInstalled = (LinearLayout) root.findViewById(R.id.module_installed);
+        boxRemote = (LinearLayout) root.findViewById(R.id.module_remote);
+
+        if (etRepo != null) etRepo.setText(sp.getString(ModuleManager.P_REPO, ""));
+
+        View refresh = root.findViewById(R.id.btn_module_refresh);
+        if (refresh != null) refresh.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                saveRepo();
+                refreshRemote();
+            }
+        });
+        View local = root.findViewById(R.id.btn_module_local);
+        if (local != null) local.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try {
+                    act.startActivityForResult(i, REQ_MODULE);
+                } catch (Exception e) {
+                    state("没有可用的文件选择器");
+                }
+            }
+        });
+        refreshInstalled();
+    }
+
+    private void saveRepo() {
+        if (etRepo == null) return;
+        String s = etRepo.getText().toString().trim();
+        sp.edit().putString(ModuleManager.P_REPO, s).apply();
+    }
+
+    // ---------------- 已安装 ----------------
+
+    public void refreshInstalled() {
+        if (boxInstalled == null) return;
+        boxInstalled.removeAllViews();
+        List<ModuleInfo> list = ModuleManager.installed(act);
+        if (list.isEmpty()) {
+            TextView t = hint("还没装模块。可以从仓库拉，也可以本地装 jar。");
+            boxInstalled.addView(t);
+            return;
+        }
+        for (final ModuleInfo m : list) {
+            boxInstalled.addView(installedRow(m));
+        }
+    }
+
+    private View installedRow(final ModuleInfo m) {
+        LinearLayout card = card();
+        LinearLayout head = new LinearLayout(act);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(act);
+        title.setText(m.label());
+        title.setTextSize(14);
+        title.setTextColor(act.getResources().getColor(R.color.text));
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(title);
+
+        TextView ver = new TextView(act);
+        ver.setText("v" + m.version);
+        ver.setTextSize(12);
+        ver.setTextColor(act.getResources().getColor(R.color.text_3));
+        head.addView(ver);
+        card.addView(head);
+
+        LinearLayout bar = new LinearLayout(act);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(10);
+        bar.setLayoutParams(blp);
+
+        final Button open = ghost("打开");
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (m.id.equals(openId)) {
+                    closeModule();
+                    open.setText("打开");
+                    state("已收起 " + m.label());
+                } else {
+                    boolean ok = openModule(m, (LinearLayout) v.getTag());
+                    open.setText(ok ? "收起" : "打开");
+                }
+            }
+        });
+        bar.addView(open);
+
+        Button del = ghost("卸载");
+        del.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (m.id.equals(openId)) closeModule();
+                ModuleManager.uninstall(act, m.id);
+                state("已卸载 " + m.label());
+                refreshInstalled();
+            }
+        });
+        bar.addView(del);
+        card.addView(bar);
+
+        LinearLayout host = new LinearLayout(act);
+        host.setOrientation(LinearLayout.VERTICAL);
+        card.addView(host);
+        open.setTag(host);
+        Theme.applyTo(card);
+        return card;
+    }
+
+    // ---------------- 远端 ----------------
+
+    private void refreshRemote() {
+        if (boxRemote == null) return;
+        boxRemote.removeAllViews();
+        boxRemote.addView(hint("正在拉仓库…"));
+        final String repo = ModuleManager.repo(act);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final List<ModuleInfo> list = ModuleManager.fetchIndex(act, repo);
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            renderRemote(list);
+                            state("仓库有 " + list.size() + " 个模块");
+                        }
+                    });
+                } catch (final Exception e) {
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            boxRemote.removeAllViews();
+                            boxRemote.addView(hint("拉取失败：" + brief(e)));
+                            state("仓库拉取失败");
+                        }
+                    });
+                }
+            }
+        }, "penfix-mod-index").start();
+    }
+
+    private void renderRemote(List<ModuleInfo> list) {
+        boxRemote.removeAllViews();
+        if (list.isEmpty()) {
+            boxRemote.addView(hint("仓库里没有模块。"));
+            return;
+        }
+        Map<String, Integer> inst = new HashMap<String, Integer>();
+        for (ModuleInfo i : ModuleManager.installed(act)) inst.put(i.id, i.version);
+        for (final ModuleInfo m : list) {
+            Integer cur = inst.get(m.id);
+            boxRemote.addView(remoteRow(m, cur == null ? 0 : cur));
+        }
+    }
+
+    private View remoteRow(final ModuleInfo m, final int installedVer) {
+        LinearLayout card = card();
+        TextView title = new TextView(act);
+        title.setText(m.label() + "  v" + m.version);
+        title.setTextSize(14);
+        title.setTextColor(act.getResources().getColor(R.color.text));
+        card.addView(title);
+
+        TextView sub = new TextView(act);
+        sub.setText(m.id + (m.size > 0 ? " · " + (m.size / 1024) + " KB" : ""));
+        sub.setTextSize(11);
+        sub.setTextColor(act.getResources().getColor(R.color.text_3));
+        sub.setPadding(0, dp(4), 0, 0);
+        card.addView(sub);
+
+        Button install = ghost("安装");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
+        lp.topMargin = dp(10);
+        install.setLayoutParams(lp);
+        if (installedVer >= m.version) {
+            install.setText("已安装");
+            install.setEnabled(false);
+        } else if (installedVer > 0) {
+            install.setText("更新到 v" + m.version);
+        }
+        install.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                install.setText("下载…");
+                install.setEnabled(false);
+                downloadAndInstall(m, install);
+            }
+        });
+        card.addView(install);
+        Theme.applyTo(card);
+        return card;
+    }
+
+    private void downloadAndInstall(final ModuleInfo m, final Button btn) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ModuleInfo got = ModuleManager.download(act, m, new ModuleManager.Progress() {
+                        @Override
+                        public void onProgress(final int pct) {
+                            act.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    btn.setText(pct + "%");
+                                }
+                            });
+                        }
+                    });
+                    final String msg = "已装 " + got.label() + " v" + got.version;
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            state(msg);
+                            refreshInstalled();
+                            refreshRemote();
+                        }
+                    });
+                } catch (final Exception e) {
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            btn.setText("安装");
+                            btn.setEnabled(true);
+                            state("安装失败：" + brief(e));
+                        }
+                    });
+                }
+            }
+        }, "penfix-mod-dl").start();
+    }
+
+    // ---------------- 本地安装 ----------------
+
+    public void onActivityResult(int req, int res, Intent data) {
+        if (req != REQ_MODULE || res != Activity.RESULT_OK || data == null || data.getData() == null) return;
+        final Uri uri = data.getData();
+        state("正在安装本地模块…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File tmp = new File(act.getCacheDir(), "local_module.jar");
+                    InputStream in = act.getContentResolver().openInputStream(uri);
+                    FileOutputStream out = new FileOutputStream(tmp);
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    out.close();
+                    in.close();
+                    final ModuleInfo m = ModuleManager.install(act, tmp, "");
+                    tmp.delete();
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            state("已装 " + m.label() + " v" + m.version);
+                            refreshInstalled();
+                        }
+                    });
+                } catch (final Exception e) {
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            state("安装失败：" + brief(e));
+                        }
+                    });
+                }
+            }
+        }, "penfix-mod-local").start();
+    }
+
+    // ---------------- 打开 / 收起 ----------------
+
+    private boolean openModule(ModuleInfo m, LinearLayout host) {
+        if (host == null) return false;
+        closeModule();
+        try {
+            Module mod = ModuleManager.load(act, m);
+            mod.mount(act, host);
+            Theme.applyTo(host);
+            openId = m.id;
+            openBox = host;
+            openMod = mod;
+            state("已打开 " + m.label() + " v" + m.version);
+            return true;
+        } catch (Throwable t) {
+            host.removeAllViews();
+            state("加载失败：" + t.getClass().getSimpleName() + " · " + brief(t));
+            return false;
+        }
+    }
+
+    private void closeModule() {
+        if (openMod != null) {
+            try {
+                openMod.unmount();
+            } catch (Throwable ignored) {
+            }
+        }
+        if (openBox != null) openBox.removeAllViews();
+        openMod = null;
+        openBox = null;
+        openId = null;
+    }
+
+    // ---------------- 小工具 ----------------
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(act);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackgroundResource(R.drawable.bg_card);
+        int p = dp(14);
+        c.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private Button ghost(String text) {
+        Button b = new Button(act);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(12);
+        b.setTextColor(act.getResources().getColor(R.color.text));
+        b.setBackground(Theme.ghost(act, 14));
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setStateListAnimator(null);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
+        lp.rightMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private TextView hint(String s) {
+        TextView t = new TextView(act);
+        t.setText(s);
+        t.setTextSize(12);
+        t.setTextColor(act.getResources().getColor(R.color.text_3));
+        t.setPadding(0, dp(10), 0, dp(2));
+        return t;
+    }
+
+    private void state(String s) {
+        if (state != null) state.setText(s);
+    }
+
+    private static String brief(Throwable e) {
+        String m = e.getMessage();
+        if (m == null || m.length() == 0) m = e.getClass().getSimpleName();
+        return m.length() > 80 ? m.substring(0, 80) : m;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * act.getResources().getDisplayMetrics().density);
+    }
+}

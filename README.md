@@ -91,6 +91,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.10](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.10) | 模块系统：独立 dex 模块、本地安装、仓库热更新 |
 | [v3.9.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.9.3) | 更新检查破缓存，避免镜像/接口缓存把新版本看漏 |
 | [v3.9.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.9.2) | 修更新器误报签名不一致（证书读取链路 + v1 签名） |
 | [v3.9.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.9.1) | 更新器可填镜像前缀，连不上 github.com 时走代理 |

@@ -17,3 +17,7 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+
+# 模块构建产物
+modules_dist/
+build_module/
