@@ -200,10 +200,17 @@ public class ModuleSection {
         blp.topMargin = dp(10);
         bar.setLayoutParams(blp);
 
-        final Button open = ghost("打开");
+        final boolean inPage = ModuleManager.isPage(act, m);
+        final boolean overlayOnly = !inPage && ModuleManager.isOverlay(act, m);
+        final Button open = ghost(overlayOnly ? "挂到悬浮窗" : "打开");
         open.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (overlayOnly) {
+                    FloatingService.reloadModules(act);
+                    state(m.label() + " 是悬浮窗模块，已请求重挂");
+                    return;
+                }
                 if (m.id.equals(openId)) {
                     closeModule();
                     open.setText("打开");

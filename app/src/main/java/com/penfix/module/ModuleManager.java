@@ -215,6 +215,15 @@ public final class ModuleManager {
         return null;
     }
 
+    /** 能不能在模块页里直接打开（实现 {@link Module}）。 */
+    public static boolean isPage(Context c, ModuleInfo m) {
+        try {
+            return instantiate(c, m) instanceof Module;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** 指定 id 的模块是不是 OverlayModule，用来给模块页打标签。 */
     public static boolean isOverlay(Context c, ModuleInfo m) {
         try {

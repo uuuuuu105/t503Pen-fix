@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.13.2", "悬浮窗模块在模块页显示「挂到悬浮窗」；音乐模块 v2 支持页内预览");
         NOTES.put("3.13.1", "修卸载模块后远端卡片仍显示已安装、装不回去；装/卸后悬浮窗自动重挂模块");
         NOTES.put("3.13", "音乐 UI 拆成 OverlayModule（悬浮窗槽位）：三样式可切，来源单选（自动/QQ/酷狗/Spotify/网易）；未装模块用内置行");
         NOTES.put("3.12", "悬浮窗新增音乐行：圆形封面自转 + 上一首/暂停/下一首；封面需通知使用权，媒体键不需要");
