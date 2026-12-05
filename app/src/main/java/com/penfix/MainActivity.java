@@ -384,8 +384,10 @@ public class MainActivity extends Activity {
         };
         View t = findViewById(R.id.tv_app_title);
         View s = findViewById(R.id.tv_app_sub);
+        View brand = findViewById(R.id.tv_nav_brand);
         if (t != null) t.setOnClickListener(l);
         if (s != null) s.setOnClickListener(l);
+        if (brand != null) brand.setOnClickListener(l);
         if (sp.getBoolean("dev_mode", false)) markDevMode();
     }
 
@@ -395,6 +397,8 @@ public class MainActivity extends Activity {
             sub.setText("PENFIX · DEV MODE");
             sub.setTextColor(Theme.accent(this));
         }
+        TextView brand = (TextView) findViewById(R.id.tv_nav_brand);
+        if (brand != null) brand.setTextColor(Theme.accent(this));
     }
 
     private void showDevDialog() {
