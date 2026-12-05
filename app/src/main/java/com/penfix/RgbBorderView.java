@@ -150,9 +150,9 @@ public class RgbBorderView extends View {
         if (t > max) t = max - 0.01f;
         ring.reset();
         ring.setFillType(Path.FillType.EVEN_ODD);
-        ring.addRoundRect(0, 0, w, h, radiusPx, radiusPx, Path.Direction.CW);
+        ring.addPath(Squircle.path(new RectF(0, 0, w, h), radiusPx));
         float ir = Math.max(0, radiusPx - t);
-        ring.addRoundRect(t, t, w - t, h - t, ir, ir, Path.Direction.CW);
+        ring.addPath(Squircle.path(new RectF(t, t, w - t, h - t), ir));
         return ring;
     }
 }

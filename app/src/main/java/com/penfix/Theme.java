@@ -94,6 +94,7 @@ public final class Theme {
     public static void applyTo(View v) {
         if (v == null) return;
         tint(v, dark(v.getContext()), accent(v.getContext()));
+        squircleize(v);
     }
 
     /** 幽灵按钮底：夜/日两套实色，避免 setBackgroundResource 把着色结果盖回去。 */
@@ -124,6 +125,7 @@ public final class Theme {
         a.getWindow().setNavigationBarColor(set[0]);
 
         tint(root, dark, set[2]);
+        squircleize(root);
         navColors(a, dark);
     }
 
@@ -172,6 +174,71 @@ public final class Theme {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) colorize(g.getChildAt(i), on, off);
         }
+    }
+
+    /** 全局把实色圆角背景换成超椭圆；渐变、圆形、非均匀圆角保持原样。 */
+    public static void squircleize(View root) {
+        if (root == null) return;
+        Drawable bg = root.getBackground();
+        Drawable sq = squircleWrap(bg);
+        if (sq != null) root.setBackground(sq);
+        if (root instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) root;
+            for (int i = 0; i < g.getChildCount(); i++) squircleize(g.getChildAt(i));
+        }
+    }
+
+    private static Drawable squircleWrap(Drawable d) {
+        if (d == null || d instanceof SquircleDrawable || d instanceof SquircleClipDrawable) {
+            return null;
+        }
+        float radius = cornerRadius(d);
+        if (Float.isNaN(radius) || radius <= 0.01f) return null;
+        return new SquircleClipDrawable(d, radius);
+    }
+
+    /**
+     * 读圆角半径；遇到椭圆/单边圆角返回 NaN，表示不要套超椭圆裁剪，
+     * 避免把圆形拨盘、圆钮或 bg_pill_l/r 这种只圆一边的图形改坏。
+     */
+    private static float cornerRadius(Drawable d) {
+        if (d instanceof GradientDrawable) {
+            GradientDrawable g = (GradientDrawable) d;
+            if (g.getShape() != GradientDrawable.RECTANGLE) return Float.NaN;
+            float radius;
+            float[] radii = g.getCornerRadii();
+            if (radii != null) {
+                radius = radii[0];
+                for (float r : radii) {
+                    if (Math.abs(r - radius) > 0.01f) return Float.NaN;
+                }
+            } else {
+                radius = g.getCornerRadius();
+            }
+            return Math.max(0f, radius);
+        }
+        if (d instanceof StateListDrawable) {
+            StateListDrawable sl = (StateListDrawable) d;
+            float best = 0f;
+            for (int i = 0; i < sl.getStateCount(); i++) {
+                float r = cornerRadius(sl.getStateDrawable(i));
+                if (Float.isNaN(r)) return Float.NaN;
+                best = Math.max(best, r);
+            }
+            return best;
+        }
+        if (d instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable ld =
+                    (android.graphics.drawable.LayerDrawable) d;
+            float best = 0f;
+            for (int i = 0; i < ld.getNumberOfLayers(); i++) {
+                float r = cornerRadius(ld.getDrawable(i));
+                if (Float.isNaN(r)) return Float.NaN;
+                best = Math.max(best, r);
+            }
+            return best;
+        }
+        return 0f;
     }
 
     private static void tint(View v, boolean dark, int accent) {

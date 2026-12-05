@@ -442,24 +442,18 @@ public class DesignCanvas extends View {
         c.restore();
     }
 
-    /** 普通圆角用超椭圆路径；半径到短边一半时仍用系统圆角，保持胶囊/圆形。 */
+    /** 圆角/胶囊统一走超椭圆；只有正圆由 Squircle 内部退化为椭圆。 */
     private void drawRound(Canvas c, RectF r, float radius, Paint paint) {
-        float max = Math.min(r.width(), r.height()) / 2f;
         if (radius <= 0.01f) {
             c.drawRect(r, paint);
-        } else if (radius >= max - 0.01f) {
-            c.drawRoundRect(r, max, max, paint);
         } else {
             c.drawPath(Squircle.path(r, radius), paint);
         }
     }
 
     private void addRound(Path path, RectF r, float radius) {
-        float max = Math.min(r.width(), r.height()) / 2f;
         if (radius <= 0.01f) {
             path.addRect(r, Path.Direction.CW);
-        } else if (radius >= max - 0.01f) {
-            path.addRoundRect(r, max, max, Path.Direction.CW);
         } else {
             path.addPath(Squircle.path(r, radius));
         }

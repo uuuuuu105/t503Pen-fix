@@ -569,6 +569,7 @@ public class FloatingService extends Service {
             if (dialChev != null) dialChev.setColorFilter(Theme.contrast(fill));
         }
         updateHud();
+        Theme.squircleize(root);
     }
 
     private void bindWindow() {

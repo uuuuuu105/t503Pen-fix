@@ -41,7 +41,7 @@ public final class SkinDrawable extends Drawable {
     public void draw(Canvas cv) {
         box.set(getBounds());
         clip.reset();
-        clip.addRoundRect(box, radius, radius, Path.Direction.CW);
+        clip.addPath(Squircle.path(box, radius));
         cv.save();
         cv.clipPath(clip);
         if (bitmap != null) {
@@ -57,7 +57,7 @@ public final class SkinDrawable extends Drawable {
         scrim.setColor(scrimColor);
         cv.drawRect(box, scrim);
         cv.restore();
-        cv.drawRoundRect(box, radius, radius, line);
+        cv.drawPath(clip, line);
     }
 
     @Override

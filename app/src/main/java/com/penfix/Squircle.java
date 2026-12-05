@@ -8,7 +8,8 @@ import android.graphics.RectF;
  *
  * 普通圆角在直线与圆弧的接缝处曲率突变，放大看会“顿”一下；
  * 超椭圆 |x/r|^n + |y/r|^n = 1 的曲率过渡更连续，n 取 4 左右接近苹果图标/卡片的观感。
- * 半径为短边一半时退回普通圆角，保证胶囊和圆形不被拉方。
+ * 胶囊（宽高不等且半径为短边一半）也走超椭圆端头，不再退回半圆；
+ * 只有真正等宽的圆形保留正圆。
  */
 public final class Squircle {
 
@@ -32,8 +33,11 @@ public final class Squircle {
             return p;
         }
         if (rad >= max - 0.01f) {
-            p.addRoundRect(r, rad, rad, Path.Direction.CW);
-            return p;
+            // 正圆/近正圆仍然画圆；宽高不等的胶囊端头继续走下面的超椭圆采样。
+            if (Math.abs(r.width() - r.height()) <= 0.5f) {
+                p.addOval(r, Path.Direction.CW);
+                return p;
+            }
         }
 
         float l = r.left, t = r.top, rr = r.right, b = r.bottom;

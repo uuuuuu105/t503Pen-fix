@@ -67,23 +67,18 @@ public final class FrostedGlass extends Drawable {
     @Override
     public void draw(Canvas cv) {
         box.set(getBounds());
+        android.graphics.Path shape = Squircle.path(box, radius);
         fill.setColor(tint);
-        cv.drawRoundRect(box, radius, radius, fill);
+        cv.drawPath(shape, fill);
 
         ensureGrain();
         cv.save();
-        cv.clipPath(round(box, radius));
+        cv.clipPath(shape);
         cv.drawRect(box, grain);
         cv.restore();
 
         // 只有一圈发丝线，没有内发光/斜面/色散——扁平的边界就靠这条线
-        cv.drawRoundRect(box, radius, radius, line);
-    }
-
-    private android.graphics.Path round(RectF r, float rad) {
-        android.graphics.Path p = new android.graphics.Path();
-        p.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW);
-        return p;
+        cv.drawPath(shape, line);
     }
 
     @Override
