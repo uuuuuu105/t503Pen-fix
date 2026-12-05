@@ -92,11 +92,6 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
-| [v3.17.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.4) | 修仓库地址格式：aka 短链不再被当目录拼 /index.json |
-| [v3.17.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.3) | 国内 CDN 走系统 DNS，修 connection reset |
-| [v3.17.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.2) | 模块仓库内置豆包镜像，失败回落 GitHub raw |
-| [v3.17.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.1) | DNS 打不通回落系统；模块仓库默认 raw；设置页可关内置 DNS |
-| [v3.17](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17) | 内置 DNS 走阿里 223.5.5.5/223.6.6.6，TLS 仍按域名握手 |
 | [v3.16](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16) | 音乐条随窗口折叠（26dp 细条）+ music v6 |
 | [v3.15.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.3) | 模块 jar 下载破缓存；音乐模块 v5（宿主版本闸门） |
 | [v3.15.2](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.2) | 歌单补全（trackIds）、封面、悬浮窗状态跟随内置播放；模块 v4 |
@@ -173,32 +168,6 @@ export KS_PASS='签名口令'
 - 接口返回的是 `http://` 直链，代码统一改写成 `https://`（实测 CDN 206 可用，且 targetSdk 33 默认禁明文）
 
 不带 cookie 时只有免费曲目能拿到流；VIP / 版权曲目返回 `url: null`，会被跳过并继续下一首。QQ 音乐未做。
-
-## 模块镜像
-
-- 默认仓库是豆包 CDN 上的 `index.json`（`aka.doubaocdn.com`），索引里每个模块带绝对 `url`，不要求同目录。
-- 镜像取不到时自动回落 `raw.githubusercontent.com` 的 `modules` 分支；jar 下载失败也会回 GitHub 同名文件。
-- 3.17.3 起：阿里 DNS 只用于 `github.com` / `githubusercontent.com` 等 GitHub 域名；`aka.doubaocdn.com`、`byteimg.com`、`126.net` 这些国内 CDN 一律走系统 DNS（阿里给的远端节点会直接 connection reset）。
-- 模块页的「仓库」留空就用镜像；填自定义前缀则完全走自定义。
-- 镜像索引是快照：发新模块版本时要重新上传 index 和对应 jar。
-
-## 内置 DNS（3.17 起）
-
-- 解析：`AliDns` 直接用 UDP 53 问 `223.5.5.5` / `223.6.6.6`，取 A 记录，带 5 分钟缓存；失败自动回落系统解析。
-- 连接：`AliTls` 是一个 `SSLSocketFactory`，TCP 连解析出的 IP，但 TLS 的 SNI/证书仍用原域名，`setEndpointIdentificationAlgorithm("HTTPS")` 二次校验。
-- 生效范围：更新器、模块索引/下载、网易歌单与取流、封面下载；不影响系统里其他 App。
-- 只在 `HttpsURLConnection` 上装；http 明文请求不经过它。
-- 3.17.1 起：阿里返回的 IP 连不上（被墙/绕路）会自动回落系统解析，并把该域名冷却 5 分钟；设置页有「内置 DNS（阿里）：开/关」。
-
-## Release 资产
-
-每个 Release 至少包含：
-
-- `PenFix-v<ver>.apk` —— 已签名成品
-- `PenFix-v<ver>-source.zip` —— 该 tag 的完整源码（`git archive`）
-
-从 3.13.2 起，涉及模块的版本还附当时的模块 jar；3.16 起附 `music-6.jar` / `notes-2.jar` / `index.json`。
-模块的历史版本与源码也可以直接在 `modules` 分支取：`https://github.com/uuuuuu105/t503Pen-fix/tree/modules`。
 
 ## 已知限制
 

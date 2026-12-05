@@ -38,11 +38,7 @@ import java.util.zip.ZipFile;
 public final class ModuleManager {
 
     public static final String DIR = "modules";
-    /** 备用源：直接打 raw，别走 github.com 的 302。 */
-    public static final String DEFAULT_REPO = "https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/";
-    private static final String OLD_REPO = "https://github.com/uuuuuu105/t503Pen-fix/raw/modules/";
-    /** 内置豆包镜像：index.json 里每个模块带绝对 url，不依赖同目录。 */
-    public static final String MIRROR_INDEX = "https://aka.doubaocdn.com/s/2XwXIFATUx";
+    public static final String DEFAULT_REPO = "https://github.com/uuuuuu105/t503Pen-fix/raw/modules/";
     public static final String P_REPO = "module_repo";
 
     private ModuleManager() {
@@ -61,9 +57,6 @@ public final class ModuleManager {
         if (s != null && s.trim().length() > 0) {
             String v = s.trim();
             while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
-            if (v.equals(OLD_REPO.substring(0, OLD_REPO.length() - 1))) return DEFAULT_REPO;
-            if (v.equals("https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules"))
-                return MIRROR_INDEX;
             return v;
         }
         // 没填专属仓库时，跟着更新器那个镜像前缀走，省得两处都填
@@ -71,9 +64,7 @@ public final class ModuleManager {
         if (mirror != null && mirror.trim().length() > 0) {
             String v = mirror.trim();
             while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
-            // 以前这里少了分隔斜杠，https://前缀 + https://地址 直接拼成非法 URL
-            if (!v.startsWith("http")) return MIRROR_INDEX;
-            return v + "/" + DEFAULT_REPO;
+            return v + DEFAULT_REPO;
         }
         return DEFAULT_REPO;
     }
@@ -270,44 +261,8 @@ public final class ModuleManager {
     public static List<ModuleInfo> fetchIndex(Context c, String repo) throws Exception {
         String base = repo == null || repo.length() == 0 ? repo(c) : repo;
         while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-        try {
-            return fetchOne(c, base);
-        } catch (Exception e) {
-            // 豆包镜像挂了就回 GitHub raw，别让更新链断在一处
-            if (base.equals(MIRROR_INDEX)) {
-                try {
-                    return fetchOne(c, DEFAULT_REPO);
-                } catch (Exception e2) {
-                    throw new Exception("镜像[" + host(base) + "]：" + msg(e)
-                            + " / GitHub[" + host(DEFAULT_REPO) + "]：" + msg(e2));
-                }
-            }
-            throw e;
-        }
-    }
-
-    private static String host(String url) {
-        try {
-            return new java.net.URL(url).getHost();
-        } catch (Throwable t) {
-            return url != null && url.length() > 30 ? url.substring(0, 30) : String.valueOf(url);
-        }
-    }
-
-    private static String msg(Exception e) {
-        String s = e.getMessage();
-        return s == null || s.length() == 0 ? e.getClass().getSimpleName() : s;
-    }
-
-    private static List<ModuleInfo> fetchOne(Context c, String base) throws Exception {
-        // 豆包镜像是 aka 的短链，末尾没有 .json；只按后缀判断会拼成
-        // .../2XwXIFATUx/index.json 这种不存在的路径，然后一路走到 GitHub 被 reset。
-        boolean isIndexUrl = base.endsWith(".json") || base.equals(MIRROR_INDEX);
-        String url = isIndexUrl
-                ? base + (base.indexOf('?') >= 0 ? "&" : "?") + "t=" + System.currentTimeMillis()
-                : base + "/index.json?t=" + System.currentTimeMillis();
+        String url = base + "/index.json?t=" + System.currentTimeMillis();
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        com.penfix.AliTls.tune(conn);
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setInstanceFollowRedirects(true);
@@ -335,11 +290,7 @@ public final class ModuleManager {
                 m.version = o.optInt("version", 1);
                 m.size = o.optLong("size", 0);
                 m.sha256 = o.optString("sha256", "");
-                m.url = o.optString("url", "");
-                if (m.url.length() == 0) {
-                    String dir = isIndexUrl ? base.substring(0, base.lastIndexOf('/')) : base;
-                    m.url = dir + "/" + m.file;
-                }
+                m.url = base + "/" + m.file;
                 if (m.id.length() > 0 && m.file.length() > 0) out.add(m);
             }
         }
@@ -348,25 +299,11 @@ public final class ModuleManager {
 
     /** 下载并安装；进度回调在子线程。 */
     public static ModuleInfo download(Context c, ModuleInfo m, Progress p) throws Exception {
-        try {
-            return downloadFrom(c, m, m.url, p);
-        } catch (Exception e) {
-            // 豆包镜像的 jar 拉不动就回 GitHub 同名文件，索引里的 sha256 照样校验
-            if (m.file == null || m.file.length() == 0) throw e;
-            String alt = DEFAULT_REPO + "/" + m.file;
-            if (alt.equals(m.url)) throw e;
-            return downloadFrom(c, m, alt, p);
-        }
-    }
-
-    private static ModuleInfo downloadFrom(Context c, ModuleInfo m, String src, Progress p)
-            throws Exception {
         File tmp = new File(c.getCacheDir(), "mod_" + m.id + ".part");
         // raw.githubusercontent 对同名 jar 有缓存，版本号不变内容变了会拿到旧包 → sha256 不符
-        String dl = src + (src.indexOf('?') >= 0 ? "&" : "?")
+        String dl = m.url + (m.url.indexOf('?') >= 0 ? "&" : "?")
                 + "t=" + System.currentTimeMillis();
         HttpURLConnection conn = (HttpURLConnection) new URL(dl).openConnection();
-        com.penfix.AliTls.tune(conn);
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(30000);
         conn.setInstanceFollowRedirects(true);

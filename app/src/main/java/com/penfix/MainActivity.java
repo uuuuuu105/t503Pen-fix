@@ -54,7 +54,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        AliDns.load(this);
         setContentView(R.layout.activity_main);
         sp = getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE);
 

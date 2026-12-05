@@ -53,7 +53,7 @@
                 android:id="@+id/et_module_repo"
                 style="@style/FieldMono"
                 android:layout_marginTop="10dp"
-                android:hint="仓库地址，留空用内置豆包镜像"
+                android:hint="仓库地址，留空用默认"
                 android:inputType="textUri"
                 android:maxLines="1" />
 

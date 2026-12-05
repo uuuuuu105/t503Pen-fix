@@ -241,7 +241,6 @@ public final class NetEase {
 
     private static String get(String url, String cookie) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        AliTls.tune(conn);
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setInstanceFollowRedirects(true);
@@ -260,7 +259,6 @@ public final class NetEase {
 
     private static byte[] bytes(String url) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        AliTls.tune(conn);
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setInstanceFollowRedirects(true);
