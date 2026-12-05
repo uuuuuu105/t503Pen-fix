@@ -67,6 +67,14 @@ public class FloatingService extends Service {
     public static final String P_RGB_SPEED = "rgb_speed";
 
     public static final String P_WIN_ALPHA = "win_alpha";
+    /** 浮岛分离（测试）：收起 / 展开 / 灵动岛各自保存宽度、圆角、不透明度。 */
+    public static final String P_SPLIT = "win_split";
+    public static final String P_EXP_W = "win_exp_w";
+    public static final String P_EXP_R = "win_exp_r";
+    public static final String P_EXP_A = "win_exp_a";
+    public static final String P_ISL_W = "win_isl_w";
+    public static final String P_ISL_R = "win_isl_r";
+    public static final String P_ISL_A = "win_isl_a";
     public static final String P_LAST_VERSION = "last_version";
     public static final String P_WIN_BASE = "win_base";
 
@@ -83,7 +91,16 @@ public class FloatingService extends Service {
         if (!sp.getBoolean(P_WIN_R_120, false)) {
             sp.edit().putInt(P_WIN_R, 120).putBoolean(P_WIN_R_120, true).apply();
         }
-        return Math.max(0, Math.min(120, sp.getInt(P_WIN_R, 120)));
+        return Math.max(0, Math.min(150, sp.getInt(P_WIN_R, 120)));
+    }
+
+    public static boolean splitOn(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(P_SPLIT, false);
+    }
+
+    static int clampInt(int v, int min, int max) {
+        return Math.max(min, Math.min(max, v));
     }
 
     static final int[] PRESETS = {0xFF2B4A78, 0xFF4A2C6B, 0xFF1F5A49, 0xFF6B3226};
@@ -147,6 +164,8 @@ public class FloatingService extends Service {
     private android.animation.ValueAnimator islandAnim;
     /** 普通窗/灵动岛各自使用同一套底板，避免灵岛阶段只剩矩形裁剪。 */
     private android.graphics.drawable.Drawable windowBgDrawable, islandBgDrawable;
+    /** window 的圆角裁剪半径（px），保证气泡不会被画到圆角外面。 */
+    private float windowClipRadiusPx;
     private View rowMusic;
     private FrameLayout musicSlot;
     private com.penfix.module.OverlayModule overlayMod;
@@ -196,7 +215,7 @@ public class FloatingService extends Service {
     /** 窗口为了让出屏幕被临时上移的量（气泡/面板撑高时），不写回 ballY。 */
     private int winShiftY = 0;
     private static final int SNAP_TOP_DP = 24;
-    private static final int ISLAND_W_DP = 168;
+    public static final int ISLAND_W_DP = 168;
     private static final int ISLAND_H_DP = 40;
     /** 顶部中间触发带：以屏幕中线为中心的 32% 宽度。 */
     private static final float ISLAND_TRIGGER_FRAC = 0.16f;
@@ -525,11 +544,88 @@ public class FloatingService extends Service {
         return (r << 16) | (g << 8) | b;
     }
 
+    /** 收起态（也是分离开启时的主体）宽度。 */
+    private int normalWidthDp() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int master = clampInt(sp.getInt(P_WIN_W, 240), 180, 340);
+        if (!expanded || !splitOn(this)) return master;
+        return clampInt(sp.getInt(P_EXP_W, master), 180, 340);
+    }
+
+    private int normalRadiusDp() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int master = winRadius(this);
+        if (!expanded || !splitOn(this)) return master;
+        return clampInt(sp.getInt(P_EXP_R, master), 0, 150);
+    }
+
+    private int normalAlphaPct() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int master = winAlpha(this);
+        if (!expanded || !splitOn(this)) return master;
+        return clampInt(sp.getInt(P_EXP_A, master), 20, 100);
+    }
+
+    /** 不分离时灵动岛仍是固定 168dp，圆角/不透明度跟随悬浮窗；分离后才独立。 */
+    private int islandWidthDp() {
+        if (!splitOn(this)) return ISLAND_W_DP;
+        return clampInt(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getInt(P_ISL_W, ISLAND_W_DP), 120, 340);
+    }
+
+    private int islandRadiusDp() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int master = winRadius(this);
+        if (!splitOn(this)) return master;
+        return clampInt(sp.getInt(P_ISL_R, master), 0, 150);
+    }
+
+    private int islandAlphaPct() {
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int master = winAlpha(this);
+        if (!splitOn(this)) return master;
+        return clampInt(sp.getInt(P_ISL_A, master), 20, 100);
+    }
+
+    private android.graphics.drawable.Drawable makeBg(android.graphics.Bitmap bg, int tint,
+                                                       int rDp, int alphaPct) {
+        int alpha = Math.round(255f * clampInt(alphaPct, 20, 100) / 100f);
+        if (bg != null) {
+            return new SkinDrawable(bg, dp(rDp), Math.min(alpha, 170) << 24);
+        }
+        return new FrostedGlass(getResources().getDisplayMetrics().density)
+                .setRadiusDp(rDp, getResources().getDisplayMetrics().density)
+                .setBaseTint((alpha << 24) | (tint & 0x00FFFFFF));
+    }
+
+    /** 让圆角真正裁剪子 view，气泡/提示条不会在大圆角时露到卡片外面。 */
+    private void installWindowClip() {
+        if (window == null) return;
+        window.setClipToOutline(true);
+        window.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline outline) {
+                int w = v.getWidth(), h = v.getHeight();
+                if (w <= 0 || h <= 0) return;
+                android.graphics.RectF rf =
+                        new android.graphics.RectF(0, 0, w, h);
+                try {
+                    outline.setConvexPath(Squircle.path(rf, windowClipRadiusPx));
+                } catch (IllegalArgumentException e) {
+                    // 个别 ROM 的 Path.isConvex 对采样曲线误判；退回普通圆角，绝不能崩。
+                    outline.setRoundRect(0, 0, w, h,
+                            Math.min(windowClipRadiusPx, Math.min(w, h) / 2f));
+                }
+            }
+        });
+        window.invalidateOutline();
+    }
+
     private void applyStyle() {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
-        int w = Math.max(180, Math.min(340, sp.getInt(P_WIN_W, 240)));
-        int r = winRadius(this);
-        int a = Math.max(20, Math.min(100, winAlpha(this)));
+        int w = normalWidthDp();
+        int r = normalRadiusDp();
+        int a = normalAlphaPct();
         int preset = Math.max(0, Math.min(PRESETS.length - 1, sp.getInt(P_WIN_PRESET, 0)));
         int customBase = sp.getInt(P_WIN_BASE, 0);
         int tint = customBase != 0 ? customBase : PRESETS[preset];
@@ -549,7 +645,7 @@ public class FloatingService extends Service {
         winWidthDp = w;
         ViewGroup.LayoutParams wlp = window.getLayoutParams();
         if (wlp != null) {
-            wlp.width = dp(islandMode ? ISLAND_W_DP : w);
+            wlp.width = dp(islandMode ? islandWidthDp() : w);
             wlp.height = islandMode ? dp(ISLAND_H_DP) : ViewGroup.LayoutParams.WRAP_CONTENT;
             window.setLayoutParams(wlp);
         }
@@ -573,20 +669,9 @@ public class FloatingService extends Service {
             } catch (Throwable ignored) {
             }
         }
-        if (bg != null) {
-            // 有背景图时压暗层封顶 67%：100% 会把图整块涂黑
-            windowBgDrawable = new SkinDrawable(bg, dp(r), Math.min(alpha, 170) << 24);
-            islandBgDrawable = new SkinDrawable(bg, dp(r), Math.min(alpha, 170) << 24);
-        } else {
-            glass = new FrostedGlass(getResources().getDisplayMetrics().density)
-                    .setRadiusDp(r, getResources().getDisplayMetrics().density)
-                    .setBaseTint(base);
-            windowBgDrawable = glass;
-            islandBgDrawable = new FrostedGlass(getResources().getDisplayMetrics().density)
-                    .setRadiusDp(r, getResources().getDisplayMetrics().density)
-                    .setBaseTint(base);
-            if (wantBg) addEvent("背景图读取失败，已回退纯色");
-        }
+        windowBgDrawable = makeBg(bg, tint, r, a);
+        islandBgDrawable = makeBg(bg, tint, islandRadiusDp(), islandAlphaPct());
+        if (bg == null && wantBg) addEvent("背景图读取失败，已回退纯色");
         applyModeBackgrounds();
         // 悬浮窗按钮：透明底但保留描边，只留图标；按压反馈仍走 scale 动画。
         if (dial != null) {
@@ -625,7 +710,35 @@ public class FloatingService extends Service {
             window.setBackground(windowBgDrawable);
             if (islandBox != null) islandBox.setBackground(null);
         }
+        windowClipRadiusPx = dp(islandMode ? islandRadiusDp() : normalRadiusDp());
+        installWindowClip();
+        applyBubbleSafeInset();
+        configureRgbForState();
         window.invalidate();
+    }
+
+    /** 圆角越大，底部气泡越容易被轮廓切到；把气泡往内收一点，至少保证文字可读。 */
+    private void applyBubbleSafeInset() {
+        if (bubble == null) return;
+        ViewGroup.LayoutParams raw = bubble.getLayoutParams();
+        if (!(raw instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) raw;
+        int extra = Math.max(0, Math.min(dp(26), Math.round(windowClipRadiusPx / 4f)));
+        int side = dp(14) + extra / 2;
+        m.leftMargin = side;
+        m.rightMargin = side;
+        m.bottomMargin = dp(10) + extra;
+        bubble.setLayoutParams(m);
+    }
+
+    private void configureRgbForState() {
+        if (rgbBorder == null) return;
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        boolean on = sp.getBoolean(P_RGB_ON, true);
+        int bw = Math.max(1, Math.min(6, sp.getInt(P_RGB_W, 3)));
+        int bs = Math.max(10, Math.min(200, sp.getInt(P_RGB_SPEED, 60)));
+        rgbBorder.configure(islandMode ? islandRadiusDp() : normalRadiusDp(),
+                bw, bs / 60f, on);
     }
 
     private void bindWindow() {
@@ -886,18 +999,19 @@ public class FloatingService extends Service {
             snapAnim.cancel();
             snapAnim = null;
         }
+        // 先记下当前形态，再从展开态收回；分离模式下 setExpanded 会先换宽度/底板。
+        int[] ss = ScreenSize.get(this, wm);
+        int fromW = window.getWidth() > 0 ? window.getWidth() : dp(winWidthDp);
+        int fromH = root.getHeight() > 0 ? root.getHeight() : dp(ISLAND_H_DP);
+        int fromY = ballY;
+        int fromX = ballX;
         if (expanded) setExpanded(false, false);
         hideBubble();
         expanded = false;
         islandMode = true;
         applyModeBackgrounds();
 
-        int[] ss = ScreenSize.get(this, wm);
-        int fromW = window.getWidth() > 0 ? window.getWidth() : dp(winWidthDp);
-        int fromH = root.getHeight() > 0 ? root.getHeight() : dp(ISLAND_H_DP);
-        int fromY = ballY;
-        int fromX = ballX;
-        int toW = dp(ISLAND_W_DP);
+        int toW = dp(islandWidthDp());
         int toH = dp(ISLAND_H_DP);
         int toY = dp(2);
         int toX = Math.max(dp(2), (ss[0] - toW) / 2);
@@ -1098,6 +1212,7 @@ public class FloatingService extends Service {
             wm.updateViewLayout(root, lp);
         } catch (Exception ignored) {
         }
+        if (window != null) window.invalidateOutline();
     }
 
     // ---------------- 展开 / 收起：高度内卷 ----------------
@@ -1107,6 +1222,8 @@ public class FloatingService extends Service {
         if (expanded == on && !animating) return;
         expanded = on;
         applyMusicFold(!on);
+        // 分离开启时，展开态有自己的宽度/圆角/不透明度；先换底再量 body。
+        if (splitOn(this)) applyStyle();
         if (on) hideBubble();
         if (dialChev != null) {
             dialChev.animate().rotation(on ? 180f : 0f).setDuration(220)

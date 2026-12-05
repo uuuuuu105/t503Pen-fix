@@ -389,7 +389,7 @@ public class UiDesignActivity extends Activity {
             propRow1.addView(action("圆角", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    editNumber("圆角", canvas.selected().radius, 0, 120, new NumberPick() {
+                    editNumber("圆角", canvas.selected().radius, 0, 150, new NumberPick() {
                         @Override
                         public void onPick(float v) {
                             canvas.selected().radius = v;

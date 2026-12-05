@@ -2,6 +2,7 @@ package com.penfix;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -13,6 +14,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -134,28 +137,7 @@ public class SettingsSection {
             }
         });
 
-        final EditText etW = (EditText) root.findViewById(R.id.et_w);
-        final EditText etR = (EditText) root.findViewById(R.id.et_r);
-        final EditText etA = (EditText) root.findViewById(R.id.et_alpha);
-        etW.setText(String.valueOf(sp.getInt(FloatingService.P_WIN_W, 240)));
-        etR.setText(String.valueOf(FloatingService.winRadius(act)));
-        etA.setText(String.valueOf(FloatingService.winAlpha(act)));
-        root.findViewById(R.id.btn_apply_size).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                int w = clampInt(etW.getText().toString(), 240, 180, 340);
-                int r = clampInt(etR.getText().toString(), 120, 0, 120);
-                int a = clampInt(etA.getText().toString(), 55, 20, 100);
-                etW.setText(String.valueOf(w));
-                etR.setText(String.valueOf(r));
-                etA.setText(String.valueOf(a));
-                sp.edit().putInt(FloatingService.P_WIN_W, w)
-                        .putInt(FloatingService.P_WIN_R, r)
-                        .putInt(FloatingService.P_WIN_ALPHA, a).apply();
-                FloatingService.notifyStyle(act);
-                toast("参数已应用");
-            }
-        });
+        bindFloatingParams(root);
 
         bindTheme(root);
 
@@ -191,6 +173,132 @@ public class SettingsSection {
             }
         });
         ((TextView) root.findViewById(R.id.tv_changelog)).setText(Changelog.all());
+    }
+
+    private void bindFloatingParams(View root) {
+        final Switch sw = (Switch) root.findViewById(R.id.sw_split);
+        final TextView hint = (TextView) root.findViewById(R.id.tv_split_hint);
+        final LinearLayout box = (LinearLayout) root.findViewById(R.id.win_params_box);
+        if (sw == null || box == null) return;
+        sw.setChecked(FloatingService.splitOn(act));
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                sp.edit().putBoolean(FloatingService.P_SPLIT, isChecked).apply();
+                refreshFloatingParams(box, hint);
+                FloatingService.notifyStyle(act);
+            }
+        });
+        refreshFloatingParams(box, hint);
+    }
+
+    private void refreshFloatingParams(LinearLayout box, TextView hint) {
+        box.removeAllViews();
+        boolean split = FloatingService.splitOn(act);
+        if (hint != null) {
+            hint.setText(split
+                    ? "收起 / 展开 / 灵动岛各自独立；圆角范围 0–150dp。"
+                    : "展开与灵动岛跟随悬浮窗；灵动岛宽度保持 168dp。");
+        }
+
+        int masterW = sp.getInt(FloatingService.P_WIN_W, 240);
+        int masterR = FloatingService.winRadius(act);
+        int masterA = FloatingService.winAlpha(act);
+
+        if (!split) {
+            addParamGroup(box, "悬浮窗（收起 / 展开共用）");
+            addSlider(box, "宽度", "dp", FloatingService.P_WIN_W,
+                    masterW, 180, 340);
+            addSlider(box, "圆角", "dp", FloatingService.P_WIN_R,
+                    masterR, 0, 150);
+            addSlider(box, "不透明度", "%", FloatingService.P_WIN_ALPHA,
+                    masterA, 20, 100);
+            return;
+        }
+
+        addParamGroup(box, "悬浮窗 · 收起");
+        addSlider(box, "宽度", "dp", FloatingService.P_WIN_W,
+                masterW, 180, 340);
+        addSlider(box, "圆角", "dp", FloatingService.P_WIN_R,
+                masterR, 0, 150);
+        addSlider(box, "不透明度", "%", FloatingService.P_WIN_ALPHA,
+                masterA, 20, 100);
+
+        addParamGroup(box, "悬浮窗 · 展开");
+        addSlider(box, "宽度", "dp", FloatingService.P_EXP_W,
+                sp.getInt(FloatingService.P_EXP_W, masterW), 180, 340);
+        addSlider(box, "圆角", "dp", FloatingService.P_EXP_R,
+                sp.getInt(FloatingService.P_EXP_R, masterR), 0, 150);
+        addSlider(box, "不透明度", "%", FloatingService.P_EXP_A,
+                sp.getInt(FloatingService.P_EXP_A, masterA), 20, 100);
+
+        addParamGroup(box, "灵动岛");
+        addSlider(box, "宽度", "dp", FloatingService.P_ISL_W,
+                sp.getInt(FloatingService.P_ISL_W, FloatingService.ISLAND_W_DP), 120, 340);
+        addSlider(box, "圆角", "dp", FloatingService.P_ISL_R,
+                sp.getInt(FloatingService.P_ISL_R, masterR), 0, 150);
+        addSlider(box, "不透明度", "%", FloatingService.P_ISL_A,
+                sp.getInt(FloatingService.P_ISL_A, masterA), 20, 100);
+    }
+
+    private void addParamGroup(LinearLayout box, String title) {
+        TextView t = new TextView(act);
+        t.setText(title);
+        t.setTextSize(12);
+        t.setTextColor(Theme.accent(act));
+        t.setPadding(0, dp(12), 0, dp(2));
+        box.addView(t);
+    }
+
+    private void addSlider(LinearLayout box, String label, String unit,
+                           final String key, int value, final int min, final int max) {
+        final int v = Math.max(min, Math.min(max, value));
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(4), 0, dp(2));
+
+        LinearLayout top = new LinearLayout(act);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        TextView name = new TextView(act);
+        name.setText(label);
+        name.setTextSize(12);
+        name.setTextColor(act.getResources().getColor(R.color.text_2));
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        top.addView(name, nlp);
+
+        final TextView val = new TextView(act);
+        val.setText(v + unit);
+        val.setTextSize(12);
+        val.setTextColor(Theme.accent(act));
+        top.addView(val);
+        row.addView(top);
+
+        SeekBar bar = new SeekBar(act);
+        bar.setMax(max - min);
+        bar.setProgress(v - min);
+        bar.setPadding(0, dp(2), 0, dp(2));
+        int accent = Theme.accent(act);
+        bar.setProgressTintList(ColorStateList.valueOf(accent));
+        bar.setThumbTintList(ColorStateList.valueOf(accent));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int nv = min + progress;
+                val.setText(nv + unit);
+                sp.edit().putInt(key, nv).apply();
+            }
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                FloatingService.notifyStyle(act);
+            }
+        });
+        row.addView(bar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(34)));
+        box.addView(row);
     }
 
     private void paintSwatches() {

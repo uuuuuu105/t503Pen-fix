@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.47", "悬浮窗参数改为滑块，圆角上限提到 150dp；新增测试开关「浮岛分离」：开启后收起/展开/灵动岛分别保存宽度、圆角、不透明度，关闭时展开与灵动岛跟随悬浮窗；window 增加圆角轮廓裁剪，修复大圆角时通知气泡跑出卡片");
         NOTES.put("3.16.46", "修复音乐模块图标错乱：新增的灵动岛圆点 drawable 排在 ic_* 前面，把 music-13.jar 编译时绑定的 ic_next/ic_play/ic_prev 资源 ID 整体挤后一位，播放键变成模块网格图标；现重排资源并固定 4 个模块图标 ID");
         NOTES.put("3.16.45", "灵动岛修正：触发区从整条顶边缩到屏幕顶部中间 32% 区域；进/出岛改为 240ms 单段 morph，body 不再在缩宽时被硬裁；岛拥有独立底板，直接继承悬浮窗的圆角半径与背景材质");
         NOTES.put("3.16.44", "悬浮窗拖到屏幕上沿后吸附为居中的灵动岛：岛为 168×40dp 小胶囊，显示 PenFix 圆点和时间；普通态仍是悬浮窗收起，点一下岛回到悬浮窗收起态，再点 header/圆钮才展开事件区；切换用 220ms 缓动");
