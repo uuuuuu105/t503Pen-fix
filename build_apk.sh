@@ -13,6 +13,12 @@ fi
 
 VN="${1:-1.1}"          # 版本名
 VC="${2:-2}"            # versionCode，每次发版必须递增，否则装不上
+if ! grep -q "NOTES.put(\"$VN\"" app/src/main/java/com/penfix/Changelog.java 2>/dev/null; then
+  echo "!! Changelog.java 缺少 $VN 条目：更新后首次启动会显示「本次更新没有登记说明」" >&2
+  if [ "${PENFIX_STRICT_CHANGELOG:-0}" = "1" ]; then
+    exit 1
+  fi
+fi
 
 CACHE="${PENFIX_SDK_CACHE:-$HOME/sdkdl}"
 BT="$CACHE/bt/android-14"

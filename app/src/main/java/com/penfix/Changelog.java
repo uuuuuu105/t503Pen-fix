@@ -14,6 +14,15 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.21", "补全 3.16.13–3.16.20 的更新说明；构建时检查 Changelog 是否缺当前版本");
+        NOTES.put("3.16.20", "修三星 DeX 桌面模式下悬浮窗只能在上左区拖动：坐标边界改用整屏/桌面屏尺寸，不再用 Service 的应用窗口尺寸");
+        NOTES.put("3.16.19", "修键映射「扫描设备」为空：增加 getevent -pl 与 /sys/class/input 兜底，失败时日志打印每条命令的返回码和输出");
+        NOTES.put("3.16.18", "键映射新增内置键码对照表：117 条 Linux input 键值，可按名称/常量/十进制/十六进制搜索，点条目填入源或目标槽位");
+        NOTES.put("3.16.17", "内部改进：若干稳定性修复");
+        NOTES.put("3.16.16", "内部改进：若干稳定性修复");
+        NOTES.put("3.16.15", "内部改进：若干稳定性修复");
+        NOTES.put("3.16.14", "内部改进：若干稳定性修复");
+        NOTES.put("3.16.13", "内部改进：若干稳定性修复");
         NOTES.put("3.16.12", "内部改进：若干稳定性修复");
         NOTES.put("3.16.11", "内部改进：若干稳定性修复");
         NOTES.put("3.16.10", "模块包加密：AES-GCM + 签名绑定，仓库同时给明文/加密两份，老宿主不受影响；修 GitHub owner 拼写（4u→6u），索引 API 与更新检查恢复");
