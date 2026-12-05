@@ -48,6 +48,13 @@ public final class FrostedGlass extends Drawable {
         return this;
     }
 
+    /** 灵动岛有 RGB 灯带压在外缘，底板不要再画自己的发丝线，否则会露出一条浅缝。 */
+    public FrostedGlass setHairlineColor(int color) {
+        line.setColor(color);
+        invalidateSelf();
+        return this;
+    }
+
     /** 64×64 的随机透明噪点，平铺成细磨砂面。只生成一次。 */
     private void ensureGrain() {
         if (grainTex != null) return;

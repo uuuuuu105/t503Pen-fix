@@ -671,6 +671,9 @@ public class FloatingService extends Service {
         }
         windowBgDrawable = makeBg(bg, tint, r, a);
         islandBgDrawable = makeBg(bg, tint, islandRadiusDp(), islandAlphaPct());
+        if (islandBgDrawable instanceof FrostedGlass) {
+            ((FrostedGlass) islandBgDrawable).setHairlineColor(0x00000000);
+        }
         if (bg == null && wantBg) addEvent("背景图读取失败，已回退纯色");
         applyModeBackgrounds();
         // 悬浮窗按钮：透明底但保留描边，只留图标；按压反馈仍走 scale 动画。
@@ -739,6 +742,7 @@ public class FloatingService extends Service {
         int bs = Math.max(10, Math.min(200, sp.getInt(P_RGB_SPEED, 60)));
         rgbBorder.configure(islandMode ? islandRadiusDp() : normalRadiusDp(),
                 bw, bs / 60f, on);
+        rgbBorder.setGlowEnabled(!islandMode);
     }
 
     private void bindWindow() {

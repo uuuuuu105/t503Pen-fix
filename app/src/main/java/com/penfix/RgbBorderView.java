@@ -54,6 +54,7 @@ public class RgbBorderView extends View {
     private float widthPx = 0;
     private float speed = 1f;
     private boolean running;
+    private boolean glowOn = true;
     private long lastFrame;
     /** 连续累加的旋转角，和绝对时间解耦：改速度不会跳变，也不会在 6 秒边界复位。 */
     private float angle;
@@ -73,6 +74,13 @@ public class RgbBorderView extends View {
         // 8 位通道的扫描渐变本来就有马赫带，旋转时那些条纹看着也在爬，开抖动压掉
         core.setDither(true);
         glow.setDither(true);
+    }
+
+    /** 灵动岛不需要向内发光：那圈半透明辉光会盖在底色上，看起来像灯带和底板之间有一条浅色缝。 */
+    public void setGlowEnabled(boolean enabled) {
+        if (glowOn == enabled) return;
+        glowOn = enabled;
+        invalidate();
     }
 
     /** on=false 时彻底不画、不重绘，省电。 */
@@ -132,8 +140,10 @@ public class RgbBorderView extends View {
         // 用「外圈减内圈」的环，整条带子都在 View 里面，不靠裁剪。
         // 之前把描边中心压在边界上，外侧半圈被裁掉，左右两侧和圆角就会缺。
         // 辉光别太狠：原来 3 倍宽、alpha 70，亮色段光晕明显比暗色段厚，也跟着一起游
-        glow.setAlpha(46);
-        canvas.drawPath(buildRing(ringGlow, widthPx * 2.4f), glow);
+        if (glowOn) {
+            glow.setAlpha(46);
+            canvas.drawPath(buildRing(ringGlow, widthPx * 2.4f), glow);
+        }
 
         core.setAlpha(255);
         canvas.drawPath(buildRing(ringCore, widthPx), core);
