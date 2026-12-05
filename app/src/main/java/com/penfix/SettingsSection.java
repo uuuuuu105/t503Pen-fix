@@ -201,7 +201,7 @@ public class SettingsSection {
             g.setColor(PRESET[i]);
             boolean on = customBase == 0 && i == selected;
             g.setStroke(dp(on ? 2 : 1),
-                    act.getResources().getColor(on ? R.color.mint : R.color.border));
+                    on ? Theme.accent(act) : act.getResources().getColor(R.color.border));
             swatches[i].setBackground(g);
             swatches[i].setSelected(on);
         }
@@ -313,14 +313,15 @@ public class SettingsSection {
                         GradientDrawable.Orientation.TOP_BOTTOM, Theme.swatch(idx, Theme.dark(act)));
                 g.setCornerRadius(dp(10));
                 g.setStroke(dp(idx == cur ? 2 : 1),
-                        act.getResources().getColor(idx == cur ? R.color.mint : R.color.border));
+                        idx == cur ? Theme.accent(act) : act.getResources().getColor(R.color.border));
                 sw.setBackground(g);
 
                 TextView name = new TextView(act);
                 name.setText(Theme.NAMES[i]);
                 name.setTextSize(9);
                 name.setPadding(0, dp(5), 0, 0);
-                name.setTextColor(act.getResources().getColor(idx == cur ? R.color.mint : R.color.text_3));
+                name.setTextColor(idx == cur ? Theme.accent(act)
+                        : act.getResources().getColor(R.color.text_3));
 
                 item.addView(sw);
                 item.addView(name);

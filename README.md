@@ -92,7 +92,8 @@ export KS_PASS='签名口令'
 | 版本 | 变化 |
 |---|---|
 | [v3.15.1](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.15.1) | 气泡条释放/回收动画；窗口上移不写回 ballY |
-| [v3.16.3](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.3) | 模块曲库（多歌单合并）+ 独立音量 + 圆角列表卡 |
+| [v3.16.4](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.4) | 按钮/开关/滑杆/选色环跟主题强调色；模块输入框日间字色 |
+| [v3.16.3]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.3) | 模块曲库（多歌单合并）+ 独立音量 + 圆角列表卡 |
 | [v3.16.2]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.2) | 外部导入修：补 zip/octet-stream 打开方式、支持 ClipData/分享、回前台刷新模块列表 |
 | [v3.16.1]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.1) | 歌单列表改 ListView；song/detail 50 个一批 + 失败重拆；仓库地址/歌单链接边输边存 |
 | [v3.16]( https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16) | 音乐条随窗口折叠（26dp 细条）+ music v6 |

@@ -160,6 +160,17 @@ public final class Theme {
                 if (hm != hc) t.setHintTextColor(hm);
             }
         }
+        if (v instanceof android.widget.Switch) {
+            android.widget.Switch sw = (android.widget.Switch) v;
+            int on = accent;
+            int offThumb = dark ? 0xFF4A5563 : 0xFFB9C2CD;
+            sw.setThumbTintList(new ColorStateList(
+                    new int[][]{{android.R.attr.state_checked}, {}},
+                    new int[]{on, offThumb}));
+            sw.setTrackTintList(new ColorStateList(
+                    new int[][]{{android.R.attr.state_checked}, {}},
+                    new int[]{blend(on, 0xFF000000, 0.45f), dark ? 0xFF2A3340 : 0xFFD6DEE8}));
+        }
         Drawable d = v.getBackground();
         if (d instanceof GradientDrawable) {
             int c = 0;
@@ -178,11 +189,14 @@ public final class Theme {
                     v.setBackground(copy);
                 }
             }
-        } else if (d instanceof android.graphics.drawable.StateListDrawable && Build.VERSION.SDK_INT >= 29) {
+        } else if (d instanceof android.graphics.drawable.StateListDrawable) {
             // 导航条的选中底是 <selector>，不处理的话日间仍是深绿块 + 深色字
             android.graphics.drawable.StateListDrawable sl =
                     (android.graphics.drawable.StateListDrawable) d.mutate();
             boolean changed = false;
+            // RadioButton/CheckBox 才有 state_checked；不去碰 Switch 的文字
+            boolean checked = v instanceof android.widget.RadioButton
+                    || v instanceof android.widget.CheckBox;
             for (int i = 0; i < sl.getStateCount(); i++) {
                 Drawable c = sl.getStateDrawable(i);
                 if (c instanceof GradientDrawable) {
@@ -202,6 +216,11 @@ public final class Theme {
                 }
             }
             if (changed) v.setBackground(sl);
+            if (checked && v instanceof TextView) {
+                ((TextView) v).setTextColor(new ColorStateList(
+                        new int[][]{{android.R.attr.state_checked}, {}},
+                        new int[]{contrast(accent), dark ? 0xFF9AA5B1 : 0xFF6C7887}));
+            }
         } else if (d instanceof android.graphics.drawable.LayerDrawable) {
             // bg_ghost / bg_button 都是 <ripple>，外面这层是 LayerDrawable，
             // 只改 GradientDrawable 会把它们整片漏掉（日间大面积黑按钮就是这个）。
@@ -240,6 +259,7 @@ public final class Theme {
 
     private static int map(int c, boolean dark, int accent) {
         if (c == 0xFF7BF7C4) return accent;          // mint → 强调色
+        if (c == 0xFF07120E || c == 0xFF08120F) return contrast(accent); // 绿底上的黑字
         if (dark) return c;
         switch (c) {
             case 0xFF0A0C10: return 0xFFF2F5F9;      // ink

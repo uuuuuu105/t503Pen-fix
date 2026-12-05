@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.4", "按钮/开关/滑杆/选色环全部跟主题强调色；模块输入框日间字色");
         NOTES.put("3.16.3", "Player 独立音量（模块滑杆，不动系统媒体音量）");
         NOTES.put("3.16.2", "修外部导入：打开方式补 zip/octet-stream、支持 ClipData/分享进来的 jar；回到前台自动刷新模块列表");
         NOTES.put("3.16.1", "歌单列表改 ListView（不再只露 8 行）；song/detail 改 50 个一批并失败重拆；模块页仓库地址与歌单链接边输边存");

@@ -113,6 +113,13 @@ public class ModuleSection {
         final TextView lS = (TextView) root.findViewById(R.id.tv_rgb_speed_label);
         if (toggle == null || sbW == null || sbS == null) return;
 
+        final int accent = Theme.accent(act);
+        android.content.res.ColorStateList tint = android.content.res.ColorStateList.valueOf(accent);
+        sbW.setProgressTintList(tint);
+        sbW.setThumbTintList(tint);
+        sbS.setProgressTintList(tint);
+        sbS.setThumbTintList(tint);
+
         final boolean[] on = {sp.getBoolean(FloatingService.P_RGB_ON, true)};
         int w = Math.max(1, Math.min(6, sp.getInt(FloatingService.P_RGB_W, 3)));
         int spd = Math.max(10, Math.min(200, sp.getInt(FloatingService.P_RGB_SPEED, 60)));
@@ -121,6 +128,7 @@ public class ModuleSection {
         lW.setText("粗细 " + w + "dp");
         lS.setText("速度 " + spd + "%");
         toggle.setText(on[0] ? "灯带：开" : "灯带：关");
+        toggle.setTextColor(on[0] ? accent : act.getResources().getColor(R.color.text_3));
 
         toggle.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -128,6 +136,7 @@ public class ModuleSection {
                 on[0] = !on[0];
                 sp.edit().putBoolean(FloatingService.P_RGB_ON, on[0]).apply();
                 toggle.setText(on[0] ? "灯带：开" : "灯带：关");
+                toggle.setTextColor(on[0] ? accent : act.getResources().getColor(R.color.text_3));
                 FloatingService.notifyStyle(act);
             }
         });
