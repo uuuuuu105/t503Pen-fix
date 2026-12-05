@@ -35,7 +35,7 @@ https://raw.githubusercontent.com/uuuuuu105/t503Pen-fix/modules/index.json
 
 ```json
 {"modules":[{"id":"music","name":"音乐","version":13,"entry":"com.penfix.modules.music.MusicModule",
-             "file":"music-13.jar","size":18096,"sha256":"6ea71f83…"}]}
+             "file":"music-13.jar","size":18280,"sha256":"6ad87f8f…"}]}
 ```
 
 - `id`：`[a-z0-9_-]{1,32}`，同 id 高版本覆盖低版本
