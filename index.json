@@ -6,8 +6,8 @@
    "version": 4,
    "entry": "com.penfix.modules.music.MusicModule",
    "file": "music-4.jar",
-   "size": 11456,
-   "sha256": "6abed7f23e17790d3d1847fd603b9f0adfe4ce8bd25406b816d6a211e57a885a"
+   "size": 12058,
+   "sha256": "39cbcdeab808f007756a9e44aec221d1b78768d0cc5c07f5f886b4eaeaee30e8"
   },
   {
    "id": "notes",

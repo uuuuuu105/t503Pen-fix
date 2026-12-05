@@ -83,6 +83,15 @@ public class MusicModule implements Module, OverlayModule {
     public void mount(Context host, ViewGroup slot) {
         if (root != null) return;
         ctx = host;
+        if (!hostAtLeast(host, 3, 15, 2)) {
+            TextView tv = new TextView(host);
+            tv.setText("音乐模块 v4 需要 PenFix 3.15.2 以上，先升级宿主再挂载");
+            tv.setTextSize(12);
+            tv.setTextColor(0xFFFFB4A9);
+            tv.setPadding(dp(6), dp(8), dp(6), dp(8));
+            slot.addView(tv);
+            return;
+        }
         page = host instanceof Activity;
         root = new LinearLayout(host);
         root.setGravity(Gravity.CENTER_VERTICAL);
@@ -276,6 +285,29 @@ public class MusicModule implements Module, OverlayModule {
         });
         chip = makeChip();
         root.addView(chip, wrap());
+    }
+
+    /** 模块会被旧宿主拉到，碰到没有 Player.art 的版本就明说，别抛 NoSuchFieldError 装死。 */
+    private boolean hostAtLeast(Context c, int a, int b, int d) {
+        try {
+            String v = c.getPackageManager().getPackageInfo("com.penfix", 0).versionName;
+            String[] p = v.split("\\.");
+            int[] n = new int[]{0, 0, 0};
+            for (int i = 0; i < 3 && i < p.length; i++) {
+                StringBuilder sb = new StringBuilder();
+                for (int k = 0; k < p[i].length(); k++) {
+                    char ch = p[i].charAt(k);
+                    if (ch < '0' || ch > '9') break;
+                    sb.append(ch);
+                }
+                n[i] = sb.length() == 0 ? 0 : Integer.parseInt(sb.toString());
+            }
+            if (n[0] != a) return n[0] > a;
+            if (n[1] != b) return n[1] > b;
+            return n[2] >= d;
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
     // ---------------- 模块页：网易云歌单 ----------------
