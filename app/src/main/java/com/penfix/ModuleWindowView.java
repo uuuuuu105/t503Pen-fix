@@ -87,7 +87,7 @@ public class ModuleWindowView extends FrameLayout {
             case MotionEvent.ACTION_CANCEL:
                 if (dragging) {
                     clamp(lp);
-                    if (lp.y <= dp(SNAP_TOP_DP)) {
+                    if (lp.y <= topInset() + dp(SNAP_TOP_DP)) {
                         snapToTop(lp);
                     } else {
                         try {
@@ -107,7 +107,7 @@ public class ModuleWindowView extends FrameLayout {
     /** 模块独立窗同样做顶部吸附，避免每个模块各写一套。 */
     private void snapToTop(final WindowManager.LayoutParams lp) {
         int from = lp.y;
-        int to = dp(2);
+        int to = topInset() + dp(2);
         if (from == to) {
             if (listener != null) listener.onMoved(id, lp.x, lp.y);
             return;
@@ -143,7 +143,23 @@ public class ModuleWindowView extends FrameLayout {
         int w = getWidth() > 0 ? getWidth() : dp(160);
         int h = getHeight() > 0 ? getHeight() : dp(48);
         lp.x = Math.max(0, Math.min(lp.x, ss[0] - w));
-        lp.y = Math.max(0, Math.min(lp.y, ss[1] - h));
+        lp.y = Math.max(topInset() + dp(2), Math.min(lp.y, ss[1] - h));
+    }
+
+    /** 状态栏/DeX 顶栏高度；全屏隐藏时为 0。 */
+    private int topInset() {
+        try {
+            android.view.WindowInsets insets = getRootWindowInsets();
+            if (insets != null) {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    return insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
+                }
+                return insets.getSystemWindowInsetTop();
+            }
+        } catch (Throwable ignored) {
+        }
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
     private int dp(int v) {

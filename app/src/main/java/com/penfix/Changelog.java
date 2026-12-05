@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.34", "修顶部吸附没反应：悬浮窗圆钮原来只绑点击，拖它只会展开全屏；现在圆钮可拖动并吸附，吸附目标避开状态栏/DeX 顶栏，全屏时吸到真实屏幕顶");
         NOTES.put("3.16.33", "全局 UI 胶囊/半圆端改为超椭圆轮廓：状态胶囊、分段控件、卡片与编辑器圆角统一为连续曲率；正圆控件保持不变");
         NOTES.put("3.16.32", "内部改进与稳定性修复");
         NOTES.put("3.16.31", "内部改进与稳定性修复");

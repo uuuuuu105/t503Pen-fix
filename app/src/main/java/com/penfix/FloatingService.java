@@ -653,22 +653,12 @@ public class FloatingService extends Service {
                 Music.next(FloatingService.this);
             }
         });
-        dial.setOnClickListener(new View.OnClickListener() {
+        // 圆钮以前只绑点击，拖它只会触发“展开全屏”；这里和标题栏一样绑定拖动+点击，
+        // 手指从圆钮上拖到屏幕顶部也能吸附。
+        bindTapToggle(dial, new Runnable() {
             @Override
-            public void onClick(View v) {
+            public void run() {
                 setExpanded(!expanded, true);
-            }
-        });
-        dial.setOnTouchListener(new View.OnTouchListener() {
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(120).start();
-                } else if (e.getActionMasked() == MotionEvent.ACTION_UP
-                        || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
-                }
-                return false;
             }
         });
     }
@@ -738,7 +728,7 @@ public class FloatingService extends Service {
                         if (!moved && onTap != null) {
                             onTap.run();
                         } else if (moved) {
-                            if (ballY + winShiftY <= dp(SNAP_TOP_DP)) {
+                            if (ballY + winShiftY <= topInset() + dp(SNAP_TOP_DP)) {
                                 snapToTop(view);
                             } else {
                                 persistPosition();
@@ -751,10 +741,28 @@ public class FloatingService extends Service {
         });
     }
 
+    /** 状态栏/刘海/DeX 顶栏占掉的高度；全屏隐藏时为 0，吸附到真正的屏幕顶。 */
+    private int topInset() {
+        if (root != null) {
+            try {
+                android.view.WindowInsets insets = root.getRootWindowInsets();
+                if (insets != null) {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        return insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
+                    }
+                    return insets.getSystemWindowInsetTop();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
+    }
+
     /** 靠近屏幕上沿松手：吸附到 edge，而不是停在离顶部几像素的尴尬位置。 */
     private void snapToTop(View view) {
         int from = ballY;
-        int to = dp(2);
+        int to = topInset() + dp(2);
         if (from == to) {
             persistPosition();
             return;
@@ -798,8 +806,9 @@ public class FloatingService extends Service {
         int sw = ss[0];
         int sh = ss[1];
         int w = winWidthPx > 0 ? winWidthPx : dp(240);
+        int minY = topInset() + dp(2);
         if (ballX < dp(2)) ballX = dp(2);
-        if (ballY < dp(2)) ballY = dp(2);
+        if (ballY + winShiftY < minY) ballY = minY - winShiftY;
         if (ballX + w > sw - dp(2)) ballX = Math.max(0, sw - dp(2) - w);
         if (ballY + dp(80) > sh) ballY = Math.max(0, sh - dp(80));
     }
@@ -821,10 +830,11 @@ public class FloatingService extends Service {
         if (ballX < dp(2)) ballX = dp(2);
 
         // 纵向只让窗口上移，不改 ballY：气泡每弹一次就把球永久顶高一截是很难受的
+        int minY = topInset() + dp(2);
         int y = ballY;
-        int maxY = Math.max(dp(2), sh - dp(2) - h);
+        int maxY = Math.max(minY, sh - dp(2) - h);
         if (y > maxY) y = maxY;
-        if (y < dp(2)) y = dp(2);
+        if (y < minY) y = minY;
         winShiftY = y - ballY;
 
         lp.width = WindowManager.LayoutParams.WRAP_CONTENT;
