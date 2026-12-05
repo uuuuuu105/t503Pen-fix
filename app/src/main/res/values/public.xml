@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 模块通过宿主的 R.drawable 常量取图标；这几个 ID 必须与 3.16.43 保持一致。
+         已安装的 music-13.jar 是按 3.16.43 的资源表编译的，新增 drawable 若排在前面
+         会把 ic_next/ic_play/ic_prev 整体错位，导致播放键变成模块图标。 -->
+    <public type="drawable" name="ic_next" id="0x7f020024" />
+    <public type="drawable" name="ic_pause" id="0x7f020026" />
+    <public type="drawable" name="ic_play" id="0x7f020027" />
+    <public type="drawable" name="ic_prev" id="0x7f020029" />
+</resources>

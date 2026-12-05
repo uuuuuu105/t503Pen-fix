@@ -30,7 +30,7 @@
                 android:layout_width="7dp"
                 android:layout_height="7dp"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_island_dot" />
+                android:background="@drawable/zz_island_dot" />
 
             <TextView
                 android:id="@+id/island_label"
