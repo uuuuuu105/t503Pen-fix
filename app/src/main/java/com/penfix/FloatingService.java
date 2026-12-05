@@ -206,8 +206,12 @@ public class FloatingService extends Service {
     private int normalVisPenfix = -1, normalVisKb = -1;
     private View headerLeft;
     private int compactW, compactH;
-    private DockCardView dockCard;
+    private View dockPill;
+    private RgbBorderView dockRgb;
+    private TextView dockTitle, dockTilde;
     private android.animation.ValueAnimator dockAnim;
+    private android.animation.ValueAnimator dockXAnim;
+    private int preCompactX = Integer.MIN_VALUE;
     private int normalRadiusPx;
     /** 运行中的实例，模块要改自己的高度时用它请求窗口重排。 */
     private static FloatingService inst;
@@ -384,15 +388,18 @@ public class FloatingService extends Service {
         musicPlay = (android.widget.ImageView) root.findViewById(R.id.music_play);
         musicNext = (android.widget.ImageView) root.findViewById(R.id.music_next);
         bubble = (TextView) root.findViewById(R.id.bubble);
-        dockCard = (DockCardView) root.findViewById(R.id.dock_card);
-        if (dockCard != null) {
-            dockCard.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    exitCompact(true);
-                }
-            });
-        }
+        dockPill = root.findViewById(R.id.dock_pill);
+        dockRgb = (RgbBorderView) root.findViewById(R.id.dock_rgb);
+        dockTitle = (TextView) root.findViewById(R.id.dock_title);
+        dockTilde = (TextView) root.findViewById(R.id.dock_tilde);
+        View.OnClickListener dockTap = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                exitCompact(true);
+            }
+        };
+        if (dockPill != null) dockPill.setOnClickListener(dockTap);
+        if (dockTilde != null) dockTilde.setOnClickListener(dockTap);
 
         if (root instanceof OverlayFrame) {
             ((OverlayFrame) root).setTouchWatcher(new OverlayFrame.TouchWatcher() {
@@ -411,8 +418,8 @@ public class FloatingService extends Service {
             });
         }
 
-        compactW = dp(300);
-        compactH = dp(188);
+        compactW = dp(114);
+        compactH = dp(14);
         if (header instanceof ViewGroup && ((ViewGroup) header).getChildCount() > 0) {
             headerLeft = ((ViewGroup) header).getChildAt(0);
         }
@@ -586,12 +593,10 @@ public class FloatingService extends Service {
         int alpha = Math.round(255f * a / 100f);
         int base = (alpha << 24) | (tint & 0x00FFFFFF);
 
-        if (rgbBorder != null) {
-            boolean on = sp.getBoolean(P_RGB_ON, true);
-            int bw = Math.max(1, Math.min(6, sp.getInt(P_RGB_W, 3)));
-            int bs = Math.max(10, Math.min(200, sp.getInt(P_RGB_SPEED, 60)));
-            rgbBorder.configure(r, bw, bs / 60f, on);
-        }
+        boolean rgbOn = sp.getBoolean(P_RGB_ON, true);
+        int rgbW = Math.max(1, Math.min(6, sp.getInt(P_RGB_W, 3)));
+        float rgbSpeed = Math.max(10, Math.min(200, sp.getInt(P_RGB_SPEED, 60))) / 60f;
+        if (rgbBorder != null) rgbBorder.configure(r, rgbW, rgbSpeed, rgbOn);
 
         normalW = dp(w);
         ViewGroup.LayoutParams wlp = window.getLayoutParams();
@@ -622,7 +627,7 @@ public class FloatingService extends Service {
             }
         }
         if (compact) {
-            // 贴顶形态由 DockCardView 自己画白底 + 1dp 边框，不让毛玻璃盖住它。
+            // 贴顶形态是透明 RGB 胶囊，不要毛玻璃底板。
             window.setBackgroundColor(Color.TRANSPARENT);
             if (rgbBorder != null) rgbBorder.setAlpha(0f);
         } else if (bg != null) {
@@ -644,31 +649,31 @@ public class FloatingService extends Service {
             int edge = blendRgb(tint, 0x000000, 0.42f);
             dialFillColor = (alpha << 24) | (fill & 0x00FFFFFF);
             dialEdgeColor = (Math.max(alpha, 150) << 24) | (edge & 0x00FFFFFF);
-            if (compact) {
-                applyCompactDial();
-            } else {
-                applyNormalDial();
-            }
-            if (dialChev != null) dialChev.setColorFilter(Theme.contrast(fill));
+            applyNormalDial();
+            if (dialChev != null) dialChev.setColorFilter(Theme.text(this));
         }
+        applyDockStyle(tint, alpha, rgbOn, rgbW, rgbSpeed);
         updateHud();
         Theme.squircleize(root);
     }
 
-    /** 吸顶胶囊里的扁按钮：56×28dp 的超椭圆小条，不再用正圆。 */
-    private void applyCompactDial() {
-        if (dial == null || !(dial.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dial.getLayoutParams();
-        lp.width = dp(56);
-        lp.height = dp(28);
-        lp.gravity = Gravity.CENTER_VERTICAL | Gravity.END;
-        dial.setLayoutParams(lp);
-        int fill = dialFillColor != 0 ? dialFillColor : 0x55FFFFFF;
-        int edge = dialEdgeColor != 0 ? dialEdgeColor : 0x88FFFFFF;
-        dial.setBackground(new SquircleDrawable(fill, edge, dp(1), dp(14)));
+    /** 贴顶胶囊的按钮和 RGB 边框，全部跟随当前主题/窗口风格。 */
+    private void applyDockStyle(int tint, int alpha, boolean rgbOn, int rgbW, float rgbSpeed) {
+        if (dockPill == null) return;
+        int accent = Theme.accent(this);
+        int edge = (Math.max(alpha, 170) << 24) | (blendRgb(tint, 0xFFFFFF, 0.55f) & 0x00FFFFFF);
+        int fill = (0xFF << 24) | (blendRgb(tint, accent, 0.55f) & 0x00FFFFFF);
+        dockPill.setBackground(new SquircleDrawable(0x00000000, edge, dp(1), dp(7)));
+        if (dockTilde != null) {
+            dockTilde.setBackground(new SquircleDrawable(fill, edge, dp(1), dp(6)));
+            dockTilde.setTextColor(Theme.contrast(fill));
+        }
+        if (dockRgb != null) {
+            dockRgb.configure(7, Math.max(1, Math.min(2, rgbW)), rgbSpeed, rgbOn);
+        }
     }
 
-    /** 恢复原版 48dp 圆钮。 */
+    /** 恢复原版 48dp 圆钮：只留环，中心透明。 */
     private void applyNormalDial() {
         if (dial == null || !(dial.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dial.getLayoutParams();
@@ -676,12 +681,11 @@ public class FloatingService extends Service {
         lp.height = normalDialH > 0 ? normalDialH : dp(48);
         lp.gravity = normalDialGravity;
         dial.setLayoutParams(lp);
-        int fill = dialFillColor != 0 ? dialFillColor : 0xF0201A2E;
-        int edge = dialEdgeColor != 0 ? dialEdgeColor : 0x7048D8B0;
+        int edge = dialEdgeColor != 0 ? dialEdgeColor : 0xCC48D8B0;
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
         g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(fill);
-        g.setStroke(dp(1), edge);
+        g.setColor(Color.TRANSPARENT);
+        g.setStroke(dp(2), edge);
         dial.setBackground(g);
     }
 
@@ -922,14 +926,14 @@ public class FloatingService extends Service {
         va.start();
     }
 
-    /** 吸顶后切到用户设计稿的 300×188 卡片；尺寸、圆角和边框一起缓动。 */
+    /** 吸顶后收成设计稿里的「当前歌曲 + ~」透明胶囊，水平居中。 */
     private void enterCompact() {
-        if (compact || window == null || header == null || dockCard == null) return;
+        if (compact || window == null || header == null || dockPill == null) return;
         compact = true;
         compactWasExpanded = expanded;
+        preCompactX = ballX;
         if (normalW <= 0) normalW = window.getWidth() > 0 ? window.getWidth() : dp(240);
         if (normalH == 0) normalH = window.getHeight();
-        if (normalRadiusPx <= 0) normalRadiusPx = dp(24);
         if (animating) {
             animating = false;
             if (body != null) body.animate().cancel();
@@ -959,23 +963,37 @@ public class FloatingService extends Service {
         window.setLayoutParams(wlp);
         winWidthPx = compactW;
 
-        dockCard.setVisibility(View.VISIBLE);
-        dockCard.setAlpha(1f);
-        dockCard.setStartRadiusPx(normalRadiusPx);
-        dockCard.setMorph(0f);
-        if (dockAnim != null) dockAnim.cancel();
-        dockAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        dockAnim.setDuration(260);
-        dockAnim.setInterpolator(Anim.EASE);
-        dockAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+        dockPill.setVisibility(View.VISIBLE);
+        dockPill.setAlpha(0f);
+        dockPill.setScaleX(0.92f);
+        dockPill.setScaleY(0.92f);
+        dockPill.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(240).setInterpolator(Anim.EASE).start();
+
+        int[] ss = ScreenSize.get(this, wm);
+        int targetX = Math.max(dp(2), (ss[0] - compactW) / 2);
+        animateBallX(targetX, 240);
+        animateCompactSize(fromW, fromH, compactW, compactH);
+    }
+
+    private void animateBallX(final int targetX, long duration) {
+        if (dockXAnim != null) dockXAnim.cancel();
+        if (ballX == targetX) {
+            relayout(expanded);
+            return;
+        }
+        final int fromX = ballX;
+        dockXAnim = android.animation.ValueAnimator.ofInt(fromX, targetX);
+        dockXAnim.setDuration(duration);
+        dockXAnim.setInterpolator(Anim.EASE);
+        dockXAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {
-                dockCard.setMorph((Float) a.getAnimatedValue());
+                ballX = (Integer) a.getAnimatedValue();
+                relayout(expanded);
             }
         });
-        dockAnim.start();
-
-        animateCompactSize(fromW, fromH, compactW, compactH);
+        dockXAnim.start();
     }
 
     private void animateCompactSize(final int fromW, final int fromH,
@@ -1005,16 +1023,17 @@ public class FloatingService extends Service {
         compactAnim.start();
     }
 
-    /** 退出顶部设计稿卡片；open=true 表示点卡片后展开主窗。 */
+    /** 退出透明胶囊；open=true 表示点胶囊后展开主窗。 */
     private void exitCompact(boolean open) {
         if (!compact) return;
         compact = false;
         boolean want = open || compactWasExpanded;
-        if (dockAnim != null) dockAnim.cancel();
-        if (dockCard != null) {
-            dockCard.animate().cancel();
-            dockCard.setVisibility(View.GONE);
-            dockCard.setMorph(1f);
+        int restoreX = preCompactX != Integer.MIN_VALUE ? preCompactX : ballX;
+        preCompactX = Integer.MIN_VALUE;
+        if (dockXAnim != null) dockXAnim.cancel();
+        if (dockPill != null) {
+            dockPill.animate().cancel();
+            dockPill.setVisibility(View.GONE);
         }
         if (header != null) header.setVisibility(View.VISIBLE);
         if (rgbBorder != null) {
@@ -1036,6 +1055,7 @@ public class FloatingService extends Service {
         expanded = false;
         applyStyle();
         setExpanded(want, true);
+        animateBallX(restoreX, 220);
         relayout(expanded);
     }
 

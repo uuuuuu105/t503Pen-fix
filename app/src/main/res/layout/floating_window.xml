@@ -234,11 +234,47 @@
                 android:textColor="@color/text_2" />
         </LinearLayout>
 
-        <com.penfix.DockCardView
-            android:id="@+id/dock_card"
-            android:layout_width="300dp"
-            android:layout_height="188dp"
-            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/dock_pill"
+            android:layout_width="114dp"
+            android:layout_height="14dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone">
+
+            <com.penfix.RgbBorderView
+                android:id="@+id/dock_rgb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clickable="false"
+                android:focusable="false" />
+
+            <TextView
+                android:id="@+id/dock_title"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="19dp"
+                android:gravity="start|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="当前歌曲"
+                android:textColor="#F472B6"
+                android:textSize="6.18sp" />
+
+            <TextView
+                android:id="@+id/dock_tilde"
+                android:layout_width="17dp"
+                android:layout_height="12dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="1dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="~"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/bubble"
