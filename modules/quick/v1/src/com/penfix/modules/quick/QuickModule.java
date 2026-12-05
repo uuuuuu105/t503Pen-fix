@@ -41,7 +41,7 @@ public class QuickModule implements WindowModule {
     @Override
     public View createWindow(Context host) {
         ctx = host.getApplicationContext();
-        accent = Theme.accent(host);
+        accent = brighten(Theme.accent(host));
 
         LinearLayout bar = new LinearLayout(host);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -148,6 +148,18 @@ public class QuickModule implements WindowModule {
         }
         tick = null;
         ctx = null;
+    }
+
+    /** 日间强调色偏深，直接放深色小窗上看不清，往白色提一档。 */
+    private int brighten(int c) {
+        int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+        float lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f;
+        if (lum < 0.6f) {
+            r = (r + 255) / 2;
+            g = (g + 255) / 2;
+            b = (b + 255) / 2;
+        }
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     private void toggleKb() {
