@@ -47,6 +47,7 @@ public class DesignCanvas extends View {
 
     private int dw = 320, dh = 200;
     private boolean grid = true;
+    private boolean interactive = true;
     private float k = 1f, ox, oy;
     /** 视图缩放（1=适配画布），pan 是相对居中位置的额外像素平移。 */
     private float zoom = 1f, panX, panY;
@@ -195,6 +196,11 @@ public class DesignCanvas extends View {
         return grid;
     }
 
+    /** 模拟/预览时可关掉编辑手势，让父容器接管拖动。 */
+    public void setInteractive(boolean on) {
+        interactive = on;
+    }
+
     public void bringForward(DesignNode n) {
         int i = nodes.indexOf(n);
         if (i >= 0 && i < nodes.size() - 1) {
@@ -265,6 +271,18 @@ public class DesignCanvas extends View {
         c.restore();
     }
 
+    /** 模拟运行用：只画卡片本体，圆角外保持透明，不铺编辑器底色。 */
+    public Bitmap exportTransparent(float pxPerDp) {
+        int w = Math.round(dw * pxPerDp);
+        int h = Math.round(dh * pxPerDp);
+        Bitmap bmp = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        c.scale(pxPerDp, pxPerDp);
+        // 模拟运行不铺编辑器白底：设计里没有背景节点就保持透明。
+        for (DesignNode n : nodes) drawNode(c, n);
+        return bmp;
+    }
+
     /** 画一张设计图；pxPerDp=2 时输出 2 倍图。 */
     public Bitmap export(float pxPerDp, float marginDp) {
         int w = Math.round((dw + marginDp * 2) * pxPerDp);
@@ -311,6 +329,16 @@ public class DesignCanvas extends View {
         if (withSelection && selected != null) drawSelection(c, selected);
     }
 
+    private String displayText(DesignNode n) {
+        if (DesignBindings.has(n.bind)) return DesignBindings.text(n.bind);
+        return n.text == null ? "" : n.text;
+    }
+
+    private float displayProgress(DesignNode n) {
+        if (DesignBindings.has(n.bind)) return DesignBindings.progress(n.bind);
+        return n.progress;
+    }
+
     private void drawNode(Canvas c, DesignNode n) {
         RectF r = new RectF(n.x, n.y, n.x + n.w, n.y + n.h);
         c.save();
@@ -327,12 +355,13 @@ public class DesignCanvas extends View {
                     stroke.setColor(n.color);
                     drawRound(c, r, n.radius, stroke);
                 }
-                if (n.text != null && n.text.length() > 0) {
+                String rectText = displayText(n);
+                if (rectText.length() > 0) {
                     p.setColor(n.color);
                     p.setTextSize(n.textSize);
                     p.setTypeface(n.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
                     p.setTextAlign(Paint.Align.CENTER);
-                    c.drawText(n.text, r.centerX(), ty(r.centerY()), p);
+                    c.drawText(rectText, r.centerX(), ty(r.centerY()), p);
                 }
                 break;
             }
@@ -359,7 +388,7 @@ public class DesignCanvas extends View {
                 p.setTypeface(n.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
                 p.setColor(n.color);
                 float tx = a == Paint.Align.LEFT ? r.left + 12 : a == Paint.Align.RIGHT ? r.right - 12 : r.centerX();
-                c.drawText(n.text == null ? "" : n.text, tx, ty(r.centerY()), p);
+                c.drawText(displayText(n), tx, ty(r.centerY()), p);
                 break;
             }
             case DesignNode.INPUT: {
@@ -372,7 +401,7 @@ public class DesignCanvas extends View {
                 p.setTextAlign(Paint.Align.LEFT);
                 p.setTextSize(n.textSize);
                 p.setColor(n.color);
-                c.drawText(n.text == null ? "" : n.text, r.left + 10, ty(r.centerY()), p);
+                c.drawText(displayText(n), r.left + 10, ty(r.centerY()), p);
                 break;
             }
             case DesignNode.TOGGLE: {
@@ -387,7 +416,7 @@ public class DesignCanvas extends View {
             case DesignNode.PROGRESS: {
                 p.setColor(n.fill);
                 drawRound(c, r, r.height() / 2f, p);
-                RectF bar = new RectF(r.left, r.top, r.left + r.width() * clamp(n.progress), r.bottom);
+                RectF bar = new RectF(r.left, r.top, r.left + r.width() * clamp(displayProgress(n)), r.bottom);
                 p.setColor(n.color);
                 drawRound(c, bar, bar.height() / 2f, p);
                 break;
@@ -405,7 +434,7 @@ public class DesignCanvas extends View {
                 p.setTextSize(n.textSize);
                 p.setTypeface(n.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
                 p.setColor(n.color);
-                c.drawText(n.text == null ? "" : n.text, r.centerX(), ty(r.centerY()), p);
+                c.drawText(displayText(n), r.centerX(), ty(r.centerY()), p);
                 break;
             }
             case DesignNode.ICON: {
@@ -413,7 +442,7 @@ public class DesignCanvas extends View {
                 p.setTextSize(n.textSize);
                 p.setTypeface(n.bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
                 p.setColor(n.color);
-                c.drawText(n.text == null ? "" : n.text, r.centerX(), ty(r.centerY()), p);
+                c.drawText(displayText(n), r.centerX(), ty(r.centerY()), p);
                 break;
             }
             case DesignNode.IMAGE: {
@@ -471,7 +500,7 @@ public class DesignCanvas extends View {
         Paint.Align a = align(n.align);
         p.setTextAlign(a);
         float tx = a == Paint.Align.LEFT ? r.left : a == Paint.Align.RIGHT ? r.right : r.centerX();
-        String[] lines = (n.text == null ? "" : n.text).split("\n");
+        String[] lines = displayText(n).split("\n");
         float lh = n.textSize * 1.35f;
         float y = r.centerY() - (lines.length - 1) * lh / 2f;
         for (String line : lines) {
@@ -526,6 +555,7 @@ public class DesignCanvas extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (!interactive) return false;
         int action = e.getActionMasked();
         // 必须在 ScaleGestureDetector 之前提交：onScaleBegin 会把 mode/moved 清掉，
         // 晚一步就不知道刚才单指拖过节点，最后一段位移会丢保存。

@@ -34,6 +34,8 @@ public class DesignNode {
     public float stroke;
     public float rotation;      // 角度，绕节点中心顺时针
     public String imageUri = "";
+    /** 数据绑定 key，见 DesignBindings；空字符串=静态文本。 */
+    public String bind = "";
 
     public DesignNode(int type, float x, float y, float w, float h) {
         this.type = type;
@@ -57,6 +59,7 @@ public class DesignNode {
         n.stroke = stroke;
         n.rotation = rotation;
         n.imageUri = imageUri;
+        n.bind = bind;
         return n;
     }
 
@@ -79,6 +82,7 @@ public class DesignNode {
         o.put("st", round(stroke));
         o.put("rot", round(rotation));
         o.put("img", imageUri == null ? "" : imageUri);
+        o.put("bind", bind == null ? "" : bind);
         return o;
     }
 
@@ -98,6 +102,7 @@ public class DesignNode {
         n.stroke = (float) o.optDouble("st", 0);
         n.rotation = (float) o.optDouble("rot", 0);
         n.imageUri = o.optString("img", "");
+        n.bind = o.optString("bind", "");
         return n;
     }
 

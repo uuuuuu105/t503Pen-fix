@@ -37,6 +37,12 @@
             android:windowSoftInputMode="adjustResize"
             android:label="模块 UI 编辑器" />
 
+        <activity
+            android:name=".DesignSimulationActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:label="模拟运行" />
+
         <!-- 插板入口：透明无界面，静默下发后自己退出 -->
         <activity
             android:name=".UsbAttachActivity"
