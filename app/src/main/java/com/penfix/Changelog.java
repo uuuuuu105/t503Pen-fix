@@ -14,6 +14,7 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.16.45", "灵动岛修正：触发区从整条顶边缩到屏幕顶部中间 32% 区域；进/出岛改为 240ms 单段 morph，body 不再在缩宽时被硬裁；岛拥有独立底板，直接继承悬浮窗的圆角半径与背景材质");
         NOTES.put("3.16.44", "悬浮窗拖到屏幕上沿后吸附为居中的灵动岛：岛为 168×40dp 小胶囊，显示 PenFix 圆点和时间；普通态仍是悬浮窗收起，点一下岛回到悬浮窗收起态，再点 header/圆钮才展开事件区；切换用 220ms 缓动");
         NOTES.put("3.16.43", "悬浮窗圆角默认 120dp（设置页上限同步到 120dp）；悬浮窗圆钮改为透明底、保留描边，只留箭头图标；旧安装首次启动自动迁移到 120dp，之后可手动改");
         NOTES.put("3.16.42", "回退到 3.16.33 的界面与悬浮窗基线，撤掉 3.16.34–3.16.41 的吸顶胶囊/模拟运行改动；编辑器圆角上限从 60dp 提到 120dp");

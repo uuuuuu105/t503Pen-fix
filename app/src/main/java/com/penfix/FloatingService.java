@@ -145,6 +145,8 @@ public class FloatingService extends Service {
     private boolean islandMode = false;
     private int winWidthDp = 240;
     private android.animation.ValueAnimator islandAnim;
+    /** 普通窗/灵动岛各自使用同一套底板，避免灵岛阶段只剩矩形裁剪。 */
+    private android.graphics.drawable.Drawable windowBgDrawable, islandBgDrawable;
     private View rowMusic;
     private FrameLayout musicSlot;
     private com.penfix.module.OverlayModule overlayMod;
@@ -196,6 +198,8 @@ public class FloatingService extends Service {
     private static final int SNAP_TOP_DP = 24;
     private static final int ISLAND_W_DP = 168;
     private static final int ISLAND_H_DP = 40;
+    /** 顶部中间触发带：以屏幕中线为中心的 32% 宽度。 */
+    private static final float ISLAND_TRIGGER_FRAC = 0.16f;
     private android.animation.ValueAnimator snapAnim;
     private int ballSize;
     private int gap;
@@ -571,16 +575,19 @@ public class FloatingService extends Service {
         }
         if (bg != null) {
             // 有背景图时压暗层封顶 67%：100% 会把图整块涂黑
-            window.setBackground(new SkinDrawable(bg, dp(r), Math.min(alpha, 170) << 24));
-            window.invalidate();
+            windowBgDrawable = new SkinDrawable(bg, dp(r), Math.min(alpha, 170) << 24);
+            islandBgDrawable = new SkinDrawable(bg, dp(r), Math.min(alpha, 170) << 24);
         } else {
             glass = new FrostedGlass(getResources().getDisplayMetrics().density)
                     .setRadiusDp(r, getResources().getDisplayMetrics().density)
                     .setBaseTint(base);
-            window.setBackground(glass);
-            window.invalidate();
+            windowBgDrawable = glass;
+            islandBgDrawable = new FrostedGlass(getResources().getDisplayMetrics().density)
+                    .setRadiusDp(r, getResources().getDisplayMetrics().density)
+                    .setBaseTint(base);
             if (wantBg) addEvent("背景图读取失败，已回退纯色");
         }
+        applyModeBackgrounds();
         // 悬浮窗按钮：透明底但保留描边，只留图标；按压反馈仍走 scale 动画。
         if (dial != null) {
             int edge = blendRgb(tint, 0x000000, 0.42f);
@@ -603,6 +610,22 @@ public class FloatingService extends Service {
         }
         updateHud();
         Theme.squircleize(root);
+    }
+
+    /** 灵动岛阶段用 islandBox 自己的底板承接同一圆角，普通阶段交还给 window。 */
+    private void applyModeBackgrounds() {
+        if (window == null) return;
+        if (islandMode) {
+            window.setBackground(null);
+            if (islandBox != null) {
+                islandBox.setBackground(islandBgDrawable);
+                islandBox.invalidate();
+            }
+        } else {
+            window.setBackground(windowBgDrawable);
+            if (islandBox != null) islandBox.setBackground(null);
+        }
+        window.invalidate();
     }
 
     private void bindWindow() {
@@ -806,12 +829,31 @@ public class FloatingService extends Service {
         });
     }
 
-    /** 靠近屏幕上沿松手：吸附到 edge，而不是停在离顶部几像素的尴尬位置。 */
+    /** 靠近屏幕上沿松手：只有落在顶部中间才进灵动岛，两侧只贴边。 */
     private void snapToTop(View view) {
+        if (islandMode) return;
+        if (!isTopCenter()) {
+            snapTopEdge(view);
+            return;
+        }
+        if (view != null) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        enterIsland();
+    }
+
+    /** 顶部中央触发带：以屏幕中线为准，不要求窗口左边缘居中。 */
+    private boolean isTopCenter() {
+        int[] ss = ScreenSize.get(this, wm);
+        int w = winWidthPx > 0 ? winWidthPx : dp(240);
+        float center = ballX + w / 2f;
+        float limit = Math.max(dp(72), ss[0] * ISLAND_TRIGGER_FRAC);
+        return Math.abs(center - ss[0] / 2f) <= limit;
+    }
+
+    /** 顶部两侧：仍贴到 y=2，但保持普通悬浮窗，不缩成岛。 */
+    private void snapTopEdge(View view) {
         int from = ballY;
         int to = dp(2);
         if (from == to) {
-            enterIsland();
             persistPosition();
             return;
         }
@@ -830,7 +872,6 @@ public class FloatingService extends Service {
         va.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
-                enterIsland();
                 persistPosition();
             }
         });
@@ -838,26 +879,44 @@ public class FloatingService extends Service {
         va.start();
     }
 
-    /** 拖到屏幕上沿后变成居中灵动岛；开始时先收回 body。 */
+    /** 拖到顶部中间后变成居中灵动岛；开始时先收回 body。 */
     private void enterIsland() {
         if (root == null || wm == null || islandMode) return;
-        // 这里可能正处在 snapAnim 的 onAnimationEnd 回调里，不能再 cancel 自己。
-        snapAnim = null;
+        if (snapAnim != null) {
+            snapAnim.cancel();
+            snapAnim = null;
+        }
         if (expanded) setExpanded(false, false);
         hideBubble();
         expanded = false;
         islandMode = true;
+        applyModeBackgrounds();
+
         int[] ss = ScreenSize.get(this, wm);
         int fromW = window.getWidth() > 0 ? window.getWidth() : dp(winWidthDp);
         int fromH = root.getHeight() > 0 ? root.getHeight() : dp(ISLAND_H_DP);
+        int fromY = ballY;
         int fromX = ballX;
         int toW = dp(ISLAND_W_DP);
         int toH = dp(ISLAND_H_DP);
+        int toY = dp(2);
         int toX = Math.max(dp(2), (ss[0] - toW) / 2);
-        ballY = dp(2);
-        if (islandBox != null) islandBox.setVisibility(View.GONE);
-        if (header != null) header.setVisibility(View.VISIBLE);
-        animateWindowMode(fromW, fromH, fromX, toW, toH, toX, true);
+
+        // 先把 header/body 收起，岛内容从 0 淡入；避免 240dp 的 header 在缩宽时被硬裁。
+        if (header != null) header.setVisibility(View.GONE);
+        if (body != null) body.setVisibility(View.GONE);
+        if (bubble != null) bubble.setVisibility(View.GONE);
+        if (islandBox != null) {
+            islandBox.setVisibility(View.VISIBLE);
+            islandBox.setAlpha(0f);
+            ViewGroup.LayoutParams ilp = islandBox.getLayoutParams();
+            if (ilp != null) {
+                ilp.height = fromH;
+                islandBox.setLayoutParams(ilp);
+            }
+            islandBox.animate().alpha(1f).setDuration(160).start();
+        }
+        animateWindowMode(fromW, fromH, fromY, fromX, toW, toH, toY, toX, true);
     }
 
     /** 灵动岛点一下：回到普通悬浮窗收起态，绝不直接展开 body。 */
@@ -869,21 +928,33 @@ public class FloatingService extends Service {
         }
         islandMode = false;
         expanded = false;
+        applyModeBackgrounds();
+
         int[] ss = ScreenSize.get(this, wm);
         int fromW = window.getWidth() > 0 ? window.getWidth() : dp(ISLAND_W_DP);
         int fromH = root.getHeight() > 0 ? root.getHeight() : dp(ISLAND_H_DP);
+        int fromY = ballY;
         int fromX = ballX;
         int toW = dp(winWidthDp);
-        if (islandBox != null) islandBox.setVisibility(View.GONE);
-        if (header != null) header.setVisibility(View.VISIBLE);
+        int toY = dp(2);
+
+        if (islandBox != null) {
+            islandBox.animate().cancel();
+            islandBox.setAlpha(1f);
+            islandBox.setVisibility(View.GONE);
+        }
+        if (header != null) {
+            header.setVisibility(View.VISIBLE);
+            header.setAlpha(0f);
+            header.animate().alpha(1f).setDuration(180).start();
+        }
         if (body != null) body.setVisibility(View.GONE);
         int targetH = measureNormalHeight(toW);
         int toX = Math.max(dp(2), (ss[0] - toW) / 2);
-        ballY = dp(2);
-        animateWindowMode(fromW, fromH, fromX, toW, targetH, toX, false);
+        animateWindowMode(fromW, fromH, fromY, fromX, toW, targetH, toY, toX, false);
     }
 
-    /** 测量普通收起态的 header 高度，避免第二次点开前先跳一下。 */
+    /** 测量普通收起态的 header 高度，避免点开前先跳一下。 */
     private int measureNormalHeight(int widthPx) {
         if (window == null || root == null) return dp(64);
         ViewGroup.LayoutParams wlp = window.getLayoutParams();
@@ -897,22 +968,30 @@ public class FloatingService extends Service {
         return Math.max(dp(40), root.getMeasuredHeight());
     }
 
-    private void animateWindowMode(int fromW, int fromH, int fromX,
-                                   final int toW, final int toH, final int toX,
+    private void animateWindowMode(int fromW, int fromH, int fromY, int fromX,
+                                   final int toW, final int toH, final int toY, final int toX,
                                    final boolean toIsland) {
         if (islandAnim != null) islandAnim.cancel();
         final ViewGroup.LayoutParams wlp = window.getLayoutParams();
+        final ViewGroup.LayoutParams ilp = islandBox != null ? islandBox.getLayoutParams() : null;
         islandAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        islandAnim.setDuration(220);
+        islandAnim.setDuration(240);
         islandAnim.setInterpolator(new PathInterpolator(0.23f, 1f, 0.32f, 1f));
         islandAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 float k = (Float) a.getAnimatedValue();
-                wlp.width = Math.round(fromW + (toW - fromW) * k);
-                wlp.height = Math.round(fromH + (toH - fromH) * k);
+                int w = Math.round(fromW + (toW - fromW) * k);
+                int h = Math.round(fromH + (toH - fromH) * k);
+                wlp.width = w;
+                wlp.height = h;
                 window.setLayoutParams(wlp);
+                if (toIsland && ilp != null) {
+                    ilp.height = h;
+                    islandBox.setLayoutParams(ilp);
+                }
                 ballX = Math.round(fromX + (toX - fromX) * k);
+                ballY = Math.round(fromY + (toY - fromY) * k);
                 relayout(false);
             }
         });
@@ -928,19 +1007,31 @@ public class FloatingService extends Service {
                 if (toIsland) {
                     if (header != null) header.setVisibility(View.GONE);
                     if (body != null) body.setVisibility(View.GONE);
-                    if (islandBox != null) islandBox.setVisibility(View.VISIBLE);
+                    if (bubble != null) bubble.setVisibility(View.GONE);
+                    if (islandBox != null) {
+                        ViewGroup.LayoutParams ip = islandBox.getLayoutParams();
+                        if (ip != null) {
+                            ip.height = toH;
+                            islandBox.setLayoutParams(ip);
+                        }
+                        islandBox.setAlpha(1f);
+                        islandBox.setVisibility(View.VISIBLE);
+                    }
                     wlp.width = toW;
                     wlp.height = toH;
                 } else {
                     if (islandBox != null) islandBox.setVisibility(View.GONE);
-                    if (header != null) header.setVisibility(View.VISIBLE);
+                    if (header != null) {
+                        header.setVisibility(View.VISIBLE);
+                        header.setAlpha(1f);
+                    }
                     if (body != null) body.setVisibility(View.GONE);
                     wlp.width = toW;
                     wlp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 }
                 window.setLayoutParams(wlp);
                 ballX = toX;
-                ballY = dp(2);
+                ballY = toY;
                 islandAnim = null;
                 relayout(false);
                 persistPosition();
