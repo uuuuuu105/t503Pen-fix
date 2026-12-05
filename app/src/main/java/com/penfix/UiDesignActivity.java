@@ -91,6 +91,12 @@ public class UiDesignActivity extends Activity {
         if (canvas != null && sp != null) saveDraft();
     }
 
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacks(saveTask);
+        super.onDestroy();
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -106,7 +112,7 @@ public class UiDesignActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(10), dp(8), dp(12), dp(6));
-        root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+        root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView back = new TextView(this);
         back.setText("‹");
@@ -373,6 +379,19 @@ public class UiDesignActivity extends Activity {
                         @Override
                         public void onPick(float v) {
                             canvas.selected().radius = v;
+                        }
+                    });
+                }
+            }));
+        }
+        if (n.type == DesignNode.RECT) {
+            propRow1.addView(action("描边", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    editNumber("描边粗细", canvas.selected().stroke, 0, 6, new NumberPick() {
+                        @Override
+                        public void onPick(float v) {
+                            canvas.selected().stroke = v;
                         }
                     });
                 }
@@ -818,7 +837,8 @@ public class UiDesignActivity extends Activity {
             toast("没有可撤销的操作");
             return;
         }
-        redo.push(snapshot());
+        String now = snapshot();
+        if (now != null) redo.push(now);
         restore(undo.pop());
     }
 
@@ -827,7 +847,8 @@ public class UiDesignActivity extends Activity {
             toast("没有可重做的操作");
             return;
         }
-        undo.push(snapshot());
+        String now = snapshot();
+        if (now != null) undo.push(now);
         restore(redo.pop());
     }
 
@@ -924,8 +945,11 @@ public class UiDesignActivity extends Activity {
                 Intent send = new Intent(Intent.ACTION_SEND);
                 send.setType("image/png");
                 send.putExtra(Intent.EXTRA_STREAM, u);
+                send.setClipData(ClipData.newRawUri("design", u));
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(Intent.createChooser(send, "发送设计图"));
+                Intent chooser = Intent.createChooser(send, "发送设计图");
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(chooser);
             } else {
                 toast(gallery != null ? "已保存到相册 Pictures/PenFix" : "已导出");
             }
@@ -950,8 +974,12 @@ public class UiDesignActivity extends Activity {
             Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
             if (uri == null) return null;
             OutputStream os = getContentResolver().openOutputStream(uri);
+            if (os == null) {
+                getContentResolver().delete(uri, null, null);
+                return null;
+            }
             bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
-            if (os != null) os.close();
+            os.close();
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues done = new ContentValues();
                 done.put(MediaStore.Images.Media.IS_PENDING, 0);

@@ -119,12 +119,17 @@ public class DesignCanvas extends View {
 
     public void sendBackward(DesignNode n) {
         int i = nodes.indexOf(n);
-        if (i > 0) {
+        int min = (!nodes.isEmpty() && fullBleed(nodes.get(0))) ? 1 : 0;
+        if (i > min) {
             nodes.remove(i);
             nodes.add(i - 1, n);
             invalidate();
             changed();
         }
+    }
+
+    private boolean fullBleed(DesignNode n) {
+        return n.w >= dw - 0.5f && n.h >= dh - 0.5f;
     }
 
     public void remove(DesignNode n) {
@@ -456,7 +461,7 @@ public class DesignCanvas extends View {
     private DesignNode hitTest(float x, float y) {
         for (int i = nodes.size() - 1; i >= 0; i--) {
             DesignNode n = nodes.get(i);
-            if (n.w >= dw - 0.5f && n.h >= dh - 0.5f) continue; // 整块背景不参与点选，避免一拖就动整张画布
+            if (fullBleed(n)) continue; // 整块背景不参与点选，避免一拖就动整张画布
             if (x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h) return n;
         }
         return null;
