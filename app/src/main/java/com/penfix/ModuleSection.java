@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.penfix.module.Module;
@@ -78,7 +79,73 @@ public class ModuleSection {
                 }
             }
         });
+        bindRgb(root);
         refreshInstalled();
+    }
+
+    /** 内置的 RGB 灯带：写 prefs 后走 ACTION_STYLE，悬浮窗那边立即重建描边。 */
+    private void bindRgb(View root) {
+        final Button toggle = (Button) root.findViewById(R.id.btn_rgb_toggle);
+        final SeekBar sbW = (SeekBar) root.findViewById(R.id.sb_rgb_w);
+        final SeekBar sbS = (SeekBar) root.findViewById(R.id.sb_rgb_speed);
+        final TextView lW = (TextView) root.findViewById(R.id.tv_rgb_w_label);
+        final TextView lS = (TextView) root.findViewById(R.id.tv_rgb_speed_label);
+        if (toggle == null || sbW == null || sbS == null) return;
+
+        final boolean[] on = {sp.getBoolean(FloatingService.P_RGB_ON, true)};
+        int w = Math.max(1, Math.min(6, sp.getInt(FloatingService.P_RGB_W, 3)));
+        int spd = Math.max(10, Math.min(200, sp.getInt(FloatingService.P_RGB_SPEED, 60)));
+        sbW.setProgress(w - 1);
+        sbS.setProgress(spd - 10);
+        lW.setText("粗细 " + w + "dp");
+        lS.setText("速度 " + spd + "%");
+        toggle.setText(on[0] ? "灯带：开" : "灯带：关");
+
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                on[0] = !on[0];
+                sp.edit().putBoolean(FloatingService.P_RGB_ON, on[0]).apply();
+                toggle.setText(on[0] ? "灯带：开" : "灯带：关");
+                FloatingService.notifyStyle(act);
+            }
+        });
+
+        sbW.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                int w = p + 1;
+                lW.setText("粗细 " + w + "dp");
+                sp.edit().putInt(FloatingService.P_RGB_W, w).apply();
+                if (fromUser) FloatingService.notifyStyle(act);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+            }
+        });
+
+        sbS.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                int v = p + 10;
+                lS.setText("速度 " + v + "%");
+                sp.edit().putInt(FloatingService.P_RGB_SPEED, v).apply();
+                if (fromUser) FloatingService.notifyStyle(act);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+            }
+        });
     }
 
     private void saveRepo() {

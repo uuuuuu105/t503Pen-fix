@@ -53,6 +53,10 @@ public class FloatingService extends Service {
     public static final String P_WIN_BG = "win_bg";
     public static final String P_WIN_W = "win_w";
     public static final String P_WIN_R = "win_r";
+    public static final String P_RGB_ON = "rgb_on";
+    public static final String P_RGB_W = "rgb_w";
+    public static final String P_RGB_SPEED = "rgb_speed";
+
     public static final String P_WIN_ALPHA = "win_alpha";
     public static final String P_LAST_VERSION = "last_version";
     public static final String P_WIN_BASE = "win_base";
@@ -115,6 +119,7 @@ public class FloatingService extends Service {
     private int barH;
     private int barW;
     private android.widget.LinearLayout window;
+    private RgbBorderView rgbBorder;
     private View header, body, rowPenfix, rowKb, dial;
     private TextView tvBattery, tvTime, tvPenfix, tvKb, tvEvents;
     private android.widget.ImageView hexPenfix, hexKb, dialChev;
@@ -275,6 +280,7 @@ public class FloatingService extends Service {
     private void showOverlay() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         root = LayoutInflater.from(this).inflate(R.layout.floating_window, null);
+        rgbBorder = (RgbBorderView) root.findViewById(R.id.rgb_border);
         window = (android.widget.LinearLayout) root.findViewById(R.id.window);
         header = root.findViewById(R.id.header);
         body = root.findViewById(R.id.window_body);
@@ -378,6 +384,13 @@ public class FloatingService extends Service {
 
         int alpha = Math.round(255f * a / 100f);
         int base = (alpha << 24) | (tint & 0x00FFFFFF);
+
+        if (rgbBorder != null) {
+            boolean on = sp.getBoolean(P_RGB_ON, true);
+            int bw = Math.max(1, Math.min(6, sp.getInt(P_RGB_W, 3)));
+            int bs = Math.max(10, Math.min(200, sp.getInt(P_RGB_SPEED, 60)));
+            rgbBorder.configure(r, bw, bs / 60f, on);
+        }
 
         ViewGroup.LayoutParams wlp = window.getLayoutParams();
         if (wlp != null) {

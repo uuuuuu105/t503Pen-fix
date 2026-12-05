@@ -188,4 +188,12 @@
             android:textSize="11sp"
             android:visibility="gone" />
     </LinearLayout>
+
+    <!-- 灯带画在窗口内缘：overlay 的窗口边界会裁掉外面的一切 -->
+    <com.penfix.RgbBorderView
+        android:id="@+id/rgb_border"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false" />
 </FrameLayout>
