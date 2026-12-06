@@ -71,6 +71,11 @@ s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/andro
 open('build/AndroidManifest.xml', 'w', encoding='utf-8').write(s)
 PY
 
+# 历史版本索引：assets/history 里的 APK 增删后自动更新
+if [ -f tools/gen_history_index.py ]; then
+  AAPT2="$BT/aapt2" python3 tools/gen_history_index.py
+fi
+
 "$BT/aapt2" compile --dir app/src/main/res -o build/res.zip
 # 模块加密密钥：只存在本机 ~/.config/penfix/module_secret，生成到 build/，不进仓库/源码包
 python3 - <<'PY'

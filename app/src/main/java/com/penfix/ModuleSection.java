@@ -189,7 +189,10 @@ public class ModuleSection {
     public void refreshInstalled() {
         if (boxInstalled == null) return;
         boxInstalled.removeAllViews();
-        if (sp.getBoolean("dev_mode", false)) boxInstalled.addView(devEditorCard());
+        if (sp.getBoolean("dev_mode", false)) {
+            boxInstalled.addView(devEditorCard());
+            boxInstalled.addView(historyCard());
+        }
         List<ModuleInfo> list = ModuleManager.installed(act);
         if (list.isEmpty()) {
             TextView t = hint("还没装模块。可以从仓库拉，也可以本地装 jar。");
@@ -257,6 +260,62 @@ public class ModuleSection {
         title.setTextColor(Theme.text(act));
         sub.setTextColor(Theme.sub(act));
         tag.setTextColor(Theme.accent(act));
+        return card;
+    }
+
+    /** 开发者模式：历代 APK 列表，只装进独立容器，不碰真机。 */
+    private View historyCard() {
+        LinearLayout card = card();
+        LinearLayout head = new LinearLayout(act);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(act);
+        title.setText("历史版本");
+        title.setTextSize(14);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
+        title.setTextColor(Theme.text(act));
+        head.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView tag = new TextView(act);
+        tag.setText("DEV");
+        tag.setTextSize(9);
+        tag.setTextColor(Theme.accent(act));
+        tag.setBackground(Theme.ghost(act, 8));
+        tag.setPadding(dp(7), dp(3), dp(7), dp(3));
+        head.addView(tag);
+        card.addView(head);
+
+        TextView sub = new TextView(act);
+        sub.setText("内置 " + HistoryStore.load(act).size() + " 个 APK，选版本装进独立容器；不调用系统安装器");
+        sub.setTextSize(11);
+        sub.setTextColor(Theme.sub(act));
+        sub.setPadding(0, dp(6), 0, 0);
+        card.addView(sub);
+
+        Button open = ghost("打开版本库");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
+        lp.topMargin = dp(10);
+        open.setLayoutParams(lp);
+        open.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    act.startActivity(new Intent(act, HistoryActivity.class));
+                } catch (Throwable e) {
+                    state("打不开历史版本：" + brief(e));
+                }
+            }
+        });
+        card.addView(open);
+        Theme.applyTo(card);
+        title.setTextColor(Theme.text(act));
+        sub.setTextColor(Theme.sub(act));
+        tag.setTextColor(Theme.accent(act));
+        open.setTextColor(Theme.accent(act));
         return card;
     }
 

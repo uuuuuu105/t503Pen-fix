@@ -21,3 +21,9 @@ local.properties
 # 模块构建产物
 modules_dist/
 build_module/
+
+# 历史版本资源是功能数据，不是发布安装包
+!app/src/main/assets/history/
+!app/src/main/assets/history/*.apk
+!app/src/main/assets/container/
+!app/src/main/assets/container/*.apk
