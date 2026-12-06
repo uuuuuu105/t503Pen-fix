@@ -215,6 +215,9 @@ public class MainActivity extends Activity {
                 : which == SETTINGS ? panelSettings
                 : which == MODULE ? panelModule : null;
         if (shown != null) {
+            // 页面可能在不可见时由 Section 动态补过卡片；切回来时整页再刷一次主题，
+            // 否则这些卡片会保留 XML/创建时的夜间底色，日间模式下整页发暗。
+            Theme.applyTo(shown);
             shown.setAlpha(0f);
             shown.setTranslationY(dp(10));
             shown.animate().alpha(1f).translationY(0f)
