@@ -26,6 +26,7 @@ final class BookPages {
 
     private final ScrollView panel;
     private final List<View> items = new ArrayList<View>();
+    private final LinearLayout row;
     private final LinearLayout left;
     private final LinearLayout right;
     private final float density;
@@ -68,7 +69,7 @@ final class BookPages {
         // 动态创建的双页容器没有 XML 背景；整页显式铺当前主题的窗口渐变，
         // 否则某些 ROM 的默认底色会透出黑色，日间模式也不跟着变。
         panel.setBackground(Theme.pageBackground(panel.getContext()));
-        LinearLayout row = new LinearLayout(panel.getContext());
+        row = new LinearLayout(panel.getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBackgroundColor(0x00000000);
         left.setBackgroundColor(0x00000000);
@@ -215,6 +216,9 @@ final class BookPages {
             col.addView(v, lp);
         }
         right.setVisibility(two ? View.VISIBLE : View.GONE);
+        // 卡片是在 Theme.apply 之后由队列延迟挂进双页的；这里补刷一次主题，
+        // 否则卡片背景和文字会停留在 XML 里的夜间色，日间模式下整片发暗。
+        Theme.applyTo(row);
     }
 
     private int dp(float v) {
