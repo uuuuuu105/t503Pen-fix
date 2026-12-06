@@ -44,6 +44,9 @@ public class RgbBorderView extends View {
 
     private final Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** 尺寸动画期间只画一圈静态描边，不做超椭圆采样，避免和 WindowManager 抢帧。 */
+    private final Paint fast = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF fastRect = new RectF();
     private final Path ringGlow = new Path();
     private final Path ringCore = new Path();
     private final Matrix matrix = new Matrix();
@@ -59,6 +62,11 @@ public class RgbBorderView extends View {
     /** 连续累加的旋转角，和绝对时间解耦：改速度不会跳变，也不会在 6 秒边界复位。 */
     private float angle;
     private long lastTick;
+    /** 悬浮窗尺寸动画期间不画灯带：每帧 resize 会重建 SweepGradient，和 WindowManager 抢帧。 */
+    private boolean suspended;
+    private int cacheW = -1, cacheH = -1;
+    private float cacheRadius = -1f, cacheCoreWidth = -1f, cacheGlowWidth = -1f;
+    private boolean pathsDirty = true;
 
     public RgbBorderView(Context c) {
         this(c, null);
@@ -71,6 +79,7 @@ public class RgbBorderView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         core.setStyle(Paint.Style.FILL);
         glow.setStyle(Paint.Style.FILL);
+        fast.setStyle(Paint.Style.STROKE);
         // 8 位通道的扫描渐变本来就有马赫带，旋转时那些条纹看着也在爬，开抖动压掉
         core.setDither(true);
         glow.setDither(true);
@@ -91,6 +100,7 @@ public class RgbBorderView extends View {
         this.speed = speed <= 0 ? 1f : speed;
         boolean changed = on != running;
         running = on;
+        pathsDirty = true;
         if (changed) {
             if (running) {
                 lastFrame = 0;
@@ -115,16 +125,50 @@ public class RgbBorderView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        if (w > 0 && h > 0) {
-            shader = new SweepGradient(w / 2f, h / 2f, RAINBOW, null);
-            core.setShader(shader);
-            glow.setShader(shader);
+        pathsDirty = true;
+        if (!suspended) rebuildShader();
+    }
+
+    /** 窗口高度动画期间暂停灯带；恢复时一次性重建 shader/路径。 */
+    public void setSuspended(boolean value) {
+        if (suspended == value) return;
+        suspended = value;
+        if (!suspended) {
+            rebuildShader();
+            pathsDirty = true;
+            lastTick = 0;
+            postInvalidateOnAnimation();
+        } else {
+            invalidate();
         }
+    }
+
+    private void rebuildShader() {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        shader = new SweepGradient(w / 2f, h / 2f, RAINBOW, null);
+        core.setShader(shader);
+        glow.setShader(shader);
+        pathsDirty = true;
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!running || widthPx <= 0 || shader == null || getWidth() == 0) return;
+        if (!running || widthPx <= 0 || getWidth() == 0) return;
+        if (shader == null) rebuildShader();
+        if (shader == null) return;
+
+        if (suspended) {
+            // 只用当前 shader 画一圈圆角描边，不采样 Squircle、不重建渐变。
+            fast.setShader(shader);
+            fast.setStrokeWidth(widthPx);
+            fast.setAlpha(255);
+            float inset = widthPx / 2f;
+            fastRect.set(inset, inset, getWidth() - inset, getHeight() - inset);
+            canvas.drawRoundRect(fastRect, radiusPx, radiusPx, fast);
+            return;
+        }
 
         long now = SystemClock.uptimeMillis();
         if (lastTick == 0) lastTick = now;
@@ -137,19 +181,38 @@ public class RgbBorderView extends View {
         matrix.setRotate(angle, getWidth() / 2f, getHeight() / 2f);
         shader.setLocalMatrix(matrix);
 
+        ensureRingPaths();
         // 用「外圈减内圈」的环，整条带子都在 View 里面，不靠裁剪。
         // 之前把描边中心压在边界上，外侧半圈被裁掉，左右两侧和圆角就会缺。
         // 辉光别太狠：原来 3 倍宽、alpha 70，亮色段光晕明显比暗色段厚，也跟着一起游
         if (glowOn) {
             glow.setAlpha(46);
-            canvas.drawPath(buildRing(ringGlow, widthPx * 2.4f), glow);
+            canvas.drawPath(ringGlow, glow);
         }
 
         core.setAlpha(255);
-        canvas.drawPath(buildRing(ringCore, widthPx), core);
+        canvas.drawPath(ringCore, core);
 
         lastFrame = now;
         postInvalidateDelayed(33);
+    }
+
+    /** 尺寸/圆角/线宽不变时复用 Path，避免每帧 4 次超椭圆采样。 */
+    private void ensureRingPaths() {
+        int w = getWidth(), h = getHeight();
+        if (!pathsDirty && cacheW == w && cacheH == h
+                && cacheRadius == radiusPx && cacheCoreWidth == widthPx
+                && cacheGlowWidth == widthPx * 2.4f) {
+            return;
+        }
+        buildRing(ringCore, widthPx);
+        buildRing(ringGlow, widthPx * 2.4f);
+        cacheW = w;
+        cacheH = h;
+        cacheRadius = radiusPx;
+        cacheCoreWidth = widthPx;
+        cacheGlowWidth = widthPx * 2.4f;
+        pathsDirty = false;
     }
 
     /** 外沿 = View 边界（圆角 r），内沿 = 向内缩 t（圆角 r-t）。 */

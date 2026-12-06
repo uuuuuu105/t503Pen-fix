@@ -195,6 +195,8 @@ public class FloatingService extends Service {
     private android.graphics.drawable.Drawable windowBgDrawable, islandBgDrawable;
     /** window 的圆角裁剪半径（px），保证气泡不会被画到圆角外面。 */
     private float windowClipRadiusPx;
+    /** 尺寸动画期间暂停窗口轮廓裁剪和 RGB 灯带，减少每帧 Path/SweepGradient 重建。 */
+    private boolean chromeSuspended;
     private View rowMusic;
     private FrameLayout musicSlot;
     private com.penfix.module.OverlayModule overlayMod;
@@ -249,6 +251,8 @@ public class FloatingService extends Service {
     /** 顶部中间触发带：以屏幕中线为中心的 32% 宽度。 */
     private static final float ISLAND_TRIGGER_FRAC = 0.16f;
     private android.animation.ValueAnimator snapAnim;
+    /** 展开/收起 body 的高度动画；重复点击时先取消旧的，避免两个动画抢窗口高度。 */
+    private android.animation.ValueAnimator bodyAnim;
     /** 松手后等待吸附的挂起任务；新触摸/离开顶部会取消。 */
     private Runnable pendingSnap;
     private int ballSize;
@@ -694,6 +698,34 @@ public class FloatingService extends Service {
             }
         });
         window.invalidateOutline();
+    }
+
+    private void setBackgroundFast(boolean fast) {
+        if (windowBgDrawable instanceof FrostedGlass) {
+            ((FrostedGlass) windowBgDrawable).setFast(fast);
+        }
+        if (islandBgDrawable instanceof FrostedGlass) {
+            ((FrostedGlass) islandBgDrawable).setFast(fast);
+        }
+    }
+
+    private void suspendWindowChrome(boolean suspend) {
+        if (window == null) return;
+        if (suspend) {
+            if (chromeSuspended) return;
+            chromeSuspended = true;
+            window.setClipToOutline(false);
+            setBackgroundFast(true);
+            if (rgbBorder != null) rgbBorder.setSuspended(true);
+        } else {
+            if (!chromeSuspended) return;
+            chromeSuspended = false;
+            window.setClipToOutline(true);
+            setBackgroundFast(false);
+            installWindowClip();
+            window.invalidateOutline();
+            if (rgbBorder != null) rgbBorder.setSuspended(false);
+        }
     }
 
     private void applyStyle() {
@@ -1247,6 +1279,7 @@ public class FloatingService extends Service {
                                    final int toW, final int toH, final int toY, final int toX,
                                    final boolean toIsland) {
         if (islandAnim != null) islandAnim.cancel();
+        suspendWindowChrome(true);
         final ViewGroup.LayoutParams wlp = window.getLayoutParams();
         final ViewGroup.LayoutParams ilp = islandBox != null ? islandBox.getLayoutParams() : null;
         islandAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
@@ -1279,6 +1312,7 @@ public class FloatingService extends Service {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
                 if (cancelled) return;
+                suspendWindowChrome(false);
                 if (toIsland) {
                     if (header != null) header.setVisibility(View.GONE);
                     if (body != null) body.setVisibility(View.GONE);
@@ -1374,7 +1408,7 @@ public class FloatingService extends Service {
         } catch (Exception ignored) {
         }
         if (islandMode && islandBubble != null) positionIslandBubble();
-        if (window != null) window.invalidateOutline();
+        if (window != null && !chromeSuspended) window.invalidateOutline();
     }
 
     // ---------------- 展开 / 收起：高度内卷 ----------------
@@ -1382,7 +1416,7 @@ public class FloatingService extends Service {
     private void setExpanded(final boolean on, boolean animate) {
         if (islandMode) return;
         if (on) cancelPendingSnap();
-        if (expanded == on && !animating) return;
+        if (expanded == on) return;
         expanded = on;
         applyMusicFold(!on);
         // 分离开启时，展开态有自己的宽度/圆角/不透明度；先换底再量 body。
@@ -1394,7 +1428,20 @@ public class FloatingService extends Service {
                     .start();
         }
 
+        if (bodyAnim != null) {
+            bodyAnim.cancel();
+            bodyAnim = null;
+        }
+        body.animate().cancel();
+
         final ViewGroup.LayoutParams blp = body.getLayoutParams();
+        if (animate) suspendWindowChrome(true);
+
+        // 展开前先把 body 压到 0 再显示，避免 setVisibility(VISIBLE) 先排出一帧全高。
+        if (on) {
+            blp.height = 0;
+            body.setLayoutParams(blp);
+        }
         body.setVisibility(View.VISIBLE);
         body.measure(View.MeasureSpec.makeMeasureSpec(
                         Math.max(dp(120), winWidthPx), View.MeasureSpec.EXACTLY),
@@ -1403,22 +1450,19 @@ public class FloatingService extends Service {
 
         if (!animate) {
             animating = false;
-            body.animate().cancel();
             blp.height = on ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
             body.setLayoutParams(blp);
             body.setVisibility(on ? View.VISIBLE : View.GONE);
+            suspendWindowChrome(false);
             relayout(on);
             return;
         }
 
         animating = true;
         final int from = on ? 0 : body.getHeight();
-        if (on) {
-            blp.height = 0;
-            body.setLayoutParams(blp);
-        }
         body.setAlpha(on ? 0f : 1f);
-        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(from, on ? target : 0);
+        final android.animation.ValueAnimator va =
+                android.animation.ValueAnimator.ofInt(from, on ? target : 0);
         va.setDuration(on ? 220 : 200);
         va.setInterpolator(new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f));
         va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
@@ -1426,6 +1470,9 @@ public class FloatingService extends Service {
             public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 blp.height = (Integer) a.getAnimatedValue();
                 body.setLayoutParams(blp);
+                // alpha 与高度共用一条时间线，避免两个动画器各自插值造成忽明忽暗。
+                float k = a.getAnimatedFraction();
+                body.setAlpha(on ? k : 1f - k);
                 // overlay 窗口不会自己跟着内容缩放，必须每帧把新高度交给 WindowManager
                 if (root != null && wm != null) {
                     try {
@@ -1436,8 +1483,18 @@ public class FloatingService extends Service {
             }
         });
         va.addListener(new android.animation.AnimatorListenerAdapter() {
+            boolean cancelled = false;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                cancelled = true;
+            }
+
             @Override
             public void onAnimationEnd(android.animation.Animator a) {
+                if (bodyAnim == a) bodyAnim = null;
+                // 被新一次点击取消时，窗口状态归新动画管，旧动画不能再写一遍终态。
+                if (cancelled) return;
                 if (on) {
                     blp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                     body.setLayoutParams(blp);
@@ -1448,11 +1505,12 @@ public class FloatingService extends Service {
                 }
                 body.setAlpha(1f);
                 animating = false;
+                suspendWindowChrome(false);
                 relayout(expanded);
             }
         });
+        bodyAnim = va;
         va.start();
-        body.animate().alpha(1f).setDuration(on ? 220 : 140).start();
     }
 
     // ---------------- 顶部滚动信息位 ----------------

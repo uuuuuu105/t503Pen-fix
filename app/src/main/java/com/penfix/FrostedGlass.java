@@ -28,6 +28,11 @@ public final class FrostedGlass extends Drawable {
     private float radius;
     private int tint = 0xF20E1319;
     private Bitmap grainTex;
+    /** 尺寸动画期间用普通圆角矩形，跳过每帧超椭圆采样。 */
+    private boolean fast;
+    private android.graphics.Path shapeCache;
+    private int cacheW = -1, cacheH = -1;
+    private float cacheRadius = -1f;
 
     public FrostedGlass(float density) {
         this.density = density;
@@ -55,6 +60,13 @@ public final class FrostedGlass extends Drawable {
         return this;
     }
 
+    public FrostedGlass setFast(boolean value) {
+        if (fast == value) return this;
+        fast = value;
+        invalidateSelf();
+        return this;
+    }
+
     /** 64×64 的随机透明噪点，平铺成细磨砂面。只生成一次。 */
     private void ensureGrain() {
         if (grainTex != null) return;
@@ -74,8 +86,19 @@ public final class FrostedGlass extends Drawable {
     @Override
     public void draw(Canvas cv) {
         box.set(getBounds());
-        android.graphics.Path shape = Squircle.path(box, radius);
         fill.setColor(tint);
+        if (fast) {
+            // 动画帧只走原生圆角矩形，避免每帧重建 112 段超椭圆 Path。
+            cv.drawRoundRect(box, radius, radius, fill);
+            ensureGrain();
+            cv.save();
+            cv.clipRect(box);
+            cv.drawRect(box, grain);
+            cv.restore();
+            cv.drawRoundRect(box, radius, radius, line);
+            return;
+        }
+        android.graphics.Path shape = shapePath();
         cv.drawPath(shape, fill);
 
         ensureGrain();
@@ -86,6 +109,19 @@ public final class FrostedGlass extends Drawable {
 
         // 只有一圈发丝线，没有内发光/斜面/色散——扁平的边界就靠这条线
         cv.drawPath(shape, line);
+    }
+
+    /** 尺寸/圆角没变时复用 Path，避免每次重绘都重新采样超椭圆。 */
+    private android.graphics.Path shapePath() {
+        int w = Math.round(box.width());
+        int h = Math.round(box.height());
+        if (shapeCache == null || cacheW != w || cacheH != h || cacheRadius != radius) {
+            shapeCache = Squircle.path(box, radius);
+            cacheW = w;
+            cacheH = h;
+            cacheRadius = radius;
+        }
+        return shapeCache;
     }
 
     @Override
