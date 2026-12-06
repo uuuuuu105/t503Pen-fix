@@ -390,15 +390,62 @@
                 android:textColor="@color/text_3"
                 android:textSize="12sp" />
 
+            <LinearLayout
+                android:id="@+id/cl_head"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/CardLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="更新公告" />
+
+                <TextView
+                    android:id="@+id/tv_cl_toggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_ghost"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="展开"
+                    android:textColor="@color/mint"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tv_changelog"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
                 android:lineSpacingExtra="4dp"
+                android:maxLines="3"
                 android:text="—"
                 android:textColor="@color/text_3"
                 android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_quit"
+                style="@style/GlassAction"
+                android:layout_marginTop="18dp"
+                android:text="完全退出 PenFix"
+                android:textColor="@color/err"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="3dp"
+                android:text="停止悬浮窗、键映射和播放器，并结束当前进程；下次打开需要重新启动悬浮窗。"
+                android:textColor="@color/text_3"
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

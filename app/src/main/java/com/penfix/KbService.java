@@ -150,6 +150,12 @@ public class KbService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // 用户「完全退出」后 wantRun=false。系统按 START_STICKY 重启时 intent 为 null，
+        // 不能默认走 ACTION_START 把键映射又拉起来。
+        if (intent == null && !KbConfig.wantRun(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         String action = intent == null ? ACTION_START : intent.getAction();
         if (ACTION_STOP.equals(action)) {
             KbConfig.setWantRun(this, false);

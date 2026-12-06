@@ -139,8 +139,8 @@ public class DesignCanvas extends View {
     }
 
     public void setDesign(int w, int h) {
-        dw = Math.max(120, w);
-        dh = Math.max(80, h);
+        dw = Math.max(1, w);
+        dh = Math.max(1, h);
         for (DesignNode n : nodes) {
             n.w = Math.min(n.w, dw);
             n.h = Math.min(n.h, dh);
@@ -744,19 +744,29 @@ public class DesignCanvas extends View {
         if (uri == null || uri.length() == 0) return null;
         if (images.containsKey(uri)) return images.get(uri);
         Bitmap b = null;
+        Uri u = Uri.parse(uri);
         try {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
-            InputStream in = getContext().getContentResolver().openInputStream(Uri.parse(uri));
-            BitmapFactory.decodeStream(in, null, o);
-            if (in != null) in.close();
-            int sample = 1;
-            while (o.outWidth / sample > 512 || o.outHeight / sample > 512) sample *= 2;
-            BitmapFactory.Options o2 = new BitmapFactory.Options();
-            o2.inSampleSize = sample;
-            in = getContext().getContentResolver().openInputStream(Uri.parse(uri));
-            b = BitmapFactory.decodeStream(in, null, o2);
-            if (in != null) in.close();
+            if ("res".equals(u.getScheme())) {
+                // 可移植的布局图片：res://df_map_db → drawable/df_map_db
+                String name = u.getHost();
+                if (name == null || name.length() == 0) name = u.getLastPathSegment();
+                int id = name == null ? 0 : getResources().getIdentifier(
+                        name, "drawable", getContext().getPackageName());
+                if (id != 0) b = BitmapFactory.decodeResource(getResources(), id);
+            } else {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                InputStream in = getContext().getContentResolver().openInputStream(u);
+                BitmapFactory.decodeStream(in, null, o);
+                if (in != null) in.close();
+                int sample = 1;
+                while (o.outWidth / sample > 512 || o.outHeight / sample > 512) sample *= 2;
+                BitmapFactory.Options o2 = new BitmapFactory.Options();
+                o2.inSampleSize = sample;
+                in = getContext().getContentResolver().openInputStream(u);
+                b = BitmapFactory.decodeStream(in, null, o2);
+                if (in != null) in.close();
+            }
         } catch (Exception ignored) {
         }
         images.put(uri, b);

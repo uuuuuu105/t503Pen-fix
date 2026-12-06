@@ -157,7 +157,6 @@ public class FloatingService extends Service {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getBoolean(P_ENABLED, false);
     }
-    public static final String P_BALL_IMG = "ball_img";
     public static final String P_SHOW_PENFIX = "float_show_penfix";
     public static final String P_SHOW_KB = "float_show_kb";
     public static final String P_SHOW_AREA = "float_show_area";
@@ -288,8 +287,15 @@ public class FloatingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        inst = this;
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        // 用户点过「完全退出」后 P_ENABLED 已置 false。若系统仍按粘性服务拉起，
+        // 这里直接收尾，绝不再 showOverlay。先 startForeground 满足 O+ 的时限要求。
+        if (!sp.getBoolean(P_ENABLED, false)) {
+            startForegroundSafe();
+            stopSelf();
+            return;
+        }
+        inst = this;
         device = sp.getString(KEY_DEVICE, "/dev/input/event17");
         timeoutSec = sp.getString(KEY_TIMEOUT, ScriptRunner.DEFAULT_TIMEOUT);
         ballSize = dp(54);
@@ -309,6 +315,10 @@ public class FloatingService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(P_ENABLED, false)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (intent != null) {
             String action = intent.getAction();
             if (ACTION_STOP.equals(action)) {
@@ -348,6 +358,10 @@ public class FloatingService extends Service {
     @Override
     public void onDestroy() {
         if (inst == this) inst = null;
+        try {
+            stopForeground(true);
+        } catch (Throwable ignored) {
+        }
         try {
             if (stateRx != null) unregisterReceiver(stateRx);
         } catch (Throwable ignored) {

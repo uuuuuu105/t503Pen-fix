@@ -45,7 +45,6 @@ public class MainActivity extends Activity {
     private View navSettings;
     private View navModule;
     private android.widget.Button btnFloat;
-    private static final int REQ_BALL_IMG = 71;
 
     private PenfixSection penfix;
     private KeyboardSection keyboard;
@@ -81,9 +80,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        View iconBtn = findViewById(R.id.btn_ball_icon);
-        if (iconBtn != null) bindBallIcon(iconBtn);
-
         penfix = new PenfixSection(this);
         if (panelPenfix != null) penfix.bind(panelPenfix);
 
@@ -98,6 +94,7 @@ public class MainActivity extends Activity {
 
         modules = new ModuleSection(this);
         if (panelModule != null) modules.bind(panelModule);
+        ensureBuiltinModules();
 
         navPenfix.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -140,6 +137,13 @@ public class MainActivity extends Activity {
             }
         });
 
+        // 平板：每个功能页由单列拆成左右双页（放在全部 bind 之后，卡片换父容器不影响 id 查找）
+        BookPages.apply(panelPenfix);
+        BookPages.apply(panelKeyboard);
+        BookPages.apply(panelArea);
+        BookPages.apply(panelSettings);
+        BookPages.apply(panelModule);
+
         select(sp.getInt("nav_tab", PENFIX));
         // 放在所有 bind 之后：动态创建的槽位、按钮才能一起被着色
         Theme.apply(this);
@@ -178,6 +182,8 @@ public class MainActivity extends Activity {
                 .setNeutralButton("完整更新记录", new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface d, int w) {
+                        // 「完整更新记录」= 跳到设置页并直接展开更新公告
+                        if (settings != null) settings.setChangelogOpen(true);
                         select(SETTINGS);
                     }
                 })
@@ -215,35 +221,9 @@ public class MainActivity extends Activity {
                     .setDuration(200)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator())
                     .start();
+            // 页面内容可能在不可见时变过高度，显示后重新均分左右页。
+            if (shown.getTag() instanceof BookPages) ((BookPages) shown.getTag()).postRebalance();
         }
-    }
-
-    static final String BALL_FILE = "ball_img.png";
-
-    /** 换图标：点按选图，长按恢复默认。布局缺这个按钮时整段跳过，不影响启动。 */
-    private void bindBallIcon(View v) {
-        v.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View x) {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("image/*");
-                try {
-                    startActivityForResult(i, REQ_BALL_IMG);
-                } catch (Exception e) {
-                    toast("没有可用的图片选择器");
-                }
-            }
-        });
-        v.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View x) {
-                new java.io.File(getFilesDir(), BALL_FILE).delete();
-                sp.edit().putBoolean(FloatingService.P_BALL_IMG, false).apply();
-                toast("已恢复默认图标");
-                return true;
-            }
-        });
     }
 
     @Override
@@ -251,20 +231,6 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (settings != null) settings.onActivityResult(req, res, data);
         if (modules != null) modules.onActivityResult(req, res, data);
-        if (req != REQ_BALL_IMG || res != RESULT_OK || data == null || data.getData() == null) return;
-        try {
-            java.io.InputStream in = getContentResolver().openInputStream(data.getData());
-            java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(getFilesDir(), BALL_FILE));
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            out.close();
-            in.close();
-            sp.edit().putBoolean(FloatingService.P_BALL_IMG, true).apply();
-            toast("圆钮图标已更换，长按「图标」可恢复默认");
-        } catch (Exception e) {
-            toast("读取图片失败：" + e.getMessage());
-        }
     }
 
     private int dp(float v) {
@@ -491,6 +457,24 @@ public class MainActivity extends Activity {
         if (modules != null) modules.refreshInstalled();
         Toast.makeText(this, "开发者模式已开启", Toast.LENGTH_SHORT).show();
         installDevModule();
+    }
+
+    /** 应用生成 / 构建排障 / 网易云登录这三个模块随 APK 分发，启动后在后台装进模块页。 */
+    private void ensureBuiltinModules() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final int n = com.penfix.BuiltinModules.ensure(MainActivity.this);
+                if (n > 0) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (modules != null) modules.refreshInstalled();
+                        }
+                    });
+                }
+            }
+        }, "penfix-builtin-modules").start();
     }
 
     /** 开发者模块内置在 APK assets 里，本地安装，不走公开仓库。 */

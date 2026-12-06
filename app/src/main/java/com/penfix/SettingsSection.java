@@ -1,6 +1,7 @@
 package com.penfix;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.SharedPreferences;
@@ -10,6 +11,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.net.Uri;
+import android.os.Process;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -28,6 +30,12 @@ public class SettingsSection {
 
     public static final int REQ_BG = 72;
     static final String BG_FILE = "win_bg.png";
+    /** 更新公告是否展开；默认折叠，只露最近三条。 */
+    static final String P_CL_OPEN = "changelog_open";
+    private static final int CL_COLLAPSED_LINES = 3;
+
+    private TextView tvChangelog;
+    private TextView tvClToggle;
 
     private static final int[] PRESET = FloatingService.PRESETS;
     private static final String[] PRESET_NAME = FloatingService.PRESET_NAMES;
@@ -172,7 +180,128 @@ public class SettingsSection {
                 UpdateChecker.check(act, upState);
             }
         });
-        ((TextView) root.findViewById(R.id.tv_changelog)).setText(Changelog.all());
+        bindChangelog(root);
+
+        bindQuit(root);
+    }
+
+    /** 更新公告默认折叠成三行，点标题行的按钮或公告本身展开 / 收起，状态记住。 */
+    private void bindChangelog(View root) {
+        tvChangelog = (TextView) root.findViewById(R.id.tv_changelog);
+        tvClToggle = (TextView) root.findViewById(R.id.tv_cl_toggle);
+        if (tvChangelog == null || tvClToggle == null) return;
+        tvChangelog.setText(Changelog.all());
+        // 日间底色下薄荷绿对比度不够，按钮字色按主题取强调色。
+        tvClToggle.setTextColor(Theme.accent(act));
+        View.OnClickListener l = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                setChangelogOpen(!sp.getBoolean(P_CL_OPEN, false));
+            }
+        };
+        tvClToggle.setOnClickListener(l);
+        tvChangelog.setOnClickListener(l);
+        applyChangelogState();
+    }
+
+    /** @param open true 展开；写盘并刷新，设置页未绑定时只记状态。 */
+    public void setChangelogOpen(boolean open) {
+        sp.edit().putBoolean(P_CL_OPEN, open).apply();
+        if (tvChangelog != null) applyChangelogState();
+    }
+
+    private void applyChangelogState() {
+        boolean open = sp.getBoolean(P_CL_OPEN, false);
+        tvChangelog.setMaxLines(open ? Integer.MAX_VALUE : CL_COLLAPSED_LINES);
+        tvClToggle.setText(open ? "收起" : "展开");
+    }
+
+    /** 设置页最底部的兜底退出：停掉所有常驻服务，再用 root force-stop 清进程。 */
+    private void bindQuit(View root) {
+        View btn = root.findViewById(R.id.btn_quit);
+        if (btn == null) return;
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmQuit();
+            }
+        });
+    }
+
+    private void confirmQuit() {
+        new AlertDialog.Builder(act)
+                .setTitle("完全退出 PenFix")
+                .setMessage("会停止悬浮窗、键映射和播放器，并结束当前进程。下次打开需要重新启动悬浮窗。")
+                .setPositiveButton("完全退出", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        quitCompletely();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void quitCompletely() {
+        final String pkg = act.getPackageName();
+
+        // 先关总开关：即使系统稍后重启服务，onCreate/onStartCommand 也会直接收尾。
+        sp.edit().putBoolean(FloatingService.P_ENABLED, false).apply();
+        KbConfig.setWantRun(act, false);
+        try {
+            Player.stop(act);
+        } catch (Throwable ignored) {
+        }
+
+        // 通知已在跑的服务收尾；stopService 负责兜底移除 overlay / 前台通知。
+        try {
+            Intent fs = new Intent(act, FloatingService.class);
+            fs.setAction(FloatingService.ACTION_STOP);
+            act.startService(fs);
+        } catch (Throwable ignored) {
+        }
+        act.stopService(new Intent(act, FloatingService.class));
+
+        try {
+            Intent kb = new Intent(act, KbService.class);
+            kb.setAction(KbService.ACTION_STOP);
+            act.startService(kb);
+        } catch (Throwable ignored) {
+        }
+        act.stopService(new Intent(act, KbService.class));
+        act.stopService(new Intent(act, PlayerService.class));
+
+        // 先把最近任务里的卡片移除；root force-stop 只负责杀进程，不保证清任务栈。
+        try {
+            act.finishAndRemoveTask();
+        } catch (Throwable ignored) {
+        }
+
+        toast("正在完全退出…");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                // root 下用 am force-stop 走系统级清理，连带取消粘性重启；
+                // 没有 root 或命令失败时，退回结束自身进程。
+                try {
+                    if (RootShell.hasRoot()) {
+                        RootShell.exec("am force-stop " + pkg, 8000);
+                    }
+                } catch (Throwable ignored) {
+                }
+                act.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            act.finishAndRemoveTask();
+                        } catch (Throwable ignored) {
+                        }
+                        Process.killProcess(Process.myPid());
+                    }
+                });
+            }
+        }).start();
     }
 
     private void bindFloatingParams(View root) {

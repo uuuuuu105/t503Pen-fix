@@ -32,8 +32,10 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -52,6 +54,7 @@ public class UiDesignActivity extends Activity {
     private static final String PREFS = "penfix_ui_design";
     private static final String KEY_DRAFT = "draft";
     private static final int REQ_IMAGE = 901;
+    private static final int REQ_JSON = 902;
 
     private DesignCanvas canvas;
     private LinearLayout propPanel;
@@ -139,7 +142,7 @@ public class UiDesignActivity extends Activity {
         titles.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("拖控件排版 · 导出 PNG 发我照做");
+        subtitle.setText("拖控件排版 · 导入/导出 JSON · 导出 PNG");
         subtitle.setTextSize(10);
         subtitle.setTextColor(Theme.sub(this));
         titles.addView(subtitle);
@@ -197,6 +200,13 @@ public class UiDesignActivity extends Activity {
             @Override
             public void onClick(View v) {
                 showTemplateDialog();
+            }
+        }));
+
+        actionRow.addView(action("导入", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showImportDialog();
             }
         }));
 
@@ -860,12 +870,14 @@ public class UiDesignActivity extends Activity {
 
     private void showSizeDialog() {
         final String[] items = {"320 × 176  播放器", "300 × 172  状态", "300 × 188  弹窗",
-                "320 × 96  列表行", "320 × 248  设置面板", "360 × 240  大面板", "自定义…"};
+                "320 × 96  列表行", "320 × 248  设置面板", "360 × 240  大面板",
+                "360 × 1640  三角洲整页", "1080 × 2400  手机整屏", "自定义…"};
         listDialog("画布尺寸", items, new Pick() {
             @Override
             public void onPick(int i) {
-                if (i < 6) {
-                    int[][] s = {{320, 176}, {300, 172}, {300, 188}, {320, 96}, {320, 248}, {360, 240}};
+                if (i < 8) {
+                    int[][] s = {{320, 176}, {300, 172}, {300, 188}, {320, 96}, {320, 248},
+                            {360, 240}, {360, 1640}, {1080, 2400}};
                     pushUndo();
                     canvas.setDesign(s[i][0], s[i][1]);
                     canvas.invalidate();
@@ -873,7 +885,7 @@ public class UiDesignActivity extends Activity {
                 } else {
                     final EditText et = field(canvas.designW() + "x" + canvas.designH());
                     et.setInputType(InputType.TYPE_CLASS_TEXT);
-                    AlertDialog d = dialog("输入 宽x高").setView(pad(et))
+                    AlertDialog d = dialog("输入 宽x高（无上限）").setView(pad(et))
                             .setPositiveButton("确定", new android.content.DialogInterface.OnClickListener() {
                                 @Override
                                 public void onClick(android.content.DialogInterface di, int w) {
@@ -881,12 +893,13 @@ public class UiDesignActivity extends Activity {
                                     try {
                                         int ww = Integer.parseInt(p[0].trim());
                                         int hh = Integer.parseInt(p[1].trim());
+                                        if (ww < 1 || hh < 1) throw new NumberFormatException();
                                         pushUndo();
-                                        canvas.setDesign(Math.max(120, Math.min(720, ww)),
-                                                Math.max(80, Math.min(720, hh)));
+                                        canvas.setDesign(ww, hh);
                                         canvas.invalidate();
                                         scheduleSave();
                                     } catch (Exception ignored) {
+                                        toast("尺寸格式不对，要 宽x高 两个正整数");
                                     }
                                 }
                             }).setNegativeButton("取消", null).create();
@@ -925,6 +938,17 @@ public class UiDesignActivity extends Activity {
                 canvas.invalidate();
                 scheduleSave();
                 refreshProps();
+            }
+        } else if (req == REQ_JSON && res == RESULT_OK && data != null && data.getData() != null) {
+            Uri u = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {
+            }
+            try {
+                receiveImport(readText(u), "文件");
+            } catch (Exception e) {
+                toast("读取 JSON 失败：" + e.getMessage());
             }
         }
     }
@@ -974,7 +998,7 @@ public class UiDesignActivity extends Activity {
         }
     }
 
-    private void restore(String s) {
+    private boolean restore(String s) {
         try {
             JSONObject o = new JSONObject(s);
             loading = true;
@@ -988,8 +1012,10 @@ public class UiDesignActivity extends Activity {
             loading = false;
             refreshProps();
             scheduleSave();
+            return true;
         } catch (Exception ignored) {
             loading = false;
+            return false;
         }
     }
 
@@ -1034,6 +1060,127 @@ public class UiDesignActivity extends Activity {
                 }
             }
         });
+    }
+
+    // ---------------- 导入 ----------------
+
+    private void showImportDialog() {
+        final String[] items = {"从剪贴板导入 JSON", "从文件导入 JSON"};
+        listDialog("导入布局", items, new Pick() {
+            @Override
+            public void onPick(int i) {
+                if (i == 0) importFromClipboard();
+                else pickJsonFile();
+            }
+        });
+    }
+
+    private void importFromClipboard() {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null
+                || cm.getPrimaryClip().getItemCount() == 0) {
+            toast("剪贴板里没有内容");
+            return;
+        }
+        CharSequence text = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+        if (text == null || text.toString().trim().length() == 0) {
+            toast("剪贴板里没有文本");
+            return;
+        }
+        receiveImport(text.toString(), "剪贴板");
+    }
+
+    private void pickJsonFile() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "application/json", "text/plain", "application/octet-stream"});
+        try {
+            startActivityForResult(i, REQ_JSON);
+        } catch (Exception e) {
+            toast("没有可用的文件选择器");
+        }
+    }
+
+    private String readText(Uri u) throws Exception {
+        InputStream in = getContentResolver().openInputStream(u);
+        if (in == null) throw new Exception("打不开文件");
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+                if (out.size() > 4 * 1024 * 1024) throw new Exception("文件太大");
+            }
+            return new String(out.toByteArray(), "UTF-8");
+        } finally {
+            in.close();
+        }
+    }
+
+    private String cleanJson(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        if (s.startsWith("```")) {
+            int nl = s.indexOf('\n');
+            if (nl > 0) s = s.substring(nl + 1);
+            if (s.endsWith("```")) s = s.substring(0, s.length() - 3);
+            s = s.trim();
+        }
+        int a = s.indexOf('{');
+        int b = s.lastIndexOf('}');
+        if (a < 0 || b <= a) return null;
+        return s.substring(a, b + 1);
+    }
+
+    private JSONObject parseLayout(String raw) {
+        String s = cleanJson(raw);
+        if (s == null) return null;
+        try {
+            JSONObject o = new JSONObject(s);
+            if (o.optInt("w", 0) < 1 || o.optInt("h", 0) < 1) return null;
+            if (o.optJSONArray("nodes") == null) return null;
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void receiveImport(String raw, String source) {
+        final JSONObject o = parseLayout(raw);
+        final String json = cleanJson(raw);
+        if (o == null || json == null) {
+            toast("JSON 格式不对：需要 w、h、nodes");
+            return;
+        }
+        if (canvas.nodes().isEmpty()) {
+            applyImport(json, o, source);
+            return;
+        }
+        AlertDialog d = dialog("导入布局")
+                .setMessage("会替换当前画布上的全部控件，导入后可用「撤销」恢复。")
+                .setPositiveButton("导入", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface di, int w) {
+                        applyImport(json, o, source);
+                    }
+                }).setNegativeButton("取消", null).create();
+        style(d);
+        d.show();
+    }
+
+    private void applyImport(String json, JSONObject o, String source) {
+        pushUndo();
+        if (!restore(json)) {
+            toast("导入失败：布局数据无法解析");
+            return;
+        }
+        int count = o.optJSONArray("nodes") == null ? 0 : o.optJSONArray("nodes").length();
+        hintView.setText("已从" + source + "导入 · " + canvas.designW() + "×" + canvas.designH()
+                + " · " + count + " 个控件");
+        refreshProps();
+        scheduleSave();
     }
 
     private void exportImage(final boolean share) {
@@ -1105,7 +1252,7 @@ public class UiDesignActivity extends Activity {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("PenFix design", s));
-            toast("布局 JSON 已复制，可直接粘给我");
+            toast("布局 JSON 已复制，可从「导入」粘贴回来");
         }
     }
 
