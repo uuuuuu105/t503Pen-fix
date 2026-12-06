@@ -28,8 +28,6 @@ public final class FrostedGlass extends Drawable {
     private float radius;
     private int tint = 0xF20E1319;
     private Bitmap grainTex;
-    /** 尺寸动画期间用普通圆角矩形，跳过每帧超椭圆采样。 */
-    private boolean fast;
     private android.graphics.Path shapeCache;
     private int cacheW = -1, cacheH = -1;
     private float cacheRadius = -1f;
@@ -60,13 +58,6 @@ public final class FrostedGlass extends Drawable {
         return this;
     }
 
-    public FrostedGlass setFast(boolean value) {
-        if (fast == value) return this;
-        fast = value;
-        invalidateSelf();
-        return this;
-    }
-
     /** 64×64 的随机透明噪点，平铺成细磨砂面。只生成一次。 */
     private void ensureGrain() {
         if (grainTex != null) return;
@@ -87,17 +78,6 @@ public final class FrostedGlass extends Drawable {
     public void draw(Canvas cv) {
         box.set(getBounds());
         fill.setColor(tint);
-        if (fast) {
-            // 动画帧只走原生圆角矩形，避免每帧重建 112 段超椭圆 Path。
-            cv.drawRoundRect(box, radius, radius, fill);
-            ensureGrain();
-            cv.save();
-            cv.clipRect(box);
-            cv.drawRect(box, grain);
-            cv.restore();
-            cv.drawRoundRect(box, radius, radius, line);
-            return;
-        }
         android.graphics.Path shape = shapePath();
         cv.drawPath(shape, fill);
 

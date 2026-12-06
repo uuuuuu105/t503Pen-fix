@@ -700,28 +700,18 @@ public class FloatingService extends Service {
         window.invalidateOutline();
     }
 
-    private void setBackgroundFast(boolean fast) {
-        if (windowBgDrawable instanceof FrostedGlass) {
-            ((FrostedGlass) windowBgDrawable).setFast(fast);
-        }
-        if (islandBgDrawable instanceof FrostedGlass) {
-            ((FrostedGlass) islandBgDrawable).setFast(fast);
-        }
-    }
 
     private void suspendWindowChrome(boolean suspend) {
         if (window == null) return;
         if (suspend) {
             if (chromeSuspended) return;
             chromeSuspended = true;
-            window.setClipToOutline(false);
-            setBackgroundFast(true);
+            // 只暂停灯带逐帧重绘，窗口轮廓必须保持开启：
+            // 收起态只有 40dp 高，关掉 clip 会让底板直角和子视图方角直接露出来。
             if (rgbBorder != null) rgbBorder.setSuspended(true);
         } else {
             if (!chromeSuspended) return;
             chromeSuspended = false;
-            window.setClipToOutline(true);
-            setBackgroundFast(false);
             installWindowClip();
             window.invalidateOutline();
             if (rgbBorder != null) rgbBorder.setSuspended(false);

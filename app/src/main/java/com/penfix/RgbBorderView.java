@@ -166,7 +166,9 @@ public class RgbBorderView extends View {
             fast.setAlpha(255);
             float inset = widthPx / 2f;
             fastRect.set(inset, inset, getWidth() - inset, getHeight() - inset);
-            canvas.drawRoundRect(fastRect, radiusPx, radiusPx, fast);
+            float rr = Math.min(radiusPx,
+                    Math.min(fastRect.width(), fastRect.height()) / 2f);
+            canvas.drawRoundRect(fastRect, rr, rr, fast);
             return;
         }
 
