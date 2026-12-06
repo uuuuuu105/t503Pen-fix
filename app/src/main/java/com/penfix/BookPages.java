@@ -65,8 +65,14 @@ final class BookPages {
 
         left = column();
         right = column();
+        // 动态创建的双页容器没有 XML 背景；整页显式铺当前主题的窗口渐变，
+        // 否则某些 ROM 的默认底色会透出黑色，日间模式也不跟着变。
+        panel.setBackground(Theme.pageBackground(panel.getContext()));
         LinearLayout row = new LinearLayout(panel.getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBackgroundColor(0x00000000);
+        left.setBackgroundColor(0x00000000);
+        right.setBackgroundColor(0x00000000);
         row.addView(left, columnLp());
         row.addView(right, columnLp());
         panel.addView(row, new ScrollView.LayoutParams(

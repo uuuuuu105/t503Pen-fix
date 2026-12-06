@@ -98,6 +98,15 @@ public final class Theme {
     }
 
     /** 幽灵按钮底：夜/日两套实色，避免 setBackgroundResource 把着色结果盖回去。 */
+    /** 双页容器的底色：跟当前主题的窗口渐变同一组颜色，避免动态容器露出黑底。 */
+    public static GradientDrawable pageBackground(Context c) {
+        int i = id(c);
+        int[] set = (dark(c) ? NIGHT : DAY)[i];
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{set[0], set[1]});
+        return g;
+    }
+
     public static GradientDrawable ghost(Context c, int radiusDp) {
         boolean dark = dark(c);
         GradientDrawable g = new GradientDrawable();
