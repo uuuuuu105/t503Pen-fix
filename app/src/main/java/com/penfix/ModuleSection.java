@@ -264,7 +264,7 @@ public class ModuleSection {
         return card;
     }
 
-    /** 开发者模式：新旧岛动画切换；65 交叉淡化作为保留方案。 */
+    /** 开发者模式：三种岛动画（点弹出 / 交叉淡化 / 兼容）。 */
     private View devCapsuleCard() {
         LinearLayout card = card();
         LinearLayout head = new LinearLayout(act);
@@ -290,35 +290,54 @@ public class ModuleSection {
         card.addView(head);
 
         TextView sub = new TextView(act);
-        sub.setText("默认先把面板收成顶部一个点，再从点弹出；开启后保留 3.16.65 的 header/island 交叉淡化。");
+        sub.setText("点弹出：收起成点、再从点弹出；交叉淡化：header/岛双向淡化（3.16.65）；兼容：收起成点，展开时交叉淡化。");
         sub.setTextSize(11);
         sub.setTextColor(Theme.sub(act));
         sub.setPadding(0, dp(6), 0, 0);
         card.addView(sub);
 
-        final boolean[] legacy = {sp.getBoolean(FloatingService.P_ISLAND_ANIM_LEGACY_65, false)};
-        final Button sw = ghost(legacy[0] ? "当前：65 交叉淡化" : "当前：点弹出");
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
-        lp.topMargin = dp(10);
-        sw.setLayoutParams(lp);
-        sw.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                legacy[0] = !legacy[0];
-                sp.edit().putBoolean(FloatingService.P_ISLAND_ANIM_LEGACY_65, legacy[0]).apply();
-                sw.setText(legacy[0] ? "当前：65 交叉淡化" : "当前：点弹出");
-                sw.setTextColor(legacy[0] ? Theme.accent(act) : Theme.sub(act));
-                state(legacy[0] ? "已保留 65 交叉淡化胶囊" : "已切到顶部收成点后弹出");
-            }
-        });
-        card.addView(sw);
+        final int[] mode = {FloatingService.islandAnimMode(act)};
+        final String[] names = {"点弹出", "交叉淡化", "兼容"};
+        final String[] tips = {
+                "已切到点弹出：收起成点，再从点弹出",
+                "已切到交叉淡化：3.16.65 的 header/岛双向淡化",
+                "已切到兼容：收起成点，展开时交叉淡化"};
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(10);
+        row.setLayoutParams(rlp);
+
+        final Button[] btns = new Button[3];
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            final Button b = ghost(names[i]);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, dp(38), 1f);
+            if (i > 0) blp.leftMargin = dp(8);
+            b.setLayoutParams(blp);
+            b.setPadding(0, 0, 0, 0);
+            b.setTextColor(i == mode[0] ? Theme.accent(act) : Theme.sub(act));
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    mode[0] = idx;
+                    FloatingService.setIslandAnimMode(act, idx);
+                    for (int k = 0; k < btns.length; k++) {
+                        btns[k].setTextColor(k == idx ? Theme.accent(act) : Theme.sub(act));
+                    }
+                    state(tips[idx]);
+                }
+            });
+            btns[i] = b;
+            row.addView(b);
+        }
+        card.addView(row);
 
         Theme.applyTo(card);
         title.setTextColor(Theme.text(act));
         sub.setTextColor(Theme.sub(act));
         tag.setTextColor(Theme.accent(act));
-        sw.setTextColor(legacy[0] ? Theme.accent(act) : Theme.sub(act));
         return card;
     }
 

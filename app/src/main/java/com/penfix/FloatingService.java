@@ -158,11 +158,48 @@ public class FloatingService extends Service {
                 .getBoolean(P_ENABLED, false);
     }
 
-    /** 开发者开关：开启后保留 3.16.65 的 header/island 交叉淡化；默认走顶部收成点再弹出。 */
-    public static boolean legacyIslandAnim(Context c) {
-        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(P_ISLAND_ANIM_LEGACY_65, false);
+    /** 岛动画模式：0 点弹出（双向收点/弹点）、1 交叉淡化（双向）、2 兼容（收起点 + 展开淡化）。 */
+    public static final int ANIM_POINT = 0;
+    public static final int ANIM_FADE = 1;
+    public static final int ANIM_MIXED = 2;
+
+    public static int islandAnimMode(Context c) {
+        android.content.SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (sp.contains(P_ISLAND_ANIM_MODE)) {
+            int v = sp.getInt(P_ISLAND_ANIM_MODE, ANIM_POINT);
+            return (v >= ANIM_POINT && v <= ANIM_MIXED) ? v : ANIM_POINT;
+        }
+        // 老版本只有布尔开关，true 等价于「交叉淡化」
+        if (sp.getBoolean(P_ISLAND_ANIM_LEGACY_65, false)) {
+            sp.edit().putInt(P_ISLAND_ANIM_MODE, ANIM_FADE).apply();
+            return ANIM_FADE;
+        }
+        return ANIM_POINT;
     }
+
+    public static void setIslandAnimMode(Context c, int mode) {
+        if (mode < ANIM_POINT || mode > ANIM_MIXED) mode = ANIM_POINT;
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putInt(P_ISLAND_ANIM_MODE, mode).apply();
+    }
+
+    /** 进岛（悬浮窗收起成岛）是否走交叉淡化。兼容模式这里是收成点。 */
+    private boolean fadeOnEnter() {
+        return islandAnimMode(this) == ANIM_FADE;
+    }
+
+    /** 出岛（岛展开成悬浮窗）是否走交叉淡化。兼容模式这里是交叉淡化。 */
+    private boolean fadeOnExit() {
+        int m = islandAnimMode(this);
+        return m == ANIM_FADE || m == ANIM_MIXED;
+    }
+
+    /** 旧接口：等价于「当前的进出岛都走交叉淡化」，仅供老代码引用。 */
+    public static boolean legacyIslandAnim(Context c) {
+        return islandAnimMode(c) == ANIM_FADE;
+    }
+
+    public static final String P_ISLAND_ANIM_MODE = "island_anim_mode";
     public static final String P_ISLAND_ANIM_LEGACY_65 = "island_anim_legacy_65";
     public static final String P_SHOW_PENFIX = "float_show_penfix";
     public static final String P_SHOW_KB = "float_show_kb";
@@ -1156,9 +1193,9 @@ public class FloatingService extends Service {
         va.start();
     }
 
-    /** 动画分发：开发者保留 65 交叉淡化，默认新点弹出。 */
+    /** 动画分发：点弹出 / 交叉淡化 / 兼容（收起点、展开淡化）。 */
     private void enterIsland() {
-        if (legacyIslandAnim(this)) {
+        if (fadeOnEnter()) {
             enterIslandLegacy();
         } else {
             enterIslandPoint();
@@ -1230,7 +1267,7 @@ public class FloatingService extends Service {
 
     /** 退出动画分发。 */
     private void exitIslandToWindow() {
-        if (legacyIslandAnim(this)) {
+        if (fadeOnExit()) {
             exitIslandLegacy();
         } else {
             exitIslandPoint();
