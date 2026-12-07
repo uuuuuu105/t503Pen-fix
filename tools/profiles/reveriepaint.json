@@ -1,0 +1,18 @@
+{
+  "name": "reveriepaint",
+  "note": "坐标必须自己量：开开发者选项的指针位置，点住控件读 x,y。所有值都是设备物理像素。",
+  "verify_rect": [40, 120, 56, 56],
+  "steps": [
+    {"tap": [72, 148]},
+    {"wait": 450},
+    {"tap": [520, 860]},
+    {"wait": 250},
+    {"key": "MOVE_END"},
+    {"del": 12},
+    {"text": "{hex}"},
+    {"wait": 150},
+    {"key": "ENTER"},
+    {"wait": 350},
+    {"key": "BACK"}
+  ]
+}

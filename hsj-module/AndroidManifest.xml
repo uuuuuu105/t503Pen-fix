@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.penfix.hsjcolor"
+    android:versionCode="4"
+    android:versionName="2.2">
+
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33" />
+
+    <application
+        android:label="HSJ 画笔颜色"
+        android:allowBackup="false"
+        android:hasCode="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:label="HSJ 画笔颜色"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription"
+            android:value="画世界Pro 画笔颜色读写：绘制层 Paint 覆盖 + 对象图字段扫描" />
+        <meta-data android:name="xposedminversion" android:value="54" />
+    </application>
+</manifest>

@@ -22,8 +22,12 @@ local.properties
 modules_dist/
 build_module/
 
-# 历史版本资源是功能数据，不是发布安装包
-!app/src/main/assets/history/
-!app/src/main/assets/history/*.apk
-!app/src/main/assets/container/
-!app/src/main/assets/container/*.apk
+# 本地产物：源码包 / 预览图 / 临时文件
+*-source.zip
+preview/
+tbusy
+
+# 构建中间产物 / Python 缓存
+builtin_modules/
+__pycache__/
+*.pyc

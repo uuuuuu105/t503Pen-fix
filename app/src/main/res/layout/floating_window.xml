@@ -12,73 +12,10 @@
         android:orientation="vertical"
         android:background="@drawable/bg_window">
 
-        <!-- 贴顶吸附后的灵动岛：小胶囊，整块点击回到普通悬浮窗 -->
-        <LinearLayout
-            android:id="@+id/island"
+        <FrameLayout
+            android:id="@+id/top_stack"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:visibility="gone"
-            android:clickable="true"
-            android:focusable="true">
-
-            <View
-                android:id="@+id/island_dot"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/zz_island_dot" />
-
-            <FrameLayout
-                android:id="@+id/island_content"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
-
-                <LinearLayout
-                    android:id="@+id/island_rest"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:id="@+id/island_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="PenFix"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text" />
-
-                    <TextView
-                        android:id="@+id/island_time"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="end"
-                        android:text="--:--"
-                        android:textSize="12sp"
-                        android:textColor="@color/text_2" />
-                </LinearLayout>
-
-                <!-- 通知 / 歌词共用同一条岛内滚动位：一行、超长省略，换内容时向上滚出 -->
-                <TextView
-                    android:id="@+id/island_ticker"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center_vertical"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:textSize="11sp"
-                    android:textColor="@color/text"
-                    android:visibility="gone" />
-            </FrameLayout>
-        </LinearLayout>
+            android:layout_height="wrap_content">
 
         <FrameLayout
             android:id="@+id/header"
@@ -265,6 +202,90 @@
                     android:layout_gravity="center"
                     android:src="@drawable/ic_chev_down" />
             </FrameLayout>
+        </FrameLayout>
+
+        <!-- 贴顶吸附后的灵动岛：小胶囊，整块点击回到普通悬浮窗 -->
+        <LinearLayout
+            android:id="@+id/island"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_gravity="top"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:visibility="gone"
+            android:clickable="true"
+            android:focusable="true">
+
+            <View
+                android:id="@+id/island_dot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/zz_island_dot" />
+
+            <FrameLayout
+                android:id="@+id/island_content"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:id="@+id/island_rest"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/island_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="PenFix"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:id="@+id/island_time"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:text="--:--"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_2" />
+                </LinearLayout>
+
+                <!-- 通知 / 歌词共用同一条岛内滚动位：一行、超长省略，换内容时向上滚出 -->
+                <TextView
+                    android:id="@+id/island_ticker"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:textSize="11sp"
+                    android:textColor="@color/text"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
+
+            <TextView
+                android:id="@+id/dock_time"
+                android:layout_width="wrap_content"
+                android:layout_height="18dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="11dp"
+                android:layout_marginEnd="64dp"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:text="--:--"
+                android:textSize="12sp"
+                android:textColor="@color/text_3"
+                android:visibility="gone" />
         </FrameLayout>
 
         <LinearLayout

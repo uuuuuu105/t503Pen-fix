@@ -29,6 +29,8 @@ public class KbService extends Service {
 
     public static final String ACTION_START = "com.penfix.kb.START";
     public static final String ACTION_STOP = "com.penfix.kb.STOP";
+    /** 只重载 fixkey，不停服务（改设置后用） */
+    public static final String ACTION_RELOAD = "com.penfix.kb.RELOAD";
 
     private static volatile boolean running = false;
     /** 抓键期间挂起巡检，否则 2.5s 后守护进程又起来把设备独占回去。 */
@@ -157,6 +159,14 @@ public class KbService extends Service {
             return START_NOT_STICKY;
         }
         String action = intent == null ? ACTION_START : intent.getAction();
+        if (ACTION_RELOAD.equals(action)) {
+            KbConfig.setWantRun(this, true);
+            startForegroundSafe();
+            appendLog("→ 设置变更，重载映射");
+            status = "重载中";
+            restartFix();
+            return START_STICKY;
+        }
         if (ACTION_STOP.equals(action)) {
             KbConfig.setWantRun(this, false);
             status = "已停止";
@@ -305,7 +315,7 @@ public class KbService extends Service {
         }
         try {
             stopFix();
-            runner.start(this, devs, mr.map, new KeyboardFixRunner.Log() {
+            runner.start(this, devs, mr.map, KbConfig.grabPower(this), new KeyboardFixRunner.Log() {
                 @Override
                 public void onLine(String line) {
                     appendLog(line);

@@ -14,6 +14,7 @@ public final class KbConfig {
     public static final String PREF_DEVICE_OLD = "kb_device";
     public static final String PREF_WANT = "kb_want_run";     // 期望常驻（用于重连后自动恢复）
     public static final String PREF_SHOW_BALL = "kb_show_ball";
+    public static final String PREF_GRAB_POWER = "kb_grab_power";  // 是否连含电源键的设备也独占
 
     private KbConfig() {
     }
@@ -44,6 +45,18 @@ public final class KbConfig {
 
     public static boolean showInBall(Context c) {
         return sp(c).getBoolean(PREF_SHOW_BALL, false);
+    }
+
+    /**
+     * 是否连「带电源键的设备」也强行独占。
+     * 默认 false：这类设备走旁路（不独占），电源短按/长按都保持系统原生行为。
+     */
+    public static boolean grabPower(Context c) {
+        return sp(c).getBoolean(PREF_GRAB_POWER, false);
+    }
+
+    public static void setGrabPower(Context c, boolean v) {
+        sp(c).edit().putBoolean(PREF_GRAB_POWER, v).apply();
     }
 
     public static final class MapResult {

@@ -60,6 +60,9 @@ final class HistoryStore {
         Collections.sort(out, new Comparator<HistoryVersion>() {
             @Override
             public int compare(HistoryVersion a, HistoryVersion b) {
+                // 历史版本必须按 versionCode 倒序：3.17.x 是废弃实验线，
+                // versionName 更高但 versionCode 只有 49~53，不能排到 3.16.62 前面。
+                if (a.code != b.code) return a.code > b.code ? -1 : 1;
                 return compareVersion(b.version, a.version);
             }
         });

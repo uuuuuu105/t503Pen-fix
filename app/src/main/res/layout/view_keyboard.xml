@@ -159,6 +159,27 @@
                     style="@style/Switch" />
             </LinearLayout>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="10dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="独占含电源键的设备（长按电源会失效）"
+                    android:textSize="13sp"
+                    android:textColor="@color/text"
+                    android:fontFamily="sans-serif-medium" />
+
+                <Switch
+                    android:id="@+id/cb_kb_grabpower"
+                    style="@style/Switch" />
+            </LinearLayout>
+
             <Button
                 android:id="@+id/btn_ktoggle"
                 style="@style/Action"
@@ -168,7 +189,7 @@
                 style="@style/Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="启动后由常驻服务独占设备，原始按键不再送达系统。进程被杀、设备拔插都会自动重载，停止时才释放。多个设备共用同一张映射表。" />
+                android:text="启动后由常驻服务独占设备，原始按键不再送达系统。带电源键的设备会自动改走旁路（不独占），避免长按电源唤不出关机/重启菜单。进程被杀、设备拔插都会自动重载，停止时才释放。多个设备共用同一张映射表。" />
         </LinearLayout>
 
         <!-- 日志 -->

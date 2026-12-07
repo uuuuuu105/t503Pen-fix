@@ -122,6 +122,25 @@ public final class KeyboardSection {
             }
         });
 
+        // 默认关：含电源键的设备不独占，长按电源照常弹关机/重启菜单
+        android.widget.CompoundButton cbGrabPower =
+                (android.widget.CompoundButton) root.findViewById(R.id.cb_kb_grabpower);
+        cbGrabPower.setChecked(KbConfig.grabPower(act));
+        cbGrabPower.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                KbConfig.setGrabPower(act, v);
+                log(v ? "已改为强行独占含电源键的设备（长按电源可能失效）"
+                        : "含电源键的设备改为旁路，长按电源恢复正常");
+                if (KbConfig.wantRun(act)) {
+                    Intent i = new Intent(act, KbService.class);
+                    i.setAction(KbService.ACTION_RELOAD);
+                    act.startService(i);
+                    log("正在重载映射以应用该设置…");
+                }
+            }
+        });
+
         restore();
         refreshStatus();
         startPolling();

@@ -35,6 +35,10 @@
 #define MAX_DST   8
 #define MAX_DEV   8
 
+/* 设备工作模式 */
+#define MODE_GRAB   0   /* EVIOCGRAB 独占，全部事件经虚拟键盘重发 */
+#define MODE_MIRROR 1   /* 不独占：系统照常收到原键，只额外补发映射目标 */
+
 struct mapent {
     int src;
     int ndst;
@@ -47,9 +51,22 @@ static int g_nmap = 0;
 static int g_uifd = -1;
 static int g_devfd[MAX_DEV];
 static char g_devpath[MAX_DEV][64];
+static int g_mode[MAX_DEV];
 static int g_ndev = 0;
 
+/* 已经发过 down、还没发 up 的键。设备掉线/进程退出时补发 up，
+ * 否则上层（PhoneWindowManager 的电源键状态机）会卡在"按住"里。 */
+static unsigned char g_held[KEY_CNT];
+/* 本轮有注入、还差一个 SYN_REPORT 提交 */
+static int g_dirty = 0;
+/* 允许独占含电源键的设备（-g，默认关闭） */
+static int g_force_grab = 0;
+/* 还活着的设备数，掉到 0 就让进程退出，交给 KbService 重载 */
+static int g_alive = 0;
+
 static volatile sig_atomic_t g_stop = 0;
+
+static int dev_has_key(int fd, int code);
 
 static void on_signal(int sig) {
     (void) sig;
@@ -169,19 +186,52 @@ static void emit(int type, int code, int value) {
     }
 }
 
-/* 一个事件的处理：命中映射就按顺序发全部目标，未命中透传 */
-static void handle_event(const struct input_event *ev) {
+static void note_held(int code, int value) {
+    if (code < 0 || code >= KEY_CNT) return;
+    if (value == 1) g_held[code] = 1;
+    else if (value == 0) g_held[code] = 0;
+}
+
+/* 退出前把仍然按着的键补一个 up：电源键卡在按下状态会让长按逻辑一直不触发 */
+static void release_all(void) {
+    if (g_uifd < 0) return;
+    int any = 0;
+    for (int c = 0; c < KEY_CNT; c++) {
+        if (!g_held[c]) continue;
+        emit(EV_KEY, c, 0);
+        g_held[c] = 0;
+        any = 1;
+    }
+    if (any) emit(EV_SYN, SYN_REPORT, 0);
+}
+
+/* 一个事件的处理：
+ *   独占模式：命中映射发全部目标，未命中透传（原设备已被独占，不透传就丢键）
+ *   旁路模式：系统本来就会收到原键，这里只补发映射目标，未命中的键什么都不做
+ */
+static void handle_event(int slot, const struct input_event *ev) {
+    int mirror = (g_mode[slot] == MODE_MIRROR);
+
     if (ev->type == EV_KEY) {
         int idx = lookup((int) ev->code);
         if (idx >= 0) {
             for (int k = 0; k < g_map[idx].ndst; k++) {
-                emit(EV_KEY, g_map[idx].dst[k], ev->value);
+                int c = g_map[idx].dst[k];
+                emit(EV_KEY, c, ev->value);
+                note_held(c, ev->value);
+                g_dirty = 1;
             }
-        } else {
+        } else if (!mirror) {
             emit(EV_KEY, (int) ev->code, ev->value);
+            note_held((int) ev->code, ev->value);
+            g_dirty = 1;
         }
-    } else if (ev->type == EV_SYN) {
-        emit(EV_SYN, ev->code, ev->value);
+    } else if (ev->type == EV_SYN && ev->code == SYN_REPORT) {
+        /* uinput 只有在 SYN_REPORT 之后才把这一批事件交给系统 */
+        if (g_dirty || !mirror) {
+            emit(EV_SYN, SYN_REPORT, 0);
+            g_dirty = 0;
+        }
     }
     /* 其他类型（MSC_SCAN / ABS 等）不转发，避免重复上报与能力不匹配 */
 }
@@ -223,7 +273,11 @@ static int list_devices(void) {
     char names[32][80];
     int n = scan_devices(paths, names, 32);
     for (int i = 0; i < n; i++) {
-        printf("DEV %s %s\n", paths[i], names[i]);
+        /* 标出带电源键的设备：这些设备默认不会被独占，避免长按电源失效 */
+        int fd = open(paths[i], O_RDONLY);
+        int pw = (fd >= 0) ? dev_has_key(fd, KEY_POWER) : 0;
+        if (fd >= 0) close(fd);
+        printf("DEV %s %s%s\n", paths[i], names[i], pw ? " [电源]" : "");
     }
     fflush(stdout);
     return 0;
@@ -361,6 +415,23 @@ static int run_test(void) {
 
 /* ---------------- 守护模式 ---------------- */
 
+/* 读设备支持哪些按键。用来判断这台设备有没有电源键。 */
+static int dev_has_key(int fd, int code) {
+    unsigned long bits[KEY_CNT / (8 * sizeof(unsigned long)) + 2];
+    memset(bits, 0, sizeof(bits));
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(bits)), bits) < 0) return 0;
+    size_t idx = (size_t) code / (8 * sizeof(unsigned long));
+    if (idx >= sizeof(bits) / sizeof(bits[0])) return 0;
+    return (int) ((bits[idx] >> (code % (8 * sizeof(unsigned long)))) & 1UL);
+}
+
+/* 挂一台设备。返回 0 表示已接管（独占或旁路都算）。
+ *
+ * 含电源键的设备默认不独占：
+ * 电源键的长按（关机/重启菜单）是系统按"原生键设备"处理的，一旦被独占，
+ * 键就只能从我们这台 BUS_VIRTUAL 虚拟键盘重发，短按亮灭屏还能用、长按却没了。
+ * 所以这类设备降级成旁路：系统照常收到原键，我们只额外补发映射目标。
+ */
 static int grab_device(const char *path) {
     if (g_ndev >= MAX_DEV) {
         fprintf(stderr, "设备数超过上限 %d\n", MAX_DEV);
@@ -373,23 +444,50 @@ static int grab_device(const char *path) {
     }
     char name[80] = {0};
     ioctl(fd, EVIOCGNAME(79), name);
+    int has_power = dev_has_key(fd, KEY_POWER);
+
+    if (has_power && !g_force_grab) {
+        g_devfd[g_ndev] = fd;
+        g_mode[g_ndev] = MODE_MIRROR;
+        snprintf(g_devpath[g_ndev], 64, "%s", path);
+        printf("旁路 %s%s%s（含电源键，不独占：电源长按保持原生，此设备的映射为“追加”）\n",
+               path, name[0] ? " — " : "", name);
+        fflush(stdout);
+        g_alive++;
+        g_ndev++;
+        return 0;
+    }
+
     if (ioctl(fd, EVIOCGRAB, 1) < 0) {
-        fprintf(stderr, "独占 %s 失败: %s（可能已被占用）\n", path, strerror(errno));
-        close(fd);
-        return -1;
+        /* 拿不到独占（被别的进程占着）就别硬来，退回旁路，至少映射还能追加 */
+        fprintf(stderr, "独占 %s 失败: %s（改走旁路）\n", path, strerror(errno));
+        g_devfd[g_ndev] = fd;
+        g_mode[g_ndev] = MODE_MIRROR;
+        snprintf(g_devpath[g_ndev], 64, "%s", path);
+        fflush(stdout);
+        g_alive++;
+        g_ndev++;
+        return 0;
+    }
+    if (has_power) {
+        printf("⚠ 已强制独占含电源键的 %s：长按电源可能失效\n", path);
     }
     g_devfd[g_ndev] = fd;
+    g_mode[g_ndev] = MODE_GRAB;
     snprintf(g_devpath[g_ndev], 64, "%s", path);
     printf("已独占 %s%s%s\n", path, name[0] ? " — " : "", name);
     fflush(stdout);
+    g_alive++;
     g_ndev++;
     return 0;
 }
 
 static void cleanup(void) {
+    /* 先把还按着的键松开，再销毁虚拟键盘 */
+    release_all();
     for (int i = 0; i < g_ndev; i++) {
         if (g_devfd[i] >= 0) {
-            ioctl(g_devfd[i], EVIOCGRAB, 0);
+            if (g_mode[i] == MODE_GRAB) ioctl(g_devfd[i], EVIOCGRAB, 0);
             close(g_devfd[i]);
             g_devfd[i] = -1;
         }
@@ -445,12 +543,35 @@ static int run_daemon(void) {
         }
         for (int i = 0; i < r && !g_stop; i++) {
             int slot = (int) evs[i].data.u32;
+            if (slot < 0 || slot >= g_ndev || g_devfd[slot] < 0) continue;
+
             struct input_event buf[64];
             ssize_t got = read(g_devfd[slot], buf, sizeof(buf));
-            if (got <= 0) continue;
+            if (got < 0) {
+                if (errno == EINTR || errno == EAGAIN) continue;
+                got = 0;
+            }
+            if (got == 0) {
+                /* 设备拔掉/驱动注销后 fd 会一直 EOF。以前这里 continue，
+                 * epoll 立刻又返回 → 空转 100% CPU，映射看着还"在跑"却一个键都不出来。
+                 * 现在把它摘掉，全没了就退出，交给 KbService 重载。 */
+                epoll_ctl(ep, EPOLL_CTL_DEL, g_devfd[slot], NULL);
+                if (g_mode[slot] == MODE_GRAB) ioctl(g_devfd[slot], EVIOCGRAB, 0);
+                close(g_devfd[slot]);
+                g_devfd[slot] = -1;
+                g_alive--;
+                printf("设备 %s 已断开\n", g_devpath[slot]);
+                fflush(stdout);
+                if (g_alive <= 0) {
+                    printf("全部设备已断开，退出等待重载\n");
+                    fflush(stdout);
+                    g_stop = 1;
+                }
+                continue;
+            }
             int cnt = (int) (got / (ssize_t) sizeof(struct input_event));
             for (int k = 0; k < cnt; k++) {
-                handle_event(&buf[k]);
+                handle_event(slot, &buf[k]);
             }
         }
     }
@@ -467,7 +588,8 @@ static int run_daemon(void) {
 static void usage(const char *a0) {
     fprintf(stderr,
             "用法:\n"
-            "  %s -m <mapfile> -d <dev> [-d <dev2> ...]   多设备独占并映射\n"
+            "  %s -m <mapfile> -d <dev> [-d <dev2> ...] [-g]  多设备独占并映射\n"
+            "     -g  连含电源键的设备也强行独占（默认自动旁路，保护长按电源）\n"
             "  %s <dev> <mapfile>                         兼容旧参数顺序\n"
             "  %s -c all|</dev/input/eventX> [超时ms]      捕获模式\n"
             "  %s -l                                      列出输入设备\n"
@@ -503,12 +625,15 @@ int main(int argc, char **argv) {
     const char *mapfile = NULL;
     const char *devpaths[MAX_DEV];
     int ndevpaths = 0;
-    if (argc >= 2 && (strcmp(argv[1], "-m") == 0 || strcmp(argv[1], "-d") == 0)) {
+    if (argc >= 2 && (strcmp(argv[1], "-m") == 0 || strcmp(argv[1], "-d") == 0
+                      || strcmp(argv[1], "-g") == 0)) {
         for (int i = 1; i < argc; i++) {
             if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
                 mapfile = argv[++i];
             } else if (strcmp(argv[i], "-d") == 0 && i + 1 < argc) {
                 if (ndevpaths < MAX_DEV) devpaths[ndevpaths++] = argv[++i];
+            } else if (strcmp(argv[i], "-g") == 0) {
+                g_force_grab = 1;
             } else {
                 fprintf(stderr, "未知参数: %s\n", argv[i]);
                 usage(argv[0]);

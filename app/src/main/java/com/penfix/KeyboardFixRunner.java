@@ -112,6 +112,15 @@ public final class KeyboardFixRunner {
 
     public synchronized void start(Context ctx, List<String> devices, String mapContent, Log log)
             throws Exception {
+        start(ctx, devices, mapContent, false, log);
+    }
+
+    /**
+     * @param grabPower true 时连含电源键的设备也强行独占（-g）。默认 false，
+     *                  fixkey 会把带电源键的设备降级成旁路，保证长按电源还能唤出关机菜单。
+     */
+    public synchronized void start(Context ctx, List<String> devices, String mapContent,
+                                   boolean grabPower, Log log) throws Exception {
         killNow();
         ensureBinary(ctx);
         writeMap(ctx, mapContent);
@@ -126,6 +135,7 @@ public final class KeyboardFixRunner {
             cmd.append(" -d ").append(devices.get(i));
         }
         cmd.append(" -m ").append(map.getAbsolutePath());
+        if (grabPower) cmd.append(" -g");
 
         proc = new ProcessBuilder("su", "-c", cmd.toString()).redirectErrorStream(true).start();
         running = true;
