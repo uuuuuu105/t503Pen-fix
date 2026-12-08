@@ -112,6 +112,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.17.0](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.0) | dsh 界面重排（悬浮底栏 + 药丸选中、大标题、开关卡、圆角体系）；切页改手势：手机左右、平板上下，旧页整页快速滑出；修底栏两端药丸方角外露 |
 | [v3.16.56](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.56) | 模块 UI 编辑器取消画布 720 上限，新增 JSON 导入（剪贴板/文件），内置三角洲六张水印资源 |
 | [v3.16.55](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.55) | 新增内置「网易云登录」模块：扫码 / 手机号 / 短信登录、Cookie 校验与导出、取流和歌词预览 |
 | [v3.16.7](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.7) | 仓库索引走 contents API，绕 raw 5 分钟缓存 |
