@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 平板：内容分左右双页，切页走上下 -->
+    <bool name="deck_vertical">true</bool>
+</resources>

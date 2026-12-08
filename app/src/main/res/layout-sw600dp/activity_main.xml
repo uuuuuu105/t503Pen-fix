@@ -1,324 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="horizontal"
-    android:background="@color/ink">
-
-    <!-- 平板：NavigationRail -->
-    <LinearLayout
-        android:layout_width="104dp"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:background="@color/tone_0"
-        android:paddingTop="18dp"
-        android:paddingBottom="14dp">
-
-        <TextView
-            android:id="@+id/tv_nav_brand"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:minWidth="64dp"
-            android:minHeight="48dp"
-            android:gravity="center"
-            android:text="PF"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            android:textColor="@color/mint"
-            android:letterSpacing="0.06" />
-
-        <View
-            android:layout_width="28dp"
-            android:layout_height="1dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="14dp"
-            android:background="@color/border_soft" />
-
-        <LinearLayout
-            android:id="@+id/btn_nav_penfix"
-            android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="@drawable/bg_rail_item">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_nib"
-                android:tint="@color/nav_tint"
-                android:duplicateParentState="true" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="抬笔"
-                android:textSize="11sp"
-                android:textColor="@color/nav_label"
-                android:duplicateParentState="true" />
+<LinearLayout android:orientation="horizontal" android:background="@color/ink" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="vertical" android:background="@color/tone_0" android:paddingTop="18.0dip" android:paddingBottom="14.0dip" android:layout_width="104.0dip" android:layout_height="fill_parent">
+        <TextView android:textSize="15.0sp" android:textStyle="bold" android:textColor="@color/mint" android:gravity="center" android:layout_gravity="center_horizontal" android:id="@id/tv_nav_brand" android:paddingTop="8.0dip" android:paddingBottom="8.0dip" android:focusable="true" android:clickable="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="64.0dip" android:minHeight="48.0dip" android:text="PF" android:paddingStart="14.0dip" android:paddingEnd="14.0dip" android:letterSpacing="0.06" />
+        <View android:layout_gravity="center_horizontal" android:background="@color/border_soft" android:layout_width="28.0dip" android:layout_height="1.0dip" android:layout_marginTop="14.0dip" />
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/btn_nav_penfix" android:background="@drawable/bg_rail_item" android:focusable="true" android:clickable="true" android:layout_width="fill_parent" android:layout_height="68.0dip" android:layout_marginTop="12.0dip" android:layout_marginStart="8.0dip" android:layout_marginEnd="8.0dip">
+            <ImageView android:duplicateParentState="true" android:layout_width="24.0dip" android:layout_height="24.0dip" android:src="@drawable/ic_nib" android:tint="@color/nav_tint" />
+            <TextView android:textSize="11.0sp" android:textColor="@color/nav_label" android:duplicateParentState="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5.0dip" android:text="抬笔" />
         </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_nav_keyboard"
-            android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="@drawable/bg_rail_item">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_keys"
-                android:tint="@color/nav_tint"
-                android:duplicateParentState="true" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="键映射"
-                android:textSize="11sp"
-                android:textColor="@color/nav_label"
-                android:duplicateParentState="true" />
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/btn_nav_keyboard" android:background="@drawable/bg_rail_item" android:focusable="true" android:clickable="true" android:layout_width="fill_parent" android:layout_height="68.0dip" android:layout_marginTop="6.0dip" android:layout_marginStart="8.0dip" android:layout_marginEnd="8.0dip">
+            <ImageView android:duplicateParentState="true" android:layout_width="24.0dip" android:layout_height="24.0dip" android:src="@drawable/ic_keys" android:tint="@color/nav_tint" />
+            <TextView android:textSize="11.0sp" android:textColor="@color/nav_label" android:duplicateParentState="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5.0dip" android:text="键映射" />
         </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_nav_area"
-            android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="@drawable/bg_rail_item">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_frame"
-                android:tint="@color/nav_tint"
-                android:duplicateParentState="true" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="投射"
-                android:textSize="11sp"
-                android:textColor="@color/nav_label"
-                android:duplicateParentState="true" />
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/btn_nav_area" android:background="@drawable/bg_rail_item" android:focusable="true" android:clickable="true" android:layout_width="fill_parent" android:layout_height="68.0dip" android:layout_marginTop="6.0dip" android:layout_marginStart="8.0dip" android:layout_marginEnd="8.0dip">
+            <ImageView android:duplicateParentState="true" android:layout_width="24.0dip" android:layout_height="24.0dip" android:src="@drawable/ic_frame" android:tint="@color/nav_tint" />
+            <TextView android:textSize="11.0sp" android:textColor="@color/nav_label" android:duplicateParentState="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5.0dip" android:text="投射" />
         </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_nav_module"
-            android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="@drawable/bg_rail_item">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_module"
-                android:tint="@color/nav_tint"
-                android:duplicateParentState="true" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="模块"
-                android:textSize="11sp"
-                android:textColor="@color/nav_label"
-                android:duplicateParentState="true" />
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/btn_nav_module" android:background="@drawable/bg_rail_item" android:focusable="true" android:clickable="true" android:layout_width="fill_parent" android:layout_height="68.0dip" android:layout_marginTop="6.0dip" android:layout_marginStart="8.0dip" android:layout_marginEnd="8.0dip">
+            <ImageView android:duplicateParentState="true" android:layout_width="24.0dip" android:layout_height="24.0dip" android:src="@drawable/ic_module" android:tint="@color/nav_tint" />
+            <TextView android:textSize="11.0sp" android:textColor="@color/nav_label" android:duplicateParentState="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5.0dip" android:text="模块" />
         </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btn_nav_settings"
-            android:layout_width="match_parent"
-            android:layout_height="68dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="@drawable/bg_rail_item">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_gear"
-                android:tint="@color/nav_tint"
-                android:duplicateParentState="true" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="设置"
-                android:textSize="11sp"
-                android:textColor="@color/nav_label"
-                android:duplicateParentState="true" />
+        <LinearLayout android:gravity="center" android:orientation="vertical" android:id="@id/btn_nav_settings" android:background="@drawable/bg_rail_item" android:focusable="true" android:clickable="true" android:layout_width="fill_parent" android:layout_height="68.0dip" android:layout_marginTop="6.0dip" android:layout_marginStart="8.0dip" android:layout_marginEnd="8.0dip">
+            <ImageView android:duplicateParentState="true" android:layout_width="24.0dip" android:layout_height="24.0dip" android:src="@drawable/ic_gear" android:tint="@color/nav_tint" />
+            <TextView android:textSize="11.0sp" android:textColor="@color/nav_label" android:duplicateParentState="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5.0dip" android:text="设置" />
         </LinearLayout>
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/tv_nav_root"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:background="@drawable/bg_pill"
-            android:paddingStart="9dp"
-            android:paddingEnd="9dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:textSize="11sp"
-            android:textColor="@color/text_3"
-            android:text="○ 未校验" />
-
-        <Button
-            android:id="@+id/btn_nav_root"
-            android:layout_width="72dp"
-            android:layout_height="48dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_ghost"
-            android:textSize="12sp"
-            android:textColor="@color/text"
-            android:text="校验"
-            android:textAllCaps="false"
-            android:stateListAnimator="@null"
-            android:padding="0dp" />
+        <View android:layout_width="0.0dip" android:layout_height="0.0dip" android:layout_weight="1.0" />
+        <TextView android:textSize="11.0sp" android:textColor="@color/text_3" android:layout_gravity="center_horizontal" android:id="@id/tv_nav_root" android:background="@drawable/bg_chip" android:paddingTop="8.0dip" android:paddingBottom="8.0dip" android:focusable="true" android:clickable="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="○ 未校验" android:fontFamily="monospace" android:paddingStart="13.0dip" android:paddingEnd="13.0dip" />
     </LinearLayout>
-
-    <View
-        android:layout_width="1dp"
-        android:layout_height="match_parent"
-        android:background="@color/border_soft" />
-
-    <!-- 右侧主区 -->
-    <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingStart="28dp"
-            android:paddingEnd="28dp"
-            android:paddingTop="20dp"
-            android:paddingBottom="16dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    style="@style/AppTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="数位板修复" />
-
-                <TextView
-                    style="@style/AppSub"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="PENFIX · ROOT TOOLKIT" />
+    <View android:background="@color/border_soft" android:layout_width="1.0dip" android:layout_height="fill_parent" />
+    <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0">
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="20.0dip" android:paddingBottom="16.0dip" android:layout_width="fill_parent" android:layout_height="wrap_content" android:paddingStart="24.0dip" android:paddingEnd="24.0dip">
+            <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="数位板修复" style="@style/AppTitle" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PENFIX · ROOT TOOLKIT" style="@style/AppSub" />
             </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="悬浮窗"
-                android:textSize="13sp"
-                android:textColor="@color/text" />
-
-            <Button
-                android:id="@+id/btn_float"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_ghost"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:stateListAnimator="@null"
-                android:text="启动悬浮窗"
-                android:textAllCaps="false"
-                android:textColor="@color/text"
-                android:textSize="12sp" />
+            <TextView android:textSize="12.0sp" android:textColor="@color/text_3" android:id="@id/tv_float_state" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="悬浮窗 · 已关闭" android:layout_marginEnd="6.0dip" />
+            <Switch android:id="@id/sw_float" style="@style/Switch" />
         </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/border_soft" />
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingStart="28dp"
-            android:paddingEnd="28dp">
-
-            <include
-                android:id="@+id/panel_penfix"
-                layout="@layout/view_penfix" />
-
-            <include
-                android:id="@+id/panel_keyboard"
-                layout="@layout/view_keyboard" />
-
-            <include
-                android:id="@+id/panel_area"
-                layout="@layout/view_area" />
-
-            <include
-                android:id="@+id/panel_module"
-                layout="@layout/view_module" />
-
-            <include
-                android:id="@+id/panel_settings"
-                layout="@layout/view_settings" />
-        </FrameLayout>
+        <View android:background="@color/border_soft" android:layout_width="fill_parent" android:layout_height="1.0dip" />
+        <com.penfix.SwipeDeck android:id="@id/deck" android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0" android:paddingStart="24.0dip" android:paddingEnd="24.0dip">
+            <include android:id="@id/panel_penfix" layout="@layout/view_penfix" />
+            <include android:id="@id/panel_keyboard" layout="@layout/view_keyboard" />
+            <include android:id="@id/panel_area" layout="@layout/view_area" />
+            <include android:id="@id/panel_module" layout="@layout/view_module" />
+            <include android:id="@id/panel_settings" layout="@layout/view_settings" />
+        </com.penfix.SwipeDeck>
     </LinearLayout>
 </LinearLayout>

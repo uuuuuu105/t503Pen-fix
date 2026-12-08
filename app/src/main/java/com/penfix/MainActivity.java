@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -14,6 +15,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -44,7 +46,9 @@ public class MainActivity extends Activity {
     private View navArea;
     private View navSettings;
     private View navModule;
-    private android.widget.Button btnFloat;
+    private Switch swFloat;
+    private SwipeDeck deck;
+    private boolean floatSyncing;
 
     private PenfixSection penfix;
     private KeyboardSection keyboard;
@@ -70,12 +74,25 @@ public class MainActivity extends Activity {
         navArea = findViewById(R.id.btn_nav_area);
         navSettings = findViewById(R.id.btn_nav_settings);
         navModule = findViewById(R.id.btn_nav_module);
-        btnFloat = (android.widget.Button) findViewById(R.id.btn_float);
-        if (btnFloat != null) {
-            btnFloat.setOnClickListener(new View.OnClickListener() {
+        // 页面根布局都是透明 ScrollView，滑动时两页会互相透出来；先铺一层同款页面底色
+        applyPageBackgrounds();
+        deck = (SwipeDeck) findViewById(R.id.deck);
+        if (deck != null) {
+            deck.setOnSwipeListener(new SwipeDeck.OnSwipeListener() {
                 @Override
-                public void onClick(View v) {
-                    setFloatEnabled(!FloatingService.enabled(MainActivity.this));
+                public void onSwipe(int dir) {
+                    int next = navIndex(selected) + dir;
+                    if (next >= 0 && next < NAV_ORDER.length) select(NAV_ORDER[next], dir);
+                }
+            });
+        }
+        swFloat = (Switch) findViewById(R.id.sw_float);
+        if (swFloat != null) {
+            swFloat.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(CompoundButton b, boolean checked) {
+                    if (floatSyncing || checked == FloatingService.enabled(MainActivity.this)) return;
+                    setFloatEnabled(checked);
                 }
             });
         }
@@ -99,26 +116,26 @@ public class MainActivity extends Activity {
         navPenfix.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                select(PENFIX);
+                tap(PENFIX);
             }
         });
         navKeyboard.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                select(KEYBOARD);
+                tap(KEYBOARD);
             }
         });
         navArea.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                select(AREA);
+                tap(AREA);
             }
         });
         if (navModule != null) {
             navModule.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    select(MODULE);
+                    tap(MODULE);
                 }
             });
         }
@@ -126,11 +143,12 @@ public class MainActivity extends Activity {
             navSettings.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    select(SETTINGS);
+                    tap(SETTINGS);
                 }
             });
         }
-        findViewById(R.id.btn_nav_root).setOnClickListener(new View.OnClickListener() {
+        bindNavPress();
+        tvNavRoot.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 checkRoot();
@@ -184,20 +202,72 @@ public class MainActivity extends Activity {
                     public void onClick(android.content.DialogInterface d, int w) {
                         // 「完整更新记录」= 跳到设置页并直接展开更新公告
                         if (settings != null) settings.setChangelogOpen(true);
-                        select(SETTINGS);
+                        tap(SETTINGS);
                     }
                 })
                 .show();
     }
 
+    /** 给每个页面铺上和窗口同色的不透明底，避免左右切换时上一页从新页的空隙里透出来。 */
+    private void applyPageBackgrounds() {
+        View[] all = {panelPenfix, panelKeyboard, panelArea, panelModule, panelSettings};
+        for (int i = 0; i < all.length; i++) {
+            if (all[i] != null) all[i].setBackground(Theme.pageBackground(this));
+        }
+    }
+
+    private static final int[] NAV_ORDER = {PENFIX, KEYBOARD, AREA, MODULE, SETTINGS};
+
+    private int navIndex(int tab) {
+        for (int i = 0; i < NAV_ORDER.length; i++) {
+            if (NAV_ORDER[i] == tab) return i;
+        }
+        return 0;
+    }
+
+    private View panelFor(int tab) {
+        switch (tab) {
+            case PENFIX: return panelPenfix;
+            case KEYBOARD: return panelKeyboard;
+            case AREA: return panelArea;
+            case MODULE: return panelModule;
+            case SETTINGS: return panelSettings;
+            default: return null;
+        }
+    }
+
+    /** 导航点按也走左右滑动：按页序算方向。 */
+    private void tap(int which) {
+        int from = navIndex(selected);
+        int to = navIndex(which);
+        select(which, from == to ? 0 : (to > from ? 1 : -1));
+    }
+
     private void select(int which) {
+        select(which, 0);
+    }
+
+    private void select(int which, int dir) {
+        View old = panelFor(selected);
         selected = which;
         sp.edit().putInt("nav_tab", which).apply();
-        panelPenfix.setVisibility(which == PENFIX ? View.VISIBLE : View.GONE);
-        panelKeyboard.setVisibility(which == KEYBOARD ? View.VISIBLE : View.GONE);
-        panelArea.setVisibility(which == AREA ? View.VISIBLE : View.GONE);
-        if (panelSettings != null) panelSettings.setVisibility(which == SETTINGS ? View.VISIBLE : View.GONE);
-        if (panelModule != null) panelModule.setVisibility(which == MODULE ? View.VISIBLE : View.GONE);
+
+        View shown = panelFor(which);
+        View[] all = {panelPenfix, panelKeyboard, panelArea, panelModule, panelSettings};
+        boolean sliding = dir != 0 && old != null && shown != null && old != shown;
+        for (int i = 0; i < all.length; i++) {
+            View p = all[i];
+            if (p == null) continue;
+            boolean visible = p == shown || (sliding && p == old);
+            p.setVisibility(visible ? View.VISIBLE : View.GONE);
+            if (!visible) {
+                p.animate().cancel();
+                p.setTranslationX(0f);
+                p.setTranslationY(0f);
+                p.setAlpha(1f);
+            }
+        }
+
         navPenfix.setSelected(which == PENFIX);
         navKeyboard.setSelected(which == KEYBOARD);
         navArea.setSelected(which == AREA);
@@ -209,23 +279,71 @@ public class MainActivity extends Activity {
             area.refreshStatus();
         }
         if (which == MODULE && modules != null) modules.refreshInstalled();
-        View shown = which == PENFIX ? panelPenfix
-                : which == KEYBOARD ? panelKeyboard
-                : which == AREA ? panelArea
-                : which == SETTINGS ? panelSettings
-                : which == MODULE ? panelModule : null;
+
         if (shown != null) {
             // 页面可能在不可见时由 Section 动态补过卡片；切回来时整页再刷一次主题，
             // 否则这些卡片会保留 XML/创建时的夜间底色，日间模式下整页发暗。
             Theme.applyTo(shown);
-            shown.setAlpha(0f);
-            shown.setTranslationY(dp(10));
-            shown.animate().alpha(1f).translationY(0f)
-                    .setDuration(200)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                    .start();
+            if (sliding) {
+                slide(shown, old, dir);
+            } else {
+                shown.animate().cancel();
+                shown.setTranslationX(0f);
+                shown.setAlpha(1f);
+                if (old != null && old != shown) {
+                    old.animate().cancel();
+                    old.setVisibility(View.GONE);
+                    old.setTranslationX(0f);
+                    old.setTranslationY(0f);
+                }
+            }
             // 页面内容可能在不可见时变过高度，显示后重新均分左右页。
             if (shown.getTag() instanceof BookPages) ((BookPages) shown.getTag()).postRebalance();
+        }
+    }
+
+    /** 切页：手机左右滑、平板上下滑；旧页 170ms 整页滑出，新页 260ms 滑入，不做淡入。 */
+    private void slide(final View in, final View out, int dir) {
+        boolean vertical = getResources().getBoolean(R.bool.deck_vertical);
+        float span;
+        if (vertical) {
+            span = deck != null && deck.getHeight() > 0
+                    ? deck.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        } else {
+            span = deck != null && deck.getWidth() > 0
+                    ? deck.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        }
+        in.animate().cancel();
+        out.animate().cancel();
+        in.bringToFront();
+        in.setAlpha(1f);
+        in.setTranslationX(0f);
+        in.setTranslationY(0f);
+
+        if (vertical) {
+            in.setTranslationY(dir > 0 ? span : -span);
+            in.animate().translationY(0f).setDuration(260).setInterpolator(Motion.EASE).start();
+            out.animate().translationY(dir > 0 ? -span * 1.05f : span * 1.05f)
+                    .setDuration(170).setInterpolator(Motion.EASE)
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            out.setVisibility(View.GONE);
+                            out.setTranslationY(0f);
+                        }
+                    }).start();
+        } else {
+            in.setTranslationX(dir > 0 ? span : -span);
+            in.animate().translationX(0f).setDuration(260).setInterpolator(Motion.EASE).start();
+            out.animate().translationX(dir > 0 ? -span * 1.05f : span * 1.05f)
+                    .setDuration(170).setInterpolator(Motion.EASE)
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            out.setVisibility(View.GONE);
+                            out.setTranslationX(0f);
+                        }
+                    }).start();
         }
     }
 
@@ -255,7 +373,7 @@ public class MainActivity extends Activity {
                             Uri.parse("package:" + getPackageName())));
                 } catch (Exception ignored) {
                 }
-                syncFloatButton();
+                syncFloatSwitch();
                 return;
             }
             sp.edit().putBoolean(FloatingService.P_ENABLED, true).apply();
@@ -267,30 +385,51 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
             else startService(i);
             toast("悬浮窗已启用");
-            syncFloatButton();
+            syncFloatSwitch();
         } else {
             sp.edit().putBoolean(FloatingService.P_ENABLED, false).apply();
             stopService(new Intent(this, FloatingService.class));
             toast("悬浮窗已关闭");
-            syncFloatButton();
+            syncFloatSwitch();
         }
     }
 
-    /** 「启动悬浮窗」是点按按钮，文案与底色跟着运行状态走。 */
-    private void syncFloatButton() {
-        if (btnFloat == null) return;
+    /** 悬浮窗开关与状态行跟着运行状态走。 */
+    private void syncFloatSwitch() {
         boolean on = FloatingService.enabled(this);
-        btnFloat.setText(on ? "关闭悬浮窗" : "启动悬浮窗");
-        if (on) {
-            int accent = Theme.accent(this);
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setCornerRadius(dp(14));
-            g.setColor(accent);
-            btnFloat.setBackground(g);
-            btnFloat.setTextColor(Theme.contrast(accent));
-        } else {
-            btnFloat.setBackground(Theme.ghost(this, 14));
-            btnFloat.setTextColor(Theme.dark(this) ? 0xFFA6B1BD : 0xFF4C5866);
+        if (swFloat != null) {
+            floatSyncing = true;
+            swFloat.setChecked(on);
+            floatSyncing = false;
+        }
+        TextView state = (TextView) findViewById(R.id.tv_float_state);
+        if (state != null) {
+            state.setText(on ? "常驻控制台 · 运行中" : "常驻控制台 · 已关闭");
+            state.setTextColor(on ? Theme.accent(this) : Theme.sub(this));
+        }
+    }
+
+    /** 底部导航按下时轻微缩放，松手弹回。 */
+    private void bindNavPress() {
+        int[] ids = {R.id.btn_nav_penfix, R.id.btn_nav_keyboard, R.id.btn_nav_area,
+                R.id.btn_nav_module, R.id.btn_nav_settings};
+        for (int id : ids) {
+            final View item = findViewById(id);
+            if (item == null) continue;
+            item.setOnTouchListener(new View.OnTouchListener() {
+                @Override
+                public boolean onTouch(View v, MotionEvent e) {
+                    int action = e.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        v.animate().scaleX(0.97f).scaleY(0.97f)
+                                .setDuration(80).setInterpolator(Motion.EASE).start();
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        v.animate().scaleX(1f).scaleY(1f)
+                                .setDuration(160).setInterpolator(Motion.EASE).start();
+                    }
+                    return false;
+                }
+            });
         }
     }
 
@@ -327,7 +466,7 @@ public class MainActivity extends Activity {
         area.refreshInfo();
         // 外部 .jar 导入后回到前台，模块列表必须重读，否则看不到刚装的模块
         if (modules != null) modules.refreshInstalled();
-        syncFloatButton();
+        syncFloatSwitch();
     }
 
     @Override

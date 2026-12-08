@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="gap_card">14.0dip</dimen>
+    <dimen name="pad_card">18.0dip</dimen>
+    <dimen name="pad_page">18.0dip</dimen>
+    <dimen name="r_button">16.0dip</dimen>
+    <dimen name="r_card">22.0dip</dimen>
+    <dimen name="r_field">14.0dip</dimen>
+    <dimen name="r_nav">26.0dip</dimen>
+    <dimen name="r_nav_pill">18.0dip</dimen>
+    <dimen name="r_row">18.0dip</dimen>
+</resources>

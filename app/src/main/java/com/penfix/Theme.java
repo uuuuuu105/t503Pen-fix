@@ -138,17 +138,47 @@ public final class Theme {
         navColors(a, dark);
     }
 
-    /** 切完主题重设导航文字，选中态用强调色，未选中用次级文字色。 */
+    /** 切完主题重设导航文字，选中态用强调色，未选中用次级文字色；选中药丸底按位置换圆角。 */
     public static void navColors(Activity a, boolean dark) {
         int on = accent(a);
         int off = dark ? 0xFF8C96A4 : 0xFF6C7887;
         int[] ids = {R.id.btn_nav_penfix, R.id.btn_nav_keyboard, R.id.btn_nav_area,
                 R.id.btn_nav_module, R.id.btn_nav_settings};
-        for (int id : ids) {
-            View item = a.findViewById(id);
+        for (int i = 0; i < ids.length; i++) {
+            View item = a.findViewById(ids[i]);
             if (item == null) continue;
+            if (NAV_PILL_TAG.equals(item.getTag())) {
+                item.setBackground(item.isSelected() ? navPill(a, dark, on, i, ids.length) : null);
+            }
             colorize(item, on, off);
         }
+    }
+
+    private static final String NAV_PILL_TAG = "navpill";
+
+    /**
+     * 选中药丸底。
+     * 导航条圆角 26dp、内边距 6dp，所以最左/最右项的「外侧」两角要取 26-6=20dp，
+     * 和导航条圆角同心：药丸的外弧正好留在条内 6dp，不会像 18dp 方角那样切出条外
+     * （3.16.69 修的底栏左右贴边/外露）。中间项四角仍是 18dp。
+     */
+    private static Drawable navPill(Activity a, boolean dark, int accent, int index, int count) {
+        float d = a.getResources().getDisplayMetrics().density;
+        float inner = 18f * d;
+        float outer = Math.max(inner, 20f * d);
+        float tl = inner, tr = inner, br = inner, bl = inner;
+        if (index == 0) {
+            tl = outer;
+            bl = outer;
+        }
+        if (index == count - 1) {
+            tr = outer;
+            br = outer;
+        }
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(blend(accent, dark ? 0xFF12161C : 0xFFFFFFFF, 0.8f));
+        g.setCornerRadii(new float[]{tl, tl, tr, tr, br, br, bl, bl});
+        return g;
     }
 
     public static void refreshNav(Activity a) {
@@ -188,9 +218,12 @@ public final class Theme {
     /** 全局把实色圆角背景换成超椭圆；渐变、圆形、非均匀圆角保持原样。 */
     public static void squircleize(View root) {
         if (root == null) return;
-        Drawable bg = root.getBackground();
-        Drawable sq = squircleWrap(bg);
-        if (sq != null) root.setBackground(sq);
+        // 底栏选中药丸自带「外 20dp / 内 18dp」的非均匀圆角，再套一层超椭圆会把两端圆角抹掉
+        if (!NAV_PILL_TAG.equals(root.getTag())) {
+            Drawable bg = root.getBackground();
+            Drawable sq = squircleWrap(bg);
+            if (sq != null) root.setBackground(sq);
+        }
         if (root instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) root;
             for (int i = 0; i < g.getChildCount(); i++) squircleize(g.getChildAt(i));
