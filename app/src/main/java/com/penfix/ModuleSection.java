@@ -1,8 +1,10 @@
 package com.penfix;
 
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
@@ -190,6 +192,7 @@ public class ModuleSection {
         if (boxInstalled == null) return;
         boxInstalled.removeAllViews();
         if (sp.getBoolean("dev_mode", false)) {
+            boxInstalled.addView(devTestCard());
             boxInstalled.addView(devEditorCard());
             boxInstalled.addView(devCapsuleCard());
             boxInstalled.addView(historyCard());
@@ -339,6 +342,275 @@ public class ModuleSection {
         sub.setTextColor(Theme.sub(act));
         tag.setTextColor(Theme.accent(act));
         return card;
+    }
+
+    /** 开发者模式：测试卡，完整 dshgo-kit Demo + 整体 PenFix / Demo 装进容器。 */
+    private View devTestCard() {
+        LinearLayout card = card();
+        LinearLayout head = new LinearLayout(act);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(act);
+        title.setText("测试");
+        title.setTextSize(14);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                android.graphics.Typeface.NORMAL));
+        title.setTextColor(Theme.text(act));
+        head.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView tag = new TextView(act);
+        tag.setText("DEV");
+        tag.setTextSize(9);
+        tag.setTextColor(Theme.accent(act));
+        tag.setBackground(Theme.ghost(act, 8));
+        tag.setPadding(dp(7), dp(3), dp(7), dp(3));
+        head.addView(tag);
+        card.addView(head);
+
+        TextView sub = new TextView(act);
+        sub.setText("dshgo-kit 全部可用组件 · 完整 Demo 内置，也可把 Demo 或当前 PenFix 装进独立容器测试");
+        sub.setTextSize(11);
+        sub.setTextColor(Theme.sub(act));
+        sub.setLineSpacing(0, 1.15f);
+        sub.setPadding(0, dp(6), 0, 0);
+        card.addView(sub);
+
+        LinearLayout bar = new LinearLayout(act);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(10);
+        bar.setLayoutParams(blp);
+
+        Button preview = ghost("完整 Demo");
+        preview.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    act.startActivity(new Intent(act,
+                            com.dshgo.uikit.demo.GalleryActivity.class));
+                } catch (Throwable e) {
+                    state("打不开完整 Demo：" + brief(e));
+                }
+            }
+        });
+        bar.addView(preview);
+
+        Button install = ghost("装 Demo 进容器");
+        install.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                installTestApk();
+            }
+        });
+        bar.addView(install);
+        card.addView(bar);
+
+        LinearLayout bar2 = new LinearLayout(act);
+        bar2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams b2lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        b2lp.topMargin = dp(8);
+        bar2.setLayoutParams(b2lp);
+        Button self = ghost("装当前 PenFix 进容器");
+        self.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                installPenFixToContainer();
+            }
+        });
+        bar2.addView(self);
+        card.addView(bar2);
+
+        Theme.applyTo(card);
+        title.setTextColor(Theme.text(act));
+        sub.setTextColor(Theme.sub(act));
+        tag.setTextColor(Theme.accent(act));
+        preview.setTextColor(Theme.accent(act));
+        install.setTextColor(Theme.accent(act));
+        self.setTextColor(Theme.accent(act));
+        return card;
+    }
+
+    /** 把当前正在运行的 PenFix APK 复制出来，交给容器安装，作为整体测试环境。 */
+    private void installPenFixToContainer() {
+        if (!ensureContainer()) return;
+        final File src = new File(act.getApplicationInfo().sourceDir);
+        if (!src.isFile()) {
+            state("读不到当前 PenFix 安装包");
+            return;
+        }
+        state("正在准备 PenFix 测试包…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File dir = new File(act.getCacheDir(), "history");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        throw new IllegalStateException("无法创建缓存目录");
+                    }
+                    String vn = "test";
+                    try {
+                        vn = act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName;
+                    } catch (Throwable ignored) {
+                    }
+                    final String version = vn;
+                    final File out = new File(dir, "PenFix-" + version + "-self.apk");
+                    copyFile(src, out);
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            startContainerImport(out, act.getPackageName(), "PenFix " + version);
+                        }
+                    });
+                } catch (final Throwable e) {
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            state("PenFix 测试包准备失败：" + brief(e));
+                        }
+                    });
+                }
+            }
+        }, "penfix-self-apk").start();
+    }
+
+    /** 容器没装或版本过旧时，转到历史版本页安装/重装；返回是否可以直接导入。 */
+    private boolean ensureContainer() {
+        if (isContainerInstalled() && hasContainerImport()) return true;
+        state("先安装/重装一次 PenFix 容器");
+        try {
+            act.startActivity(new Intent(act, HistoryActivity.class));
+        } catch (Throwable e) {
+            state("打不开历史版本：" + brief(e));
+        }
+        return false;
+    }
+
+    /** 把缓存里的 APK 通过 content:// 交给 PenFix 容器安装并启动。 */
+    private void startContainerImport(File apk, String target, String label) {
+        try {
+            Uri uri = HistoryFileProvider.uriFor(act, apk);
+            Intent i = new Intent();
+            i.setComponent(new ComponentName(
+                    HistoryActivity.CONTAINER_PKG,
+                    HistoryActivity.CONTAINER_IMPORT));
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.putExtra("package_name", target);
+            i.putExtra("wipe", true);
+            i.putExtra("launch", true);
+            i.putExtra("label", label);
+            act.startActivity(i);
+            state("已交给容器：" + label);
+        } catch (Throwable e) {
+            state("容器入口不可用：" + brief(e));
+        }
+    }
+
+    /**
+     * 把 assets/container 里的 dshgo-kit 安装包交给 PenFix 容器。
+     * 不调用系统 PackageInstaller，不写进真机应用列表；容器首次使用需先在历史版本页安装一次。
+     */
+    private void installTestApk() {
+        if (!ensureContainer()) return;
+        state("正在准备 UI Kit 安装包…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File dir = new File(act.getCacheDir(), "history");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        throw new IllegalStateException("无法创建缓存目录");
+                    }
+                    final File apk = new File(dir, "dshgo-kit-demo-v0.3.3-theme.apk");
+                    copyAsset("container/dshgo-kit-demo-v0.3.3-theme.apk", apk);
+                    String pkg = "com.dshgo.uikit.demo.v022";
+                    try {
+                        PackageInfo pi = act.getPackageManager()
+                                .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                        if (pi != null && pi.packageName != null) pkg = pi.packageName;
+                    } catch (Throwable ignored) {
+                    }
+                    final String target = pkg;
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            startContainerImport(apk, target, "UI Kit 测试");
+                        }
+                    });
+                } catch (final Throwable e) {
+                    act.runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            state("安装包准备失败：" + brief(e));
+                        }
+                    });
+                }
+            }
+        }, "penfix-test-apk").start();
+    }
+
+    private void copyAsset(String asset, File out) throws Exception {
+        InputStream in = act.getAssets().open(asset);
+        FileOutputStream os = new FileOutputStream(out);
+        try {
+            byte[] buf = new byte[32768];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            os.flush();
+        } finally {
+            try {
+                os.close();
+            } catch (Throwable ignored) {
+            }
+            try {
+                in.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void copyFile(File src, File out) throws Exception {
+        InputStream in = new java.io.FileInputStream(src);
+        FileOutputStream os = new FileOutputStream(out);
+        try {
+            byte[] buf = new byte[32768];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            os.flush();
+        } finally {
+            try {
+                os.close();
+            } catch (Throwable ignored) {
+            }
+            try {
+                in.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private boolean isContainerInstalled() {
+        try {
+            act.getPackageManager().getPackageInfo(HistoryActivity.CONTAINER_PKG, 0);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private boolean hasContainerImport() {
+        try {
+            act.getPackageManager().getActivityInfo(new ComponentName(
+                    HistoryActivity.CONTAINER_PKG, HistoryActivity.CONTAINER_IMPORT), 0);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
     }
 
     /** 开发者模式：历代 APK 列表，只装进独立容器，不碰真机。 */

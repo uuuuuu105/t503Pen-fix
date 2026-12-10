@@ -647,28 +647,26 @@ public class SettingsSection {
             }
         }
 
-        final boolean dark = Theme.dark(act);
-        final TextView bn = (TextView) root.findViewById(R.id.btn_night);
-        final TextView bd = (TextView) root.findViewById(R.id.btn_day);
-        if (bn != null && bd != null) {
-            styleSeg(bn, dark);
-            styleSeg(bd, !dark);
-            bn.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (Theme.dark(act)) return;
-                    sp.edit().putBoolean(Theme.P_DARK, true).apply();
-                    act.recreate();
-                }
-            });
-            bd.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (!Theme.dark(act)) return;
-                    sp.edit().putBoolean(Theme.P_DARK, false).apply();
-                    act.recreate();
-                }
-            });
+        final ViewGroup segHost = (ViewGroup) root.findViewById(R.id.seg_host);
+        if (segHost != null) {
+            final int curMode = Theme.mode(act);
+            segHost.removeAllViews();
+            com.dshgo.uikit.widget.SegmentedControl seg =
+                    new com.dshgo.uikit.widget.SegmentedControl(act);
+            seg.setItems("跟随系统", "浅色", "深色");
+            seg.setSelectedIndex(curMode, false);
+            seg.setOnSegmentChangeListener(
+                    new com.dshgo.uikit.widget.SegmentedControl.OnSegmentChangeListener() {
+                        @Override
+                        public void onSegmentChanged(com.dshgo.uikit.widget.SegmentedControl v,
+                                                     int index, boolean byUser) {
+                            if (!byUser || index == Theme.mode(act)) return;
+                            Theme.setMode(act, index);
+                            act.recreate();
+                        }
+                    });
+            segHost.addView(seg, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
         }
     }
 

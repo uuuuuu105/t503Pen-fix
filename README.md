@@ -94,6 +94,28 @@ export KS_PASS='签名口令'
 - 布局 JSON 格式：`{"w":360,"h":1640,"nodes":[{"t":1,"x":...,"y":...,"w":...,"h":...,"text":"...","color":...,...}]}`。
 - 内置六张三角洲地图水印资源，图片节点写 `"img":"res://df_map_db"`（或 `df_map_cgxg/bks/htjd/cxjy/az3`），导入后不需要本地图片权限。
 
+## 主界面 dshgo 化（3.20 起）
+
+手机主壳已经换成 dshgo-kit 组件，不再只是测试页：
+
+- 底部五格：`DBottomBar`，选中项有滑动指示药丸。
+- 顶部状态：`StatusPill`，root 校验状态仍可点。
+- 悬浮窗：`SettingRow` + `DSwitch`，副标题跟着运行状态变。
+- 五个功能页顶部：`PageHeader` + 一行 mono 说明。
+- 抬笔页的设备路径 / 抬笔阈值：`DInput`。
+- 设置页明暗三选一：`SegmentedControl`。
+- PenFix 旧主题遍历会跳过 dshgo 的 `Theme.Themed` 组件，避免两套主题互相染色；平板侧栏布局暂保留原样。
+
+## 开发者测试模块（3.18.2-test 起）
+
+开发者模式 → 模块 → 「测试」：
+
+- **完整 Demo**：打开合入 PenFix 的 `com.dshgo.uikit.demo.GalleryActivity`，七页覆盖控件 / 容器 / 悬浮 / 外观 / 侧边 / 社区 / 主题，所有可用组件都在这一页里跑。
+- **装 Demo 进容器**：把 `assets/container/dshgo-kit-demo-v0.3.3-theme.apk` 复制到缓存，通过 `content://com.penfix.history/...` 交给 PenFix 容器安装并启动；不调用系统安装器，也不会出现在真机应用列表。
+- **装当前 PenFix 进容器**：把正在运行的 PenFix APK 从 `sourceDir` 复制到缓存，再以 `com.penfix` 装进同一个容器，用来在隔离环境里跑整套 PenFix；容器会先卸载旧 guest，再启动新包。
+
+容器首次使用仍走「历史版本 → 安装容器」；测试卡检测不到容器时会直接跳到历史版本页。新 UI 安装包固定放在 `app/src/main/assets/container/`，与 `PenFixContainer.apk` 同一个容器目录；换包时保持文件名或同步改 `ModuleSection` 里的 asset 路径。
+
 ## 模块加密
 
 模块可以打成 `.pmod`：`PENFIXM1` + 12 字节 IV + AES-GCM 密文。密钥 = `SHA-256(本机 secret || APK 签名证书 SHA-256 || "v1")`，secret 只存在 `~/.config/penfix/module_secret`，构建时注入 `build/gen`，不进仓库/源码包。
@@ -116,6 +138,7 @@ export KS_PASS='签名口令'
 
 | 版本 | 变化 |
 |---|---|
+| [v3.20](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.20) | dshgo 主壳正式转正：DBottomBar 玻璃浮层底栏、StatusPill、SettingRow + DSwitch、PageHeader、DInput、SegmentedControl；底栏固定高度，旧主题跳过 dshgo 组件 |
 | [v3.17.0](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.17.0) | dsh 界面重排（悬浮底栏 + 药丸选中、大标题、开关卡、圆角体系）；切页改手势：手机左右、平板上下，旧页整页快速滑出；修底栏两端药丸方角外露 |
 | [v3.16.56](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.56) | 模块 UI 编辑器取消画布 720 上限，新增 JSON 导入（剪贴板/文件），内置三角洲六张水印资源 |
 | [v3.16.55](https://github.com/uuuuuu105/t503Pen-fix/releases/tag/v3.16.55) | 新增内置「网易云登录」模块：扫码 / 手机号 / 短信登录、Cookie 校验与导出、取流和歌词预览 |

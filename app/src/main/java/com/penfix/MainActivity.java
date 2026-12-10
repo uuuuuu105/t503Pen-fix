@@ -7,9 +7,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -18,6 +20,15 @@ import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import com.dshgo.uikit.core.Fonts;
+import com.dshgo.uikit.core.Ui;
+import com.dshgo.uikit.glass.GlassHost;
+import com.dshgo.uikit.glass.GlassView;
+import com.dshgo.uikit.sheet.DBottomBar;
+import com.dshgo.uikit.widget.DSwitch;
+import com.dshgo.uikit.widget.PageHeader;
+import com.dshgo.uikit.widget.SettingRow;
 
 /**
  * 左侧菜单 + 右侧内容：
@@ -46,9 +57,13 @@ public class MainActivity extends Activity {
     private View navArea;
     private View navSettings;
     private View navModule;
-    private Switch swFloat;
+    private View swFloat;
+    private SettingRow floatRow;
+    private DBottomBar bottomBar;
+    private GlassHost glassHost;
     private SwipeDeck deck;
     private boolean floatSyncing;
+    private boolean bottomSyncing;
 
     private PenfixSection penfix;
     private KeyboardSection keyboard;
@@ -60,6 +75,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        initDshTheme();
         setContentView(R.layout.activity_main);
         sp = getSharedPreferences(FloatingService.PREFS, MODE_PRIVATE);
 
@@ -86,17 +102,6 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        swFloat = (Switch) findViewById(R.id.sw_float);
-        if (swFloat != null) {
-            swFloat.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(CompoundButton b, boolean checked) {
-                    if (floatSyncing || checked == FloatingService.enabled(MainActivity.this)) return;
-                    setFloatEnabled(checked);
-                }
-            });
-        }
-
         penfix = new PenfixSection(this);
         if (panelPenfix != null) penfix.bind(panelPenfix);
 
@@ -161,6 +166,10 @@ public class MainActivity extends Activity {
         BookPages.apply(panelArea);
         BookPages.apply(panelSettings);
         BookPages.apply(panelModule);
+
+        installDshShell();
+        swFloat = findViewById(R.id.sw_float);
+        bindFloatSwitch();
 
         select(sp.getInt("nav_tab", PENFIX));
         // 放在所有 bind 之后：动态创建的槽位、按钮才能一起被着色
@@ -268,11 +277,16 @@ public class MainActivity extends Activity {
             }
         }
 
-        navPenfix.setSelected(which == PENFIX);
-        navKeyboard.setSelected(which == KEYBOARD);
-        navArea.setSelected(which == AREA);
+        if (navPenfix != null) navPenfix.setSelected(which == PENFIX);
+        if (navKeyboard != null) navKeyboard.setSelected(which == KEYBOARD);
+        if (navArea != null) navArea.setSelected(which == AREA);
         if (navSettings != null) navSettings.setSelected(which == SETTINGS);
         if (navModule != null) navModule.setSelected(which == MODULE);
+        if (bottomBar != null) {
+            bottomSyncing = true;
+            bottomBar.select(navIndex(which), false);
+            bottomSyncing = false;
+        }
         Theme.refreshNav(this);
         if (which == AREA) {
             area.refreshInfo();
@@ -296,6 +310,14 @@ public class MainActivity extends Activity {
                     old.setTranslationX(0f);
                     old.setTranslationY(0f);
                 }
+            }
+            if (glassHost != null) {
+                glassHost.request();
+                shown.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (glassHost != null) glassHost.request();
+                    }
+                }, 280);
             }
             // 页面内容可能在不可见时变过高度，显示后重新均分左右页。
             if (shown.getTag() instanceof BookPages) ((BookPages) shown.getTag()).postRebalance();
@@ -394,13 +416,213 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 让 dshgo-kit 组件跟 PenFix 当前主题同色，避免两套主题各画各的。 */
+    private void initDshTheme() {
+        try {
+            com.dshgo.uikit.core.Theme.init(this);
+            com.dshgo.uikit.core.Theme.setDark(this, Theme.dark(this));
+            com.dshgo.uikit.core.Theme.setAccent(this, Theme.accent(this));
+        } catch (Throwable ignored) {
+            // dshgo 主题初始化失败时退回组件默认色，不影响 PenFix 主功能
+        }
+    }
+
+    /** 手机壳层换成 dshgo-kit：底栏、悬浮窗设置行、五页页头。 */
+    private void installDshShell() {
+        installDshBottomBar();
+        installDshFloatRow();
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+            installDshPageHeaders();
+        }
+    }
+
+    /** 用 DBottomBar 替掉 XML 的五格底栏；旧底栏保留但 GONE，select 逻辑继续可用。 */
+    private void installDshBottomBar() {
+        View old = findViewById(R.id.nav_bar);
+        if (old == null) return;
+        old.setVisibility(View.GONE);
+
+        DBottomBar bar = new DBottomBar(this);
+        String[] labels = {"抬笔", "键映射", "投射", "模块", "设置"};
+        for (String label : labels) bar.addItem(label);
+        // 背景交给 GlassView，底栏自己只画文字/指示器。
+        bar.setBackground(null);
+        bar.setOnItemSelected(new DBottomBar.OnItemSelected() {
+            @Override
+            public void onSelected(int index) {
+                if (bottomSyncing) return;
+                tap(NAV_ORDER[index]);
+            }
+        });
+
+        android.widget.FrameLayout overlay =
+                (android.widget.FrameLayout) findViewById(R.id.root_main);
+        if (overlay != null) {
+            GlassView glass = new GlassView(this);
+            glass.setCornerDp(com.dshgo.uikit.core.Tokens.R26);
+            glass.setBlurDp(18f);
+            glass.setTint(com.dshgo.uikit.core.Theme.t().glassTint);
+            glass.addView(bar, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            if (deck != null) {
+                glassHost = GlassHost.attach(this, deck);
+                glass.setGlassHost(glassHost);
+                // 页面滚动时刷新抓帧；抓帧源是 deck，玻璃浮层不在源里，不会自我反馈。
+                deck.getViewTreeObserver().addOnScrollChangedListener(
+                        new ViewTreeObserver.OnScrollChangedListener() {
+                            @Override public void onScrollChanged() {
+                                if (glassHost != null) glassHost.request();
+                            }
+                        });
+            }
+
+            android.widget.FrameLayout.LayoutParams lp =
+                    new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, dp(60),
+                            android.view.Gravity.BOTTOM);
+            lp.leftMargin = dp(14);
+            lp.rightMargin = dp(14);
+            lp.bottomMargin = dp(14);
+            overlay.addView(glass, lp);
+
+            padPagesForOverlay();
+        } else if (old.getParent() instanceof LinearLayout) {
+            // 平板/旧布局兜底：仍在纵向列里占固定高度。
+            LinearLayout parent = (LinearLayout) old.getParent();
+            if (parent.getOrientation() != LinearLayout.VERTICAL) return;
+            int index = parent.indexOfChild(old);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(60));
+            lp.setMargins(dp(14), dp(2), dp(14), dp(14));
+            parent.addView(bar, index, lp);
+        } else {
+            return;
+        }
+
+        bottomBar = bar;
+        bottomSyncing = true;
+        bottomBar.select(0, false);
+        bottomSyncing = false;
+    }
+
+    /** 给五个页面的 ScrollView 补底部空间，最后一张卡能滚出玻璃底栏。 */
+    private void padPagesForOverlay() {
+        int extra = dp(60 + 14 + 8);
+        int[] ids = {R.id.panel_penfix, R.id.panel_keyboard, R.id.panel_area,
+                R.id.panel_module, R.id.panel_settings};
+        for (int id : ids) {
+            View v = findViewById(id);
+            if (v instanceof android.widget.ScrollView) {
+                android.widget.ScrollView sv = (android.widget.ScrollView) v;
+                sv.setClipToPadding(false);
+                sv.setPadding(sv.getPaddingLeft(), sv.getPaddingTop(),
+                        sv.getPaddingRight(), sv.getPaddingBottom() + extra);
+            }
+        }
+    }
+
+    /** 手机顶部的悬浮窗卡片换成 SettingRow + DSwitch；平板保留原来的横排开关。 */
+    private void installDshFloatRow() {
+        View old = findViewById(R.id.sw_float);
+        if (!(old instanceof Switch)) return;
+        if (!(old.getParent() instanceof ViewGroup)) return;
+        ViewGroup row = (ViewGroup) old.getParent();
+        if (!(row.getParent() instanceof LinearLayout)) return;
+        LinearLayout parent = (LinearLayout) row.getParent();
+        if (parent.getOrientation() != LinearLayout.VERTICAL) return;
+
+        TextView state = (TextView) findViewById(R.id.tv_float_state);
+        String stateText = state != null && state.getText() != null
+                ? state.getText().toString() : "常驻控制台 · 已关闭";
+        int index = parent.indexOfChild(row);
+        ViewGroup.LayoutParams raw = row.getLayoutParams();
+        LinearLayout.LayoutParams lp = raw instanceof LinearLayout.LayoutParams
+                ? new LinearLayout.LayoutParams((LinearLayout.LayoutParams) raw)
+                : new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+
+        SettingRow sr = new SettingRow(this);
+        sr.setGlyph("◈").setTitle("悬浮窗").setSubtitle(stateText);
+        DSwitch ds = new DSwitch(this);
+        ds.setId(R.id.sw_float);
+        ds.setChecked(FloatingService.enabled(this), false);
+        sr.setTrailing(ds);
+
+        parent.removeView(row);
+        parent.addView(sr, index, lp);
+        floatRow = sr;
+    }
+
+    private void bindFloatSwitch() {
+        if (swFloat instanceof DSwitch) {
+            ((DSwitch) swFloat).setOnCheckedChangeListener(new DSwitch.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(DSwitch v, boolean checked) {
+                    if (floatSyncing || checked == FloatingService.enabled(MainActivity.this)) return;
+                    setFloatEnabled(checked);
+                }
+            });
+        } else if (swFloat instanceof Switch) {
+            ((Switch) swFloat).setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(CompoundButton b, boolean checked) {
+                    if (floatSyncing || checked == FloatingService.enabled(MainActivity.this)) return;
+                    setFloatEnabled(checked);
+                }
+            });
+        }
+    }
+
+    private void installDshPageHeaders() {
+        addDshPageHeader(panelPenfix, "抬笔", "输入设备 / USB 外设 / 抬笔判定");
+        addDshPageHeader(panelKeyboard, "键映射", "按键映射与输入法接管");
+        addDshPageHeader(panelArea, "投射", "画面投射与环境信息");
+        addDshPageHeader(panelModule, "模块", "热更新、模块列表与开发者入口");
+        addDshPageHeader(panelSettings, "设置", "主题、悬浮窗配色与版本");
+    }
+
+    /** 在每一页的滚动列顶部插一个 PageHeader，标题居中，下面一行小字说明。 */
+    private void addDshPageHeader(View panel, String title, String subtitle) {
+        if (!(panel instanceof android.widget.ScrollView)) return;
+        android.widget.ScrollView sv = (android.widget.ScrollView) panel;
+        if (sv.getChildCount() != 1 || !(sv.getChildAt(0) instanceof LinearLayout)) return;
+        LinearLayout col = (LinearLayout) sv.getChildAt(0);
+        if (col.getChildCount() > 0 && col.getChildAt(0) instanceof PageHeader) return;
+
+        PageHeader header = new PageHeader(this);
+        header.setTitle(title);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = dp(2);
+        col.addView(header, 0, hlp);
+
+        TextView sub = new TextView(this);
+        sub.setText(subtitle);
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.sp(this, 11));
+        sub.setTypeface(Fonts.mono(this));
+        sub.setTextColor(com.dshgo.uikit.core.Theme.t().text3);
+        sub.setTag("dsh");
+        sub.setPadding(dp(2), 0, 0, dp(4));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        col.addView(sub, 1, slp);
+    }
+
     /** 悬浮窗开关与状态行跟着运行状态走。 */
     private void syncFloatSwitch() {
         boolean on = FloatingService.enabled(this);
-        if (swFloat != null) {
+        if (swFloat instanceof DSwitch) {
             floatSyncing = true;
-            swFloat.setChecked(on);
+            ((DSwitch) swFloat).setChecked(on, false);
             floatSyncing = false;
+        } else if (swFloat instanceof Switch) {
+            floatSyncing = true;
+            ((Switch) swFloat).setChecked(on);
+            floatSyncing = false;
+        }
+        if (floatRow != null) {
+            floatRow.setSubtitle(on ? "常驻控制台 · 运行中" : "常驻控制台 · 已关闭");
         }
         TextView state = (TextView) findViewById(R.id.tv_float_state);
         if (state != null) {
@@ -467,6 +689,7 @@ public class MainActivity extends Activity {
         // 外部 .jar 导入后回到前台，模块列表必须重读，否则看不到刚装的模块
         if (modules != null) modules.refreshInstalled();
         syncFloatSwitch();
+        if (glassHost != null) glassHost.request();
     }
 
     @Override

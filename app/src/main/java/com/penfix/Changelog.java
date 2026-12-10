@@ -14,6 +14,11 @@ public final class Changelog {
     private static final Map<String, String> NOTES = new LinkedHashMap<String, String>();
 
     static {
+        NOTES.put("3.20", "3.20 正式版（原 3.18.3-test 转正）：UI 改版：手机主壳接入 dshgo-kit。底部五格换成 DBottomBar（滑动指示药丸），顶部状态换成 StatusPill，悬浮窗卡片换成 SettingRow + DSwitch，五个功能页顶部加 PageHeader，抬笔页设备/阈值输入框换成 DInput，设置页明暗分段换成 dshgo SegmentedControl；底栏固定高度，避免把页面 deck 挤成 0 高；手机底栏改为页面之上的半透明玻璃浮层（GlassView 背景模糊）。旧主题递归跳过 dshgo 组件，避免两套主题互相染色。平板侧栏布局暂保留。");
+        NOTES.put("3.18.2-test", "测试包 3：把 dshgo-kit 全部可用组件和完整 Demo 合入 PenFix；开发者模式 → 模块 → 测试可打开完整 Demo（控件/容器/悬浮/外观/侧边/社区/主题七页），或把 Demo 装进 PenFix 容器，也可把当前 PenFix 自身复制进容器作为整体测试环境；补齐 CardGroup、ThemePreview、PaletteRow、SwatchDots、IconStyleTile、ThemeRow、PageHeader、PillTabs、InfoBar、ListTile、PlayCard、PlayGrid、StretchScrollView、SideNav、SidePanel、Spring、Stagger，并更新 SettingRow/DSlider/HueBar/Theme/Palette。");
+        NOTES.put("3.18.1-test", "测试包 2：开发者模式 → 模块新增「测试」卡；内置 UI Kit 试玩入口；dshgo-kit 新 UI 安装包放进 assets/container，可一键装进 PenFix 容器运行，不写系统应用列表；设置页旧入口移除。");
+        NOTES.put("3.18.0-test", "测试包：并入 dshgo-kit（com.dshgo.uikit）源码，设置页底部新增「UI Kit 试玩」入口，内置分段控件/设置行/滑块/按钮/胶囊/状态/磁贴/确认卡/输入框九个组件；内嵌 JetBrains Mono 三档字重。仅内部看效果，未发布。");
+        NOTES.put("3.18.0", "dsh-Go 素材移植第一批：明暗改三档（跟随系统/浅色/深色），新增 SegmentedPill 胶囊分段控件（等宽段、滑块跟手拖动、松手吸附、放不下时整体缩字号不折行），主题改 theme_mode 存值并兼容旧 theme_dark");
         NOTES.put("3.17.0", "版本号按 README 约定走：新功能进次版本号，3.16.7x 这种只留给修 bug。本版合入之前 3.16.69–72 的内容：①dsh 界面重排——悬浮超椭圆底栏 + 选中强调色药丸、顶栏大标题 + 等宽副标题、su 状态胶囊点按校验、悬浮窗一行式开关卡、圆角体系 22/18/14/16，动画统一 PathInterpolator(0.23,1,0.32,1)；②修底栏最左/最右选中药丸方角切出条外，外端 20dp（26dp 圆角 − 6dp 内边距）与条同心；③切页改手势：手机左右划、平板上下划（滚到顶/底才翻页），旧页 170ms 整页滑出、新页 260ms 滑入，页面铺不透明底去残影；④撤销 3.16.70 的自绘图标，恢复系统默认；⑤3.16.68 三档岛动画（点弹出/交叉淡化/兼容）与 3.16.67 电源键旁路保留");
         NOTES.put("3.16.68", "开发者模式新增第三种岛动画「兼容」：进岛（悬浮窗收起）仍收成顶部一个点，出岛（展开成悬浮窗）改回 3.16.65 的 header/岛交叉淡化 + 时间灰→白滑移；点弹出（默认）与双向交叉淡化都保留，老版本的单开关状态会自动迁移成交叉淡化");
         NOTES.put("3.16.67", "修复开启键映射后长按电源唤不出关机/重启菜单：fixkey 独占带 KEY_POWER 的设备后，电源键只剩自建虚拟键盘在重发，系统不认这种来源的长按。现在含电源键的设备默认不独占、改走旁路（系统照常收到原键，只补发映射目标），并在键映射页加「独占含电源键的设备」开关；设备列表用 [电源] 标出这类节点。顺带修设备拔出后 epoll 空转 100% CPU、以及退出时按住的键不补 up 导致键卡住");

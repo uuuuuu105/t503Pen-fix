@@ -6,6 +6,7 @@
     </queries>
 
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -33,6 +34,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".UIKitTestActivity"
+            android:exported="false"
+            android:label="UI Kit 试玩"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <activity
+            android:name="com.dshgo.uikit.demo.GalleryActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|uiMode"
+            android:label="dshgo-kit Demo"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
             android:name=".UiDesignActivity"

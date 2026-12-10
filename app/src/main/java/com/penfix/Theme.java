@@ -3,6 +3,7 @@ package com.penfix;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
@@ -23,6 +24,8 @@ public final class Theme {
 
     public static final String P_ID = "theme_id";
     public static final String P_DARK = "theme_dark";
+    /** 0=跟随系统 1=浅色 2=深色；老数据没这项时回落到 P_DARK */
+    public static final String P_MODE = "theme_mode";
 
     public static final String[] NAMES = {
             "极夜蓝", "暮色", "深海", "樱花", "墨黑", "纯黑", "石板", "暖褐"};
@@ -58,8 +61,25 @@ public final class Theme {
         return (i < 0 || i >= NAMES.length) ? 0 : i;
     }
 
+    /** 0=跟随系统 1=浅色 2=深色 */
+    public static int mode(Context c) {
+        android.content.SharedPreferences p =
+                c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE);
+        if (p.contains(P_MODE)) return p.getInt(P_MODE, 0);
+        return p.getBoolean(P_DARK, true) ? 2 : 1;
+    }
+
+    public static void setMode(Context c, int m) {
+        c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE)
+                .edit().putInt(P_MODE, m).putBoolean(P_DARK, m != 1).apply();
+    }
+
     public static boolean dark(Context c) {
-        return c.getSharedPreferences(FloatingService.PREFS, Context.MODE_PRIVATE).getBoolean(P_DARK, true);
+        int m = mode(c);
+        if (m == 1) return false;
+        if (m == 2) return true;
+        int ui = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return ui == Configuration.UI_MODE_NIGHT_YES;
     }
 
     /** 动态创建的视图用这三个，别直接 getColor(R.color.text)——那是夜间色。 */
@@ -186,6 +206,9 @@ public final class Theme {
     }
 
     private static void colorize(View v, int on, int off) {
+        // dshgo-kit 组件自己带 Theme.applyTheme，不要被 PenFix 的旧主题递归染色覆盖
+        if (v instanceof com.dshgo.uikit.core.Theme.Themed) return;
+        if ("dsh".equals(v.getTag())) return;
         int[][] st = {{android.R.attr.state_selected}, {}};
         if (v instanceof TextView) {
             TextView t = (TextView) v;
@@ -218,6 +241,8 @@ public final class Theme {
     /** 全局把实色圆角背景换成超椭圆；渐变、圆形、非均匀圆角保持原样。 */
     public static void squircleize(View root) {
         if (root == null) return;
+        // dshgo-kit 组件自带超椭圆背景，不能再套一层
+        if (root instanceof com.dshgo.uikit.core.Theme.Themed) return;
         // 底栏选中药丸自带「外 20dp / 内 18dp」的非均匀圆角，再套一层超椭圆会把两端圆角抹掉
         if (!NAV_PILL_TAG.equals(root.getTag())) {
             Drawable bg = root.getBackground();
